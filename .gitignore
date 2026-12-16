@@ -1,0 +1,47 @@
+.DS_Store
+.superpowers/
+.worktrees/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.agent/
+.workbuddy/
+backups/
+
+__pycache__/
+*.pyc
+
+.build/
+dist/
+dist-*/
+marketing/
+.swiftpm/
+
+# Scratch: verification logs, downloaded test DMGs, and the recordings cut
+# from them. It is where a run's evidence goes, not what the repository keeps.
+output/
+
+dist-dev/
+# Issue #30 alignment evidence (screenshots/logs) stays local, not in Git.
+artifacts/
+ISSUE30-WORK-LEDGER.md
+
+# Per-worktree development test profile (local, not committed). See
+# .dev-profile.example.json and .agents/skills/status-trio-settings/.
+.dev-profile.json
+
+# Harness-specific skill symlinks
+.claude/
+
+# Local Redmi builds: never publish SDK binaries, personal prefs or pairings.
+/Vendor/Sparkle/*
+!/Vendor/Sparkle/Package.swift
+!/Vendor/Sparkle/LICENSE
+/.state/
+/.local/
+.env
+.env.*
+*.dmg
+*.app/
+*.p12
+*.mobileprovision
