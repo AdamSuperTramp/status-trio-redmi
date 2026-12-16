@@ -1241,6 +1241,14 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
 
     func setVolume(_ scalar: Double) {
         guard lifecycle != .stopped else { return }
+        if latestStatus.currentDevice?.uid == RedmiVolumeReader.uid {
+            guard scalar.isFinite, latestStatus.canSetVolume, !displayAsleep else { return }
+            redmiTarget = Int((min(1, max(0, scalar)) * 100).rounded())
+            redmiValue = Double(redmiTarget!) / 100
+            publishRedmi()
+            readRedmiIfNeeded()
+            return
+        }
         switch externalBackend {
         case .betterDisplay:
             betterDisplayCoordinator.setVolume(scalar)
@@ -1420,6 +1428,8 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
         refresh()
     }
 
+    private var redmiTarget: Int?
+    var redmiWrite: @Sendable (Int) async -> Double? = { await RedmiVolumeReader.read(target: $0) }
     private var redmiID: AudioDeviceID?
     private var redmiValue: Double?
     private var redmiRequested = true
@@ -1443,6 +1453,7 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
                 guard let self, generation == self.redmiGeneration, !self.displayAsleep,
                       self.lifecycle == .running, self.latestStatus.currentDevice?.uid == RedmiVolumeReader.uid,
                       self.redmiID != nil else { return }
+                self.redmiTarget = nil
                 self.redmiKeyPending = true
                 self.readRedmiIfNeeded()
             }
@@ -1455,6 +1466,7 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
             DistributedNotificationCenter.default().removeObserver(redmiObserver)
             self.redmiObserver = nil
         }
+        redmiTarget = nil
         redmiKeyPending = false
         redmiKeyDeadline = .now
         redmiGeneration &+= 1
@@ -1475,14 +1487,14 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
         }
         publish(VolumeStatus(scalar: redmiValue, isMuted: false, deviceName: current.name,
             currentDevice: current.replacingVolume(redmiValue), outputDevices: rows,
-            canSetVolume: false, canMute: false, muteState: .unknown))
+            canSetVolume: redmiValue != nil, canMute: false, muteState: .unknown))
     }
 
     private func readRedmiIfNeeded() {
-        guard redmiRequested || redmiKeyPending, let id = redmiID, !displayAsleep,
+        guard redmiRequested || redmiKeyPending || redmiTarget != nil, let id = redmiID, !displayAsleep,
               lifecycle == .running else { return }
         guard redmiTask == nil else { return }
-        let key = redmiKeyPending
+        let key = redmiKeyPending || redmiTarget != nil
         redmiRequested = false
         guard key || ContinuousClock.now >= redmiNextRead else { return }
         let generation = redmiGeneration
@@ -1498,21 +1510,25 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
                 self.readRedmiIfNeeded()
                 return
             }
-            self.redmiValue = value
+            if self.redmiTarget == nil { self.redmiValue = value }
             self.redmiNextRead = ContinuousClock.now.advanced(by: .milliseconds(value == nil ? 2000 : 350))
             self.publishRedmi()
             self.redmiRequested = false
-            if self.redmiKeyPending { self.readRedmiIfNeeded() }
+            if self.redmiKeyPending || self.redmiTarget != nil { self.readRedmiIfNeeded() }
         }
     }
 
     private func performRedmiRead(generation: UInt64) async -> Double? {
         guard !Task.isCancelled, generation == redmiGeneration, !displayAsleep,
               lifecycle == .running else { return nil }
-        if redmiKeyPending {
+        if redmiKeyPending || redmiTarget != nil {
             redmiKeyDeadline = ContinuousClock.now.advanced(by: .milliseconds(200))
         }
         redmiKeyPending = false
+        if let target = redmiTarget {
+            redmiTarget = nil
+            return await redmiWrite(target)
+        }
         return await redmiRead()
     }
 

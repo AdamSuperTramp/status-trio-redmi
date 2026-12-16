@@ -1,6 +1,6 @@
 # Status Trio Redmi
 
-个人维护的 macOS 菜单栏应用。基于 [Status Trio v1.12.0](https://github.com/lingyired/status-trio/tree/v1.12.0)，在原生 Mi Monitor 音频输出上显示 Redmi G Pro 32U 的真实媒体音量。顶部百分比、设备行和菜单栏圆弧共享读数。音量条和静音保留只读，其他音频设备沿用上游逻辑。
+个人维护的 macOS 菜单栏应用。基于 [Status Trio v1.12.0](https://github.com/lingyired/status-trio/tree/v1.12.0)，在原生 Mi Monitor 音频输出上显示 Redmi G Pro 32U 的真实媒体音量。顶部百分比、设备行和菜单栏圆弧共享读数。本分支保留迁移时的[滑块测试代码](docs/redmi-slider-migration.md)，在指定固件上允许调节音量，静音保留只读，其他音频设备沿用上游逻辑。
 
 ## 开发入口
 
@@ -17,7 +17,7 @@ bash build.sh
 bash check.sh
 ```
 
-构建只写工程内的缓存和 `dist/Status Trio Redmi.app`，不安装、不启动、不写应用偏好。使用本地签名，保持应用标识 `com.lingsmbp.StatusTrio.dev.redmiair` 和开发标识 Redmi USB Sync，不带正式更新源或高权限电源助手。不要在运行 dist 产物时重新构建。
+构建只写工程内的缓存和 `dist/Status Trio Redmi.app`，不安装、不启动、不写应用偏好。使用本地签名，保持应用标识 `com.lingsmbp.StatusTrio.dev.redmiair` 和开发标识 Redmi USB Slider，不带正式更新源或高权限电源助手。不要在运行 dist 产物时重新构建。
 
 首次运行按 SHA-256 校验并解压 Sparkle 2.9.6。打包优先从签名通过的同版本官方应用复用图标与移动设备电量组件。官方应用不在或版本不一致时，脚本从固定版本 DMG 只读加载资源。可用 `REDMI_USE_DMG=1 bash build.sh` 验证该路径。编译不需要开发者证书。下载缓存、构建产物和本地偏好不入库。
 

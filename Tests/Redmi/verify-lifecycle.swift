@@ -41,7 +41,7 @@ import Foundation
     try? await Task.sleep(for:.milliseconds(500))
     let current = snapshots.last!
     let panel = AudioPanelMapper.volume(current,controllerAvailable:true,localization:loc)
-    precondition(panel.rows.first?.volumeText == panel.percentageText && !panel.canAdjust && !panel.canMute && current.scalar != nil)
+    precondition(panel.rows.first?.volumeText == panel.percentageText && panel.canAdjust && !panel.canMute && current.scalar != nil)
     m.setDisplayAsleep(true)
     try? await Task.sleep(for:.milliseconds(50))
     precondition(snapshots.last?.scalar == nil)
@@ -76,6 +76,14 @@ private actor KeyTestReader {
         return value
     }
 
+    func write(_ value: Int) async -> Double? {
+        running += 1
+        peak = max(peak, running)
+        try? await Task.sleep(for: .milliseconds(70))
+        running -= 1
+        return Double(value) / 100
+    }
+
     func check(_ expected: Int) {
         precondition(calls == expected && running == 0 && peak == 1,
                      "reads=\(calls), expected=\(expected), peak=\(peak)")
@@ -88,6 +96,7 @@ private func checkKeySync() async {
     let reads = KeyTestReader()
     let monitor = VolumeMonitor(statusReader: source)
     monitor.redmiRead = { await reads.read() }
+    monitor.redmiWrite = { await reads.write($0) }
     monitor.setDetailsVisible(false)
     var last: VolumeStatus?
     let consumer = Task { @MainActor in
@@ -111,7 +120,7 @@ private func checkKeySync() async {
     for _ in 0..<12 { signal() }
     try? await Task.sleep(for: .milliseconds(400))
     await reads.check(3)
-    precondition(last?.scalar == 0.03 && last?.canSetVolume == false)
+    precondition(last?.scalar == 0.03 && last?.canSetVolume == true)
     for _ in 0..<50 { monitor.refresh() }
     try? await Task.sleep(for: .milliseconds(460))
     await reads.check(3)
@@ -140,6 +149,15 @@ private func checkKeySync() async {
     signal()
     try? await Task.sleep(for: .milliseconds(150))
     await reads.check(7)
+    for value in 10...70 { monitor.setVolume(Double(value)/100) }
+    try? await Task.sleep(for: .milliseconds(450))
+    precondition(last?.scalar == 0.70 && last?.canSetVolume == true)
+    source.mi = false
+    monitor.refresh()
+    try? await Task.sleep(for: .milliseconds(50))
+    monitor.setVolume(0.9)
+    try? await Task.sleep(for: .milliseconds(100))
+    precondition(last?.currentDevice?.uid == "test-earphones")
     monitor.stop()
     await consumer.value
     signal()

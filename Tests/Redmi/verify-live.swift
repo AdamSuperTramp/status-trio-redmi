@@ -24,7 +24,7 @@ import Foundation
         let panel = AudioPanelMapper.volume(state,controllerAvailable:true,localization:loc)
         let row = panel.rows.first { $0.key.uid == RedmiVolumeReader.uid }
         print("panel",panel.percentageText,row?.volumeText ?? "-",panel.canAdjust,panel.canMute,start.duration(to:.now))
-        precondition(row?.volumeText == panel.percentageText && !panel.canAdjust && !panel.canMute && row?.selected == true)
+        precondition(row?.volumeText == panel.percentageText && panel.canAdjust && !panel.canMute && row?.selected == true)
         var draft = VolumeControlInteraction(setVolume:{_ in fatalError()},finishVolume:{fatalError()})
         draft.receiveSystemState(identity:panel.interactionIdentity,scalar:panel.scalar,canAdjust:panel.canAdjust)
         precondition(draft.value == scalar)

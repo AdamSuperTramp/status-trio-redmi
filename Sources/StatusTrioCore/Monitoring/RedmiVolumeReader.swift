@@ -11,7 +11,8 @@ enum RedmiVolumeReader {
         return Double(value) / 100
     }
 
-    static func read() async -> Double? {
+    static func read(target: Int? = nil) async -> Double? {
+        guard target == nil || (0...100).contains(target!) else { return nil }
         let deadline = ContinuousClock.now.advanced(by: .milliseconds(1100))
         func run(_ path: String, _ args: [String]) async -> Data? {
             let left = ContinuousClock.now.duration(to: deadline)
@@ -31,7 +32,9 @@ enum RedmiVolumeReader {
               let pin = try? String(contentsOfFile: NSHomeDirectory() + "/Projects/mac-control/.state/redmi-usb.sha256", encoding: .utf8),
               SHA256.hash(data: Data(serial.utf8)).map({ String(format:"%02x", $0) }).joined() == pin.trimmingCharacters(in: .whitespacesAndNewlines),
               let data = await run("/opt/homebrew/bin/adb", ["-s", serial, "shell",
-                #"test "$(getprop ro.product.model)" = MiTV-MFFU1 && cmd media_session volume --stream 3 --get"#])
+                #"test "$(getprop ro.product.model)" = MiTV-MFFU1 && test "$(getprop ro.build.version.incremental)" = OS3.0.120.0.UFFMAMN && "# +
+                (target.map { "service call audio 12 i32 3 i32 \($0) i32 1 s16 android >/dev/null && " } ?? "") +
+                "cmd media_session volume --stream 3 --get"])
         else { return nil }
         return scalar(String(decoding: data, as: UTF8.self))
     }
