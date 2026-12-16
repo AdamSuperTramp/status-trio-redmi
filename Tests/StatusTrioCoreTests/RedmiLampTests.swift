@@ -35,3 +35,43 @@ struct RedmiLampTests {
         #expect(model.state == initial)
     }
 }
+
+extension RedmiLampTests {
+    @Test func snapshotValidatesBothChannelsIndependently() {
+        let lamp = """
+        atmosphere_light_switcher_pm2=3
+        atmosphere_light_illumination=6
+        atmosphere_light_color_temp=1
+        atmosphere_light_color_value=2
+        atmosphere_light_last_before_off=0
+        """
+        let both = RedmiPanelSnapshot(lamp + "\npicture_backlight=34\nxiaomi_picture_backlight=34")
+        #expect(both.lamp?.values == [3,6,1,2,0])
+        #expect(both.backlight == 0.34)
+        #expect(RedmiPanelSnapshot(lamp + "\npicture_backlight=34\nxiaomi_picture_backlight=35").backlight == nil)
+        #expect(RedmiPanelSnapshot("picture_backlight=35").lamp == nil)
+        #expect(RedmiPanelSnapshot("picture_backlight=0\nxiaomi_picture_backlight=0").backlight == nil)
+    }
+
+    @Test func burstCommitsOnlyLastLevelOnRelease() async throws {
+        let initial = try #require(LampState([0,5,1,0,1]))
+        let log = LampWriteLog()
+        let model = RedmiLampModel { target in
+            if let target { await log.append(target.level) }
+            return target ?? initial
+        }
+        model.openPanel()
+        for _ in 0..<100 where model.state == nil { await Task.yield() }
+        for value in 6...13 { model.edit(coalesce: true) { $0.level = value } }
+        #expect(model.state?.level == 13)
+        model.flush()
+        try await Task.sleep(for: .milliseconds(150))
+        let levels = await log.levels
+        #expect(levels == [13])
+    }
+}
+
+private actor LampWriteLog {
+    var levels: [Int] = []
+    func append(_ value: Int) { levels.append(value) }
+}

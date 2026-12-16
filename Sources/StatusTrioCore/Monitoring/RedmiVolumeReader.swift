@@ -17,6 +17,19 @@ enum RedmiVolumeReader {
 
     static func read(target: Int? = nil, toggleMute: Bool = false) async -> Reading? {
         if let target, !(0...100).contains(target) { return nil }
+        // Transaction 12 is setStreamVolume on the verified firmware. Flag 1 (FLAG_SHOW_UI) requests the TV volume overlay.
+        guard let data = await pairedQuery(
+                (target.map { "service call audio 12 i32 3 i32 \($0) i32 1 s16 android >/dev/null && " } ?? "") +
+                (toggleMute ? "input keyevent KEYCODE_VOLUME_MUTE && " : "") +
+                #"dumpsys audio | awk '/^[ -]*STREAM_MUSIC:/{music=1; next} music && /^- STREAM_/{music=0} music && $1=="Muted:"{mute=$2} music && /^[ ]*streamVolume:/{sub(/^[ ]*streamVolume:[ ]*/, ""); print $0, mute; music=0}'"#) else { return nil }
+        return parse(data)
+    }
+
+    static func panelSettings() async -> String? {
+        await pairedQuery("settings list global | grep -E '^(atmosphere_light_|(xiaomi_)?picture_backlight=)'")
+    }
+
+    private static func pairedQuery(_ command: String) async -> String? {
         let deadline = ContinuousClock.now.advanced(by: .milliseconds(1100))
         func run(_ path: String, _ args: [String]) async -> Data? {
             let left = ContinuousClock.now.duration(to: deadline)
@@ -26,7 +39,6 @@ enum RedmiVolumeReader {
                     timeout: left, outputLimit: 65536) else { return nil }
             return data
         }
-        // Transaction 12 is setStreamVolume on the verified firmware. Flag 1 (FLAG_SHOW_UI) requests the TV volume overlay.
         guard let usb = await run("/usr/sbin/ioreg", ["-a","-p","IOUSB","-n","MiTV-MFFU1","-r","-d","1"]),
               let list = try? PropertyListSerialization.propertyList(from: usb, format: nil) as? [[String:Any]],
               list.count == 1, let device = list.first,
@@ -38,10 +50,8 @@ enum RedmiVolumeReader {
               SHA256.hash(data: Data(serial.utf8)).map({ String(format:"%02x", $0) }).joined() == pin.trimmingCharacters(in: .whitespacesAndNewlines),
               let data = await run("/opt/homebrew/bin/adb", ["-s", serial, "shell",
                 #"test "$(getprop ro.product.model)" = MiTV-MFFU1 && test "$(getprop ro.build.version.incremental)" = OS3.0.120.0.UFFMAMN && "# +
-                (target.map { "service call audio 12 i32 3 i32 \($0) i32 1 s16 android >/dev/null && " } ?? "") +
-                (toggleMute ? "input keyevent KEYCODE_VOLUME_MUTE && " : "") +
-                #"dumpsys audio | awk '/^[ -]*STREAM_MUSIC:/{music=1; next} music && /^- STREAM_/{music=0} music && $1=="Muted:"{mute=$2} music && /^[ ]*streamVolume:/{sub(/^[ ]*streamVolume:[ ]*/, ""); print $0, mute; music=0}'"#])
+                command])
         else { return nil }
-        return parse(String(decoding: data, as: UTF8.self))
+        return String(decoding: data, as: UTF8.self)
     }
 }

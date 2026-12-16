@@ -30,10 +30,11 @@ struct RedmiLampRow: View {
                 if let state = model.state, state.manual {
                     PanelLevelSlider(
                         value: Binding(get: { state.scalar }, set: { value in
-                            model.edit { $0.level = Int((min(1, max(0, value)) * 14).rounded()) }
+                            model.edit(coalesce: true) { $0.level = Int((min(1, max(0, value)) * 14).rounded()) }
                         }),
                         label: "屏下灯 · " + modes[state.mode], tint: tint,
-                        accessibilityLabel: "屏下灯亮度", accessibilityValue: "\(state.level + 1)/15"
+                        accessibilityLabel: "屏下灯亮度", accessibilityValue: "\(state.level + 1)/15",
+                        onEditingChanged: { editing in if !editing { model.flush() } }
                     )
                     .frame(height: PanelLevelSliderMetrics.controlHeight)
                     .background(LevelSliderScrollTarget(targets: targets, target: .lamp))

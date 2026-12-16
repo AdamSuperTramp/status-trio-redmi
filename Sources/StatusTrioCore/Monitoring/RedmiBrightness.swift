@@ -43,7 +43,7 @@ final class RedmiBrightness {
     }
 
     func refresh() {
-        if confirmation == nil, ContinuousClock.now >= nextRead { drain() }
+        if confirmation == nil, ContinuousClock.now >= nextRead { drain(preview: true) }
     }
 
     func setBrightness(_ value: Double) {
@@ -58,23 +58,38 @@ final class RedmiBrightness {
 
     // Only the last target needs a full MediaTek read. Keep it out of the
     // shared control lock during a drag or a burst of keyboard events.
-    private func confirmAfterPause() {
+    private func confirmAfterPause(delay: Duration = .milliseconds(350)) {
         confirmation?.cancel()
         confirmation = Task { [weak self] in
-            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            do { try await Task.sleep(for: delay) } catch { return }
             guard let self, !Task.isCancelled else { return }
             self.confirmation = nil
             self.drain()
         }
     }
 
-    private func drain() {
+    private func drain(preview: Bool = false) {
         guard observer != nil, active == nil else { return }
         let target = pending
         writing = target
         pending = nil
         refreshAfterKey = false
         active = Task { [weak self] in
+            // Keep the one-second MediaTek read off the initial interaction path.
+            // The paired settings are provisional. A visible panel still verifies
+            // the hardware, and writes and keyboard changes never use the preview.
+            if preview, target == nil, let value = await RedmiPanelSnapshot.read()?.backlight {
+                guard let self, !Task.isCancelled else { return }
+                self.active = nil
+                if self.pending != nil { self.drain() }
+                else if self.refreshAfterKey { self.confirmAfterPause() }
+                else {
+                    self.confirmAfterPause(delay: .milliseconds(1250))
+                    self.publish(value)
+                }
+                return
+            }
+            guard !Task.isCancelled else { return }
             let result = await Self.perform(target, fast: target != nil)
             guard let self, !Task.isCancelled else { return }
             self.active = nil
