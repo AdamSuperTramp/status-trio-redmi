@@ -40,12 +40,14 @@ final class BrightnessMonitor: BrightnessMonitoring {
     ) -> DisplayServicesBrightnessController
 
     private enum BackendKind: Equatable {
+        case redmi
         case directDDC
         case displayServices
         case betterDisplay
     }
 
     private enum Backend {
+        case redmi(RedmiBrightness)
         case ddc(DDCBrightnessCoordinator)
         case displayServices(DisplayServicesBrightnessController)
         case betterDisplay(BetterDisplayBrightnessCoordinator)
@@ -215,6 +217,7 @@ final class BrightnessMonitor: BrightnessMonitoring {
         } else {
             for entry in entries.values {
                 switch entry.backend {
+                case .redmi(let coordinator): coordinator.refresh()
                 case .ddc(let coordinator): coordinator.refresh()
                 case .displayServices(let coordinator): coordinator.refresh()
                 case .betterDisplay(let coordinator): coordinator.refresh()
@@ -235,7 +238,7 @@ final class BrightnessMonitor: BrightnessMonitoring {
             guard !entry.descriptor.isBuiltin else { return false }
             switch entry.backend {
             case .betterDisplay, .displayServices: return true
-            case .ddc, .unavailable: return false
+            case .redmi, .ddc, .unavailable: return false
             }
         }
     }
@@ -273,7 +276,7 @@ final class BrightnessMonitor: BrightnessMonitoring {
         }
         for entry in entries.values where !entry.descriptor.isBuiltin {
             switch entry.backend {
-            case .ddc: break
+            case .redmi, .ddc: break
             case .displayServices(let coordinator): coordinator.refresh()
             case .betterDisplay(let coordinator): coordinator.refresh()
             case .unavailable: break
@@ -301,6 +304,8 @@ final class BrightnessMonitor: BrightnessMonitoring {
         displayAsleep = asleep
         for entry in entries.values {
             switch entry.backend {
+            case .redmi(let coordinator):
+                if asleep { coordinator.stop() } else { coordinator.start() }
             case .ddc(let coordinator): coordinator.setDisplayAsleep(asleep)
             case .displayServices(let coordinator):
                 if asleep { coordinator.stop() } else { coordinator.start() }
@@ -353,8 +358,9 @@ final class BrightnessMonitor: BrightnessMonitoring {
     // MARK: - Writes
 
     func setBrightness(_ scalar: Double, forDisplayID displayID: String) {
-        guard let entry = entries[displayID], entry.state.canAdjust else { return }
+        guard started, detailsVisible, !displayAsleep, let entry = entries[displayID], entry.state.canAdjust else { return }
         switch entry.backend {
+        case .redmi(let coordinator): coordinator.setBrightness(scalar)
         case .ddc(let coordinator):
             coordinator.setBrightness(scalar)
         case .displayServices(let coordinator):
@@ -423,6 +429,14 @@ final class BrightnessMonitor: BrightnessMonitoring {
                     desiredKind = .betterDisplay
                     desiredBDBUUID = uuid
                 }
+            }
+
+            // This panel's framebuffer EDID UUID matches its audio UID even when
+            // CG cannot map the framebuffer. USB pairing is checked on each operation.
+            if !descriptor.isBuiltin, descriptor.name == "Mi Monitor",
+               descriptor.id == RedmiVolumeReader.uid {
+                desiredKind = .redmi
+                desiredBDBUUID = nil
             }
 
             // Reuse only when the backend identity is unchanged. Comparing
@@ -511,6 +525,7 @@ final class BrightnessMonitor: BrightnessMonitoring {
         let cached = cachedStates[descriptor.id]
         let backend: BrightnessBackend
         switch kind {
+        case .redmi: backend = .automatic
         case .directDDC: backend = .directDDC
         case .displayServices: backend = .displayServices
         case .betterDisplay: backend = .betterDisplay
@@ -533,6 +548,19 @@ final class BrightnessMonitor: BrightnessMonitoring {
         let displayID = descriptor.id
 
         switch kind {
+        case .redmi:
+            let coordinator = RedmiBrightness { [weak self] value in
+                guard let self, var entry = self.entries[displayID], entry.backendKind == .redmi else { return }
+                entry.state = DisplayBrightness(id: displayID, name: descriptor.name, isBuiltin: false,
+                    scalar: value, canAdjust: value != nil, backend: .automatic,
+                    source: value == nil ? .unavailable(.readFailed) : .redmiUSB,
+                    readSequence: self.nextReadSequence())
+                self.entries[displayID] = entry
+                self.publish()
+            }
+            coordinator.start()
+            return Entry(descriptor: descriptor, backendKind: .redmi, betterDisplayUUID: nil,
+                         backend: .redmi(coordinator), state: initialState)
         case .directDDC:
             let coordinator = makeDDC(displayID) { [weak self] update in
                 self?.apply(update, systemDisplayID: displayID)
@@ -612,6 +640,7 @@ final class BrightnessMonitor: BrightnessMonitoring {
 
     private func teardown(_ entry: Entry) {
         switch entry.backend {
+        case .redmi(let coordinator): coordinator.stop()
         case .ddc(let coordinator): coordinator.stop()
         case .displayServices(let coordinator): coordinator.stop()
         case .betterDisplay(let coordinator): coordinator.stop()

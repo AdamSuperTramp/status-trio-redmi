@@ -4,6 +4,27 @@ import Testing
 
 @MainActor
 struct PanelLevelScrollStepTests {
+    @Test func deviceOverridesPersistAndFallBack() throws {
+        let name = "PanelLevelScrollStepTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        store.popupScrollWheelStepPercent = 8
+        store.scrollWheelOverrides = [ScrollWheelOverride(kind: .output, deviceID: "monitor", deviceName: "Monitor", percent: 2)]
+        #expect(store.scrollWheelStep(kind: .output, deviceID: "monitor") == 2)
+        #expect(store.scrollWheelStep(kind: .brightness, deviceID: "monitor") == 8)
+        #expect(store.scrollWheelStep(kind: .output, deviceID: "other") == 8)
+        var adjustment = PopupVolumeScrollAdjustment()
+        let wheel = adjustment.levelDelta(deltaY: 1, isPrecise: false, isDirectionInverted: false,
+                                          timestamp: 1, target: .volume, settings: store, deviceID: "monitor")
+        #expect(wheel == 0.02)
+        let trackpad = adjustment.levelDelta(deltaY: 2.5, isPrecise: true, isDirectionInverted: false,
+                                             timestamp: 2, target: .volume, settings: store, deviceID: "monitor")
+        #expect(trackpad == 0.005)
+        #expect(SettingsStore(defaults: defaults, systemChargeLimit: { nil }).scrollWheelStep(kind: .output, deviceID: "monitor") == 2)
+        store.scrollWheelOverrides.removeAll()
+        #expect(store.scrollWheelStep(kind: .output, deviceID: "monitor") == 8)
+    }
     @Test(arguments: [1.0, 2.5, 5.0, 10.0, 20.0])
     func allSlidersReadTheLiveStepAndKeepTrackpadContinuous(_ percent: Double) throws {
         let name = "PanelLevelScrollStepTests.\(UUID().uuidString)"

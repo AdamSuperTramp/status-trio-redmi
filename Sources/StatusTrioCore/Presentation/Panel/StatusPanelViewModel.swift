@@ -704,6 +704,10 @@ final class StatusPanelViewModel: ObservableObject {
         settings.objectWillChange
             .sink { [weak self] in self?.schedulePanelSettingsCheck() }
             .store(in: &cancellables)
+        Publishers.CombineLatest(settings.$alwaysShownBluetoothDeviceIDs, settings.$panelHiddenBluetoothDeviceIDs)
+            .dropFirst()
+            .sink { [weak self] _, _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
         localization.$resolvedLanguage
             .dropFirst()
             .sink { [weak self] _ in self?.coalesceControllerUpdate(.all) }
@@ -780,6 +784,12 @@ final class StatusPanelViewModel: ObservableObject {
         guard transition(to: .battery) else { return }
         actions.batteryDetailsAppeared()
         refreshBatteryDetails()
+    }
+
+    func showBluetoothPage() {
+        guard settings.visiblePopupSections.contains(.bluetooth),
+              !closeOpenDetailIfAlreadyShowing(.bluetooth) else { return }
+        _ = transition(to: .bluetooth)
     }
 
     func showWiFiPage(showsDetailsInitially: Bool, fromMenuBarInstance: Bool = false) {
@@ -903,7 +913,7 @@ final class StatusPanelViewModel: ObservableObject {
         case .ethernet:
             actions.wiredDetailsOpened()
             refreshWiredDetailsAndNetwork()
-        case .inputSource, .hardwareDetail:
+        case .bluetooth, .inputSource, .hardwareDetail:
             break
         }
     }
@@ -1698,7 +1708,7 @@ final class StatusPanelViewModel: ObservableObject {
             actions.wifiDetailsClosed()
         case .ethernet:
             actions.wiredDetailsClosed()
-        case .inputSource, .hardwareDetail:
+        case .bluetooth, .inputSource, .hardwareDetail:
             break
         case .summary:
             break
@@ -1718,6 +1728,8 @@ final class StatusPanelViewModel: ObservableObject {
             return true
         case .battery:
             return (instanceDeepLink || sections.contains(.battery)) && canOpenBatteryPage
+        case .bluetooth:
+            return sections.contains(.bluetooth)
         case .wifi:
             return instanceDeepLink || sections.contains(.network)
         case .ethernet:

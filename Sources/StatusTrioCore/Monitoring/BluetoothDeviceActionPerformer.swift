@@ -16,6 +16,24 @@ protocol BluetoothDeviceActionPerforming: AnyObject {
         forAddress address: String,
         completion: @escaping @Sendable (Bool) -> Void
     )
+
+    func setConnectedAndReadState(
+        _ connected: Bool,
+        forAddress address: String,
+        completion: @escaping @Sendable (Bool, Bool?) -> Void
+    )
+}
+
+extension BluetoothDeviceActionPerforming {
+    func setConnectedAndReadState(
+        _ connected: Bool,
+        forAddress address: String,
+        completion: @escaping @Sendable (Bool, Bool?) -> Void
+    ) {
+        setConnected(connected, forAddress: address) { accepted in
+            completion(accepted, nil)
+        }
+    }
 }
 
 /// Which paired device an action request is aimed at.
@@ -47,6 +65,16 @@ final class IOBluetoothDeviceActionPerformer: @unchecked Sendable, BluetoothDevi
         forAddress address: String,
         completion: @escaping @Sendable (Bool) -> Void
     ) {
+        setConnectedAndReadState(connected, forAddress: address) { accepted, _ in
+            completion(accepted)
+        }
+    }
+
+    func setConnectedAndReadState(
+        _ connected: Bool,
+        forAddress address: String,
+        completion: @escaping @Sendable (Bool, Bool?) -> Void
+    ) {
         queue.async {
             // The paired list is the only source of a device handle, and it is
             // matched on the normalized address: IOBluetooth keeps reporting the
@@ -56,11 +84,11 @@ final class IOBluetoothDeviceActionPerformer: @unchecked Sendable, BluetoothDevi
                 .first { BluetoothDeviceActionTargeting.matches(reported: $0.addressString, wanted: address) }
             guard let target else {
                 // The device is gone from the paired database (unpaired, say).
-                completion(false)
+                completion(false, nil)
                 return
             }
             let result = connected ? target.openConnection() : target.closeConnection()
-            completion(result == kIOReturnSuccess)
+            completion(result == kIOReturnSuccess, target.isConnected())
         }
     }
 }

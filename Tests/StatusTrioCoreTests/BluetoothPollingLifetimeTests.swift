@@ -1163,6 +1163,11 @@ private final class StoppableBluetoothConnectionEventMonitor: BluetoothConnectio
         return isAccepted
     }
 
+    @discardableResult
+    func start(handler: @escaping @Sendable (BluetoothConnectionEvent?) -> Void) -> Bool {
+        start { handler(nil) }
+    }
+
     func stop() {
         lock.withLock {
             handler = nil

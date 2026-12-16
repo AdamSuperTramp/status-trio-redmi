@@ -149,7 +149,7 @@ struct NetworkStatusView: View {
             Text(verbatim: " ")
                 .font(.caption)
                 .accessibilityHidden(true)
-        } else {
+        } else if !state.subtitle.isEmpty {
             Text(state.subtitle)
                 .font(.caption)
                 .foregroundStyle(.secondary)

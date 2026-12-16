@@ -89,12 +89,10 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         XCTAssertEqual(actions.count, 3, "power, refresh, and Settings glyphs must render")
         guard actions.count == 3 else { return }
 
-        let contentStart = 14
-            + BluetoothPanelMetrics.iconColumnWidth
-            + BluetoothPanelMetrics.iconTextSpacing
+        // Without a pinned device the available summary shows only its icon.
         let contentCenter = try XCTUnwrap(
-            probe.glyphCenterY(from: contentStart, to: actions[0].minX - 10),
-            "the Bluetooth title and subtitle must render"
+            probe.glyphCenterY(from: 14, to: 14 + BluetoothPanelMetrics.iconColumnWidth),
+            "the Bluetooth icon must render"
         )
 
         for (index, name) in ["power", "refresh", "settings"].enumerated() {
@@ -447,7 +445,7 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
     /// content is still taller than it. Below the bound there is no scroll view,
     /// so there is nothing to flash.
     func testAListThatFitsCreatesNoScrollView() async throws {
-        for visible in [5, 6, 12] {
+        for visible in [5, 6, 10] {
             let (hosting, controller) = try await makeHosting(
                 language: .english,
                 authorization: .allowed,
@@ -472,16 +470,16 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         let (hosting, controller) = try await makeHosting(
             language: .english,
             authorization: .allowed,
-            devices: (1...13).map(summaryDevice),
+            devices: (1...11).map(summaryDevice),
             batteryLevels: [:],
-            listOptions: BluetoothDeviceListOptions(showsList: true, maxVisibleDevices: 13, order: [])
+            listOptions: BluetoothDeviceListOptions(showsList: true, maxVisibleDevices: 11, order: [])
         )
         defer { controller.deactivate() }
         hosting.layoutSubtreeIfNeeded()
 
         XCTAssertNotNil(
             firstScrollView(in: hosting),
-            "13 rows pass the bound, so they have to scroll"
+            "11 rows pass the bound, so they have to scroll"
         )
     }
 

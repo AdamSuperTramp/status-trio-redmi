@@ -44,13 +44,7 @@ enum BluetoothSummaryActionAvailability {
 /// the way the volume output list marks the device in use, and a device the
 /// report carries a level for shows it.
 ///
-/// The row is no longer a way into a detail page: the list below it already
-/// shows every paired device, with an expansion control when they do not all
-/// fit, so a second page only repeated it. What that page offered besides is
-/// here instead: the refresh button beside the gear, and the one-line report of
-/// a level read that failed.
 struct BluetoothStatusView: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @ObservedObject var controller: BluetoothDeviceController
     @ObservedObject var radioPower: BluetoothRadioPowerController
     @ObservedObject var mobileBatteryController: MobileBatteryController
@@ -63,6 +57,8 @@ struct BluetoothStatusView: View {
     var appleDeviceLastSuccessfulIDs: Set<AppleDeviceID>? = nil
     var trustedDiscoveryGeneration: UInt64 = 0
     var listOptions: BluetoothDeviceListOptions = .standard
+    var alwaysShownDeviceIDs: Set<String> = []
+    var panelHiddenDeviceIDs: Set<String> = []
     var showsRadioPowerControl = true
     var showsBluetoothInStatusPanel = true
     var listeningModePresentations: [String: BluetoothListeningModePresentation] = [:]
@@ -73,6 +69,8 @@ struct BluetoothStatusView: View {
     let onSetRadioPower: (Bool) -> Void
     /// Layout snapshots let the section draw a cache-sized skeleton while the
     /// controller re-reads its devices after the panel reopens.
+    var onOpenDetails: (() -> Void)? = nil
+    @AppStorage(BluetoothPinnedDevice.preference) private var pinnedDeviceRaw = ""
     var layoutSnapshots: PanelListLayoutSnapshotStore = PanelListLayoutSnapshotStore()
 
     @State private var visibleTrustedAppleIDs = Set<AppleDeviceID>()
@@ -250,13 +248,25 @@ struct BluetoothStatusView: View {
 
     var body: some View {
         let appleProjection = appleProjection
-        let appleRows = appleProjection.rows
+        let appleRows = appleProjection.rows.filter {
+            let key = BluetoothDeviceIdentity.preferenceKey($0.device.id)
+            return !panelHiddenDeviceIDs.contains(key) && ($0.device.isConnected || alwaysShownDeviceIDs.contains(key))
+        }
         let nearbyRows = NearbyBLEDeviceCatalog.panelRows(
             selections: visibleNearbyBLESelections,
             readings: controller.nearbyBatteryDevices,
             failures: controller.nearbyBLEReadFailures, options: effectiveListOptions, now: Date(),
             batteryLevelsEnabled: showsBatteryLevels
-        )
+        ).filter {
+            let key = BluetoothDeviceIdentity.preferenceKey($0.device.id)
+            return !panelHiddenDeviceIDs.contains(key) && ($0.device.isConnected || alwaysShownDeviceIDs.contains(key))
+        }
+        let quickDevices = displayedDevices
+        let hasQuickDevices = BluetoothDeviceListPresentation.sharedDisplayRows(
+            quickDevices.filter { !$0.isUnpairedGhost }
+        ).contains {
+            BluetoothDeviceListPresentation.isQuickAccessRow($0, alwaysShownIDs: alwaysShownDeviceIDs, hiddenIDs: panelHiddenDeviceIDs)
+        }
         let bluetoothPlaceholder = bluetoothListIsLoading
             ? layoutSnapshots.snapshot(for: .bluetooth)
             : nil
@@ -281,7 +291,17 @@ struct BluetoothStatusView: View {
                 ) { action in
                     switch action {
                     case .refresh:
-                        refreshButton
+                        if let onOpenDetails {
+                            Button(action: onOpenDetails) {
+                                PanelActionGlyph(systemName: "chevron.right", font: .caption.weight(.semibold),
+                                                 size: PanelSummaryActionMetrics.actionSlot)
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.tertiary)
+                            .accessibilityLabel(localization.string(.bluetoothTitle))
+                        } else {
+                            refreshButton
+                        }
                     case .radioPower:
                         radioPowerToggle(presentation: powerPresentation)
                     case .settings:
@@ -290,7 +310,7 @@ struct BluetoothStatusView: View {
                 }
             }
 
-            if listOptions.showsList && (BluetoothPanelListVisibility.showsList(availability: effectiveAvailability, devices: displayedDevices, options: listOptions) || !appleRows.isEmpty || !nearbyRows.isEmpty || showsBluetoothSkeleton) {
+            if listOptions.showsList && ((effectiveAvailability == .available && hasQuickDevices) || !appleRows.isEmpty || !nearbyRows.isEmpty || showsBluetoothSkeleton) {
                 if showsBluetoothSkeleton, let bluetoothPlaceholder {
                     VStack(spacing: 2) {
                         PanelListSkeleton(
@@ -310,7 +330,7 @@ struct BluetoothStatusView: View {
                     }
                 } else {
                     BluetoothDeviceList(
-                        devices: displayedDevices,
+                        devices: quickDevices,
                         batteryLevels: rowBatteryLevels,
                         orderingBatteryLevels: controller.orderingBatteryLevels,
                         nearbyReadingsByID: Dictionary(controller.nearbyBatteryDevices.map { ($0.id, $0) }, uniquingKeysWith: { old, new in
@@ -329,7 +349,9 @@ struct BluetoothStatusView: View {
                         },
                         actionStates: controller.deviceActionStates,
                         confirmingAddress: controller.pendingDisconnectConfirmation,
-                        options: effectiveListOptions,
+                        options: unhiddenListOptions,
+                        alwaysShownDeviceIDs: alwaysShownDeviceIDs,
+                        panelHiddenDeviceIDs: panelHiddenDeviceIDs,
                         listeningModePresentations: listeningModePresentations,
                         onSelectListeningMode: onSelectListeningMode,
                         onPerformAction: { controller.performDeviceAction(for: $0) },
@@ -483,14 +505,15 @@ struct BluetoothStatusView: View {
         }
     }
 
-    /// The title and its subtitle. It is a button only while the state has
-    /// somewhere to send the user — asking for the grant, or the pane that gives
-    /// a refused one back — which is the same rule the Wi-Fi row follows. A state
-    /// with no action stays a plain, non-focusable row.
+    /// Permission actions take priority over opening the details page.
     @ViewBuilder
     private var titleBlock: some View {
         if let action = summaryPresentation.rowAction {
             Button(action: { perform(action) }) { titleContent }
+                .buttonStyle(.plain)
+                .accessibilityLabel(rowAccessibilityLabel)
+        } else if let onOpenDetails {
+            Button(action: onOpenDetails) { titleContent }
                 .buttonStyle(.plain)
                 .accessibilityLabel(rowAccessibilityLabel)
         } else {
@@ -504,13 +527,20 @@ struct BluetoothStatusView: View {
         HStack(spacing: BluetoothPanelMetrics.iconTextSpacing) {
             BluetoothIcon(size: BluetoothPanelMetrics.iconColumnWidth)
                 .foregroundStyle(titleIconColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(localization.string(.bluetoothTitle))
-                    .font(.headline.weight(panelBoldText ? .semibold : .regular))
+            if let pinnedText, isRadioOff {
+                Text(pinnedText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            } else if summaryPresentation.rowAction != nil || isRadioOff || effectiveAvailability == .failed
+                || effectiveAvailability == .authorizationRestricted || effectiveAvailability == .unavailable {
                 subtitle
+            } else if let pinnedText {
+                Text(pinnedText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             Spacer()
         }
+        .frame(minHeight: PanelSummaryActionMetrics.hitTarget)
         .contentShape(Rectangle())
     }
 
@@ -593,7 +623,7 @@ struct BluetoothStatusView: View {
         return BluetoothPanelListVisibility.hidesRowSubtitle(
             availability: effectiveAvailability,
             devices: displayedDevices,
-            options: listOptions
+            options: unhiddenListOptions
         )
     }
 
@@ -635,7 +665,15 @@ struct BluetoothStatusView: View {
     /// already its own combined accessibility element, and announcing the names
     /// twice makes VoiceOver read each device twice. The decision stays inside
     /// the one tested rule.
+    private var pinnedText: String? {
+        BluetoothPinnedDevice(rawValue: pinnedDeviceRaw)?.summary(
+            devices: controller.devices, levels: rowBatteryLevels,
+            hasLiveStatus: controller.hasLoadedDevices && effectiveAvailability == .available,
+            localization: localization)
+    }
+
     private var rowAccessibilityLabel: String {
+        if let pinnedText, summaryPresentation.rowAction == nil { return pinnedText }
         guard !hidesSubtitle else { return localization.string(.bluetoothTitle) }
         return "\(localization.string(.bluetoothTitle)), \(accessibilitySummary)"
     }

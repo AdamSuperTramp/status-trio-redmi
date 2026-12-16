@@ -24,19 +24,26 @@ struct PopupVolumeScrollAdjustment {
         isDirectionInverted: Bool,
         timestamp: TimeInterval,
         target: PanelLevelScrollTarget,
-        settings: SettingsStore
+        settings: SettingsStore,
+        deviceID: String? = nil
     ) -> Double? {
         let context: String
         switch target {
-        case .volume: context = "volume"
-        case .audioInput: context = "audioInput"
+        case .volume: context = "volume.\(deviceID ?? "unknown")"
+        case .audioInput: context = "audioInput.\(deviceID ?? "unknown")"
         case .brightness(let displayID): context = "brightness.\(displayID)"
+        }
+        let kind: ScrollWheelOverrideKind
+        switch target {
+        case .volume: kind = .output
+        case .audioInput: kind = .input
+        case .brightness: kind = .brightness
         }
         return volumeDelta(
             deltaX: deltaX, deltaY: deltaY, isPrecise: isPrecise,
             isDirectionInverted: isDirectionInverted,
             usesNaturalScrolling: settings.popupVolumeNaturalScrolling,
-            wheelStep: settings.popupScrollWheelStepPercent / 100,
+            wheelStep: settings.scrollWheelStep(kind: kind, deviceID: deviceID) / 100,
             timestamp: timestamp, context: context
         )
     }

@@ -37,6 +37,7 @@ enum BrightnessUnavailableReason: String, Equatable, Sendable {
 
 /// Where one display's current brightness reading came from.
 enum BrightnessControlSource: Equatable, Sendable {
+    case redmiUSB
     case directDDC
     case displayServices
     case betterDisplay

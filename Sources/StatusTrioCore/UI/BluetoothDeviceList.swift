@@ -28,6 +28,8 @@ struct BluetoothDeviceList: View {
     /// though the popover keeps this view alive.
     let confirmingAddress: String?
     let options: BluetoothDeviceListOptions
+    var alwaysShownDeviceIDs: Set<String>? = nil
+    var panelHiddenDeviceIDs: Set<String> = []
     var listeningModePresentations: [String: BluetoothListeningModePresentation] = [:]
     var onSelectListeningMode: (String, BluetoothListeningMode) -> Void = { _, _ in }
     let onPerformAction: (BluetoothDevice) -> Void
@@ -86,7 +88,10 @@ struct BluetoothDeviceList: View {
         )
         let rows = BluetoothDeviceListPresentation.sharedDisplayRows(sourceModel.orderedDevices)
             .filter { row in
-                !row.sourceIDs.contains {
+                if let alwaysShownDeviceIDs {
+                    return BluetoothDeviceListPresentation.isQuickAccessRow(row, alwaysShownIDs: alwaysShownDeviceIDs, hiddenIDs: panelHiddenDeviceIDs)
+                }
+                return !row.sourceIDs.contains {
                     options.hiddenDeviceAddresses.contains(BluetoothDeviceIdentity.preferenceKey($0))
                 }
         }
@@ -109,32 +114,20 @@ struct BluetoothDeviceList: View {
     private static let rowSpacing: CGFloat = 2
 
     var body: some View {
+        let displayRows = displayRows
         let orderedDisplayDevices = displayRows.map(\.device)
-        let visibleDisplayDevices = BluetoothDeviceListPresentation.visibleDevices(
-            from: orderedDisplayDevices,
-            limit: options.maxVisibleDevices,
-            isExpanded: isExpanded
-        )
+        let collapsedVisibleDevices = collapsedRows(displayRows)
+        let visibleDisplayDevices = isExpanded ? orderedDisplayDevices : collapsedVisibleDevices
+        let hasExpansionButton = collapsedVisibleDevices.count < orderedDisplayDevices.count
         let visibilitySnapshot = BluetoothDeviceListVisibilitySnapshot(
             visibleDevices: visibleDisplayDevices,
             displayRows: displayRows,
             appleRows: appleRows,
             options: options
         )
-        // The layout the panel shows when it reopens: the collapsed list, since
-        // the view's own disclosure always resets. Persisted so the next open can
-        // reserve this exact height while the rows are re-read.
-        let collapsedVisibleDevices = BluetoothDeviceListPresentation.visibleDevices(
-            from: orderedDisplayDevices,
-            limit: options.maxVisibleDevices,
-            isExpanded: false
-        )
         let layoutPersistenceID = LayoutPersistenceID(
             rowHeights: collapsedVisibleDevices.map { Double(estimatedRowHeight(for: $0)) },
-            hasExpansionButton: BluetoothDeviceListPresentation.canToggleExpansion(
-                for: orderedDisplayDevices,
-                limit: options.maxVisibleDevices
-            ),
+            hasExpansionButton: hasExpansionButton,
             isLoaded: recordsLayoutSnapshot
         )
 
@@ -143,10 +136,7 @@ struct BluetoothDeviceList: View {
 
             // Deliberately outside the scroll region: collapsing a long list must
             // not require scrolling to the bottom first.
-            if BluetoothDeviceListPresentation.canToggleExpansion(
-                for: orderedDisplayDevices,
-                limit: options.maxVisibleDevices
-            ) {
+            if hasExpansionButton {
                 Button {
                     withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
                         isExpanded.toggle()
@@ -203,6 +193,19 @@ struct BluetoothDeviceList: View {
         .onDisappear {
             reportVisibleNearbyIDs([])
             reportVisibleAppleIDs([])
+        }
+    }
+
+    private func collapsedRows(_ rows: [BluetoothDisplayRow]) -> [BluetoothDevice] {
+        guard let alwaysShownDeviceIDs else {
+            return BluetoothDeviceListPresentation.visibleDevices(
+                from: rows.map(\.device), limit: options.maxVisibleDevices, isExpanded: false
+            )
+        }
+        // A pinned row stays visible even below the normal collapsed cutoff.
+        return rows.enumerated().compactMap { index, row in
+            let isPinned = BluetoothDeviceListPresentation.isPinnedRow(row, alwaysShownIDs: alwaysShownDeviceIDs)
+            return index < options.maxVisibleDevices || isPinned ? row.device : nil
         }
     }
 

@@ -15,8 +15,14 @@ struct PopoverSectionView: View {
             popupOrderGroup
             levelSliderGroup
             scrollDirectionGroup
+            ScrollWheelOverridesView(store: store, statusStore: statusStore)
             openBehaviorGroup
         }
+        .onAppear {
+            statusStore.refreshAll()
+            statusStore.setBrightnessSettingsVisible(true)
+        }
+        .onDisappear { statusStore.setBrightnessSettingsVisible(false) }
     }
 
     private var openAnimationGroup: some View {

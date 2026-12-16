@@ -879,8 +879,10 @@ final class SystemStatusStore: ObservableObject {
               liveVolume.canMute else {
             return
         }
-        liveVolume = liveVolume.replacingMuted(!liveVolume.isMuted)
-        publish(snapshot.replacingVolume(liveVolume), immediately: true)
+        if liveVolume.currentDevice?.uid != RedmiVolumeReader.uid {
+            liveVolume = liveVolume.replacingMuted(!liveVolume.isMuted)
+            publish(snapshot.replacingVolume(liveVolume), immediately: true)
+        }
         volumeController?.toggleMute()
     }
 
@@ -1058,6 +1060,15 @@ final class SystemStatusStore: ObservableObject {
         hasBluetoothSettingsBinding = true
         bluetoothSettingsSnapshot = Self.bluetoothDemandSettingsSnapshot(settings)
         bluetoothSettingsCancellables.removeAll()
+
+        bluetoothDevices.$hasLoadedDevices
+            .filter { $0 }
+            .first()
+            .sink { [weak settings, weak bluetoothDevices = self.bluetoothDevices] _ in
+                guard let bluetoothDevices else { return }
+                settings?.migrateAlwaysShownBluetoothDevices(from: bluetoothDevices.devices)
+            }
+            .store(in: &bluetoothSettingsCancellables)
 
         let panelAndDisplay = Publishers.CombineLatest4(
             settings.$enabledPopupSections,
@@ -2241,7 +2252,13 @@ final class SystemStatusStore: ObservableObject {
 
     func setBrightness(_ scalar: Double, forDisplayID displayID: String) {
         guard !hasStopped, scalar.isFinite, !displayID.isEmpty else { return }
-        let clamped = min(1, max(0, scalar))
+        var clamped = min(1, max(0, scalar))
+        if displayID == RedmiVolumeReader.uid {
+            // The panel supports 100 distinct levels. Avoid republishing the
+            // whole snapshot for pointer samples within the same level.
+            clamped = max(1, (clamped * 100).rounded()) / 100
+            if pendingBrightnessScalars[displayID] == clamped { return }
+        }
         let previousTarget = pendingBrightnessScalars[displayID]
         pendingBrightnessScalars[displayID] = clamped
         pendingBrightnessSequences[displayID] = brightnessMonitor.latestUpdateSequence(forDisplayID: displayID)

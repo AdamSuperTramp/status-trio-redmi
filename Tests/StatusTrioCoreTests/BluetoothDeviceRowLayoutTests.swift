@@ -788,11 +788,21 @@ final class BluetoothDeviceRowLayoutTests: XCTestCase {
 
         let hosting = NSHostingView(rootView: view)
         hosting.appearance = NSAppearance(named: .aqua)
-        // The row consumes immutable fixtures; no appearance task publishes
-        // another state. Flush layout before capturing instead of sleeping
-        // for every fixture in the device/language/battery matrix.
         hosting.frame = NSRect(origin: .zero, size: hosting.fittingSize)
         hosting.layoutSubtreeIfNeeded()
+        if actionState == .connecting || actionState == .disconnecting {
+            // Quick operations should finish without flashing a spinner.
+            func hasSpinner(_ view: NSView) -> Bool {
+                view is NSProgressIndicator || view.subviews.contains { hasSpinner($0) }
+            }
+            XCTAssertFalse(hasSpinner(hosting))
+            // Only in-flight fixtures need to wait for the 500 ms feedback delay.
+            let deadline = ContinuousClock.now + .seconds(2)
+            while !hasSpinner(hosting), ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(25))
+                hosting.layoutSubtreeIfNeeded()
+            }
+        }
         hosting.frame = NSRect(origin: .zero, size: hosting.fittingSize)
         hosting.layoutSubtreeIfNeeded()
 

@@ -19,7 +19,7 @@ final class StatusPanelViewModelTests: XCTestCase {
 
         panel.start()
 
-        XCTAssertEqual(panel.battery.title, "Battery · 72%")
+        XCTAssertEqual(panel.battery.title, "72%")
         XCTAssertEqual(panel.volume.scalar, 0.4)
         XCTAssertFalse(fixture.battery.started)
         XCTAssertFalse(fixture.wifi.started)
@@ -197,7 +197,7 @@ final class StatusPanelViewModelTests: XCTestCase {
         await fulfillment(of: [volumeChanged], timeout: 1)
 
         XCTAssertEqual(panel.volume.scalar, 0.83)
-        XCTAssertEqual(panel.battery.title, "Battery · 72%")
+        XCTAssertEqual(panel.battery.title, "72%")
     }
 
     /// #263: while the panel observes the whole view model, a volume tick must
@@ -353,7 +353,7 @@ final class StatusPanelViewModelTests: XCTestCase {
             fixture.popupSleeper.releaseAll()
             let updated = await waitForYields { panel.battery.subtitle == expected }
             XCTAssertTrue(updated, expected)
-            XCTAssertEqual(panel.battery.title, "Battery · 72%")
+            XCTAssertEqual(panel.battery.title, "72%")
             XCTAssertEqual(panel.battery.accessibilityValue, expected)
         }
     }
@@ -384,9 +384,9 @@ final class StatusPanelViewModelTests: XCTestCase {
         XCTAssertTrue(popupDebouncesStarted)
         fixture.popupSleeper.releaseAll()
         let popupStateUpdated = await waitForYields {
-            panel.battery.title == "Battery · 51%" && panel.network.subtitle == "Guest"
+            panel.battery.title == "51%" && panel.network.accessibilityLabel.contains("Guest")
         }
-        XCTAssertTrue(popupStateUpdated)
+        XCTAssertTrue(popupStateUpdated, "Battery \(panel.battery.title), network \(panel.network.title) / \(panel.network.subtitle) / \(panel.network.accessibilityLabel)")
         XCTAssertEqual(fixture.scanner.scanCount, scansBeforeUpdates, "panel mapping cannot start Wi-Fi scans")
         panel.stop()
         fixture.store.stop()
@@ -804,11 +804,11 @@ final class StatusPanelViewModelTests: XCTestCase {
         let panel = fixture.makePanel()
         panel.start()
         defer { panel.stop(); fixture.store.stop() }
-        let englishTitle = panel.battery.title
-        let remapped = expectation(description: "retained panel title uses the new language")
+        let englishTitle = panel.battery.accessibilityLabel
+        let remapped = expectation(description: "retained battery accessibility label uses the new language")
         var cancellables: Set<AnyCancellable> = []
         panel.$battery.dropFirst().sink { state in
-            if state.title != englishTitle { remapped.fulfill() }
+            if state.accessibilityLabel != englishTitle { remapped.fulfill() }
         }.store(in: &cancellables)
 
         fixture.localization.setPreference(.language(.simplifiedChinese))
@@ -908,7 +908,7 @@ final class StatusPanelViewModelTests: XCTestCase {
         let panel = fixture.makePanel()
         panel.start()
         defer { panel.stop(); fixture.store.stop() }
-        let englishTitle = panel.battery.title
+        let englishTitle = panel.battery.accessibilityLabel
 
         // Controller willChange fires before its value mutation. Queue that region first,
         // then make relevant settings and language changes before the scheduler drains.
@@ -920,7 +920,7 @@ final class StatusPanelViewModelTests: XCTestCase {
         fixture.updateScheduler.runScheduled()
 
         XCTAssertNil(panel.volume.visibleLimit, "the coalesced settings refresh must reach volume")
-        XCTAssertNotEqual(panel.battery.title, englishTitle, "the coalesced language refresh must reach localized panels")
+        XCTAssertNotEqual(panel.battery.accessibilityLabel, englishTitle, "the coalesced language refresh must reach localized panels")
         XCTAssertEqual(panel.bluetooth.summary.title, fixture.localization.string(.bluetoothTitle))
     }
 

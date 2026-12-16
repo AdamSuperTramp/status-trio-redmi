@@ -1056,6 +1056,12 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 状态面板 › 滚轮步进"
             d.unit = "%"; d.storageKey = "popupScrollWheelStepPercent"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
+        pref("panel.behavior.scrollWheelOverrides", "自定义滚轮步长", "panel", .orderedList, "按设备和参数设置滚轮步长；设备标识保存在本机。") { d in
+            d.uiPath = "设置 › 状态面板 › 自定义步长"; d.storageKey = "scrollWheelOverrides"; d.accessPolicy = describedNotWritable
+        },
+        pref("bluetooth.panelHiddenDevices", "面板隐藏的蓝牙设备", "bluetooth", .orderedList, "不在状态面板显示的蓝牙设备；设备标识保存在本机。") { d in
+            d.uiPath = "设置 › 蓝牙 › 设备顺序"; d.storageKey = "panelHiddenBluetoothDeviceIDs"; d.accessPolicy = describedNotWritable
+        },
         pref("panel.behavior.scrollWheelAdjustsSliders", "滚轮调节滑杆", "panel", .boolean, "鼠标滚轮在音量、亮度与输入滑杆上滚动时调整数值；关闭后改为滚动面板，避免误改。") { d in
             d.uiPath = "设置 › 状态面板 › 面板滚动 › 滚轮调节滑杆"
             d.defaultValue = b(true); d.storageKey = "popupPanelScrollWheelAdjustsSliders"; d.accessPolicy = .profileSafe; d.provider = "core"

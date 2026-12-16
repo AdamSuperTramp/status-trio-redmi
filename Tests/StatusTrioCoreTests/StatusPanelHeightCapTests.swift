@@ -5,7 +5,7 @@ import XCTest
 
 /// Regression coverage for issue #237: content that is taller than the screen
 /// used to grow the panel past the screen edge. The panel now caps the content
-/// at the screen budget, scrolls the overflow and keeps its footer pinned.
+/// at the screen budget, scrolls the overflow and uses the entire height.
 @MainActor
 final class StatusPanelHeightCapTests: XCTestCase {
     func testTallSummaryStopsAtTheCapAndScrolls() throws {
@@ -68,7 +68,7 @@ final class StatusPanelHeightCapTests: XCTestCase {
         }
     }
 
-    func testThePinnedFooterSitsBelowTheScrollArea() throws {
+    func testScrollAreaUsesTheFullCapWithoutAFooter() throws {
         let fixture = try makeFixture(cap: 200)
         let scrollView = try XCTUnwrap(firstScrollView(in: fixture.host.view))
 
@@ -77,9 +77,7 @@ final class StatusPanelHeightCapTests: XCTestCase {
             from: scrollView
         )
 
-        // The cap is 200pt; the footer occupies the bottom of the panel, so the
-        // scroll view must end more than a footer's height above the bottom.
-        XCTAssertLessThan(scrollFrame.height, 200 - 20)
+        XCTAssertEqual(scrollFrame.height, 200, accuracy: 1)
         XCTAssertGreaterThan(fixture.host.view.bounds.height, 0)
     }
 

@@ -57,7 +57,9 @@ enum PanelPresentationMapper {
         }
 
         return PanelSummaryState(
-            title: title,
+            title: status.isPresent
+                ? (Double(status.percentage) / 100).formatted(.percent.locale(localization.resolvedLanguage.locale))
+                : title,
             subtitle: subtitle,
             measurements: nil,
             symbol: .symbol(name: batterySymbolName(status), variableValue: nil, fallback: nil),
@@ -588,7 +590,7 @@ enum PanelPresentationMapper {
 
         return PanelSummaryState(
             title: title,
-            subtitle: subtitle,
+            subtitle: wifi.state == .connected && summarySSID != nil ? (localIPAddress ?? "") : subtitle,
             measurements: measurements,
             symbol: wifiSymbol(wifi),
             tint: wifiTint(for: wifi.state),

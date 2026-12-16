@@ -44,18 +44,22 @@ final class HuaweiListeningModeProtocolTests: XCTestCase {
     }
 
     func testHuaweiAudioDetectionUsesVendorOrKnownFamilyName() {
-        func device(name: String, vendorID: Int? = nil) -> BluetoothDevice {
+        func device(name: String, vendorID: Int? = nil, productID: Int? = nil) -> BluetoothDevice {
             BluetoothDevice(
                 id: "A8:37:59:F1:77:3D",
                 name: name,
                 kind: .audio,
                 isConnected: true,
-                vendorID: vendorID
+                vendorID: vendorID,
+                productID: productID
             )
         }
         XCTAssertTrue(device(name: "Anything", vendorID: 0x027D).isHuaweiAudio)
         XCTAssertTrue(device(name: "HUAWEI FreeBuds 6i").isHuaweiAudio)
         XCTAssertTrue(device(name: "FreeLace Pro 2").isHuaweiAudio)
+        XCTAssertFalse(device(name: "HUAWEI FreeClip 2", vendorID: 0x027D).isHuaweiAudio)
+        XCTAssertFalse(device(name: "HUAWEI FreeClip 2").isHuaweiAudio)
+        XCTAssertFalse(device(name: "Renamed Headphones", vendorID: 0x027D, productID: 0x4113).isHuaweiAudio)
         XCTAssertFalse(device(name: "AirPods Pro").isHuaweiAudio)
         XCTAssertFalse(
             device(name: "FreeBuds 6i", vendorID: 0x1234).isHuaweiAudio,

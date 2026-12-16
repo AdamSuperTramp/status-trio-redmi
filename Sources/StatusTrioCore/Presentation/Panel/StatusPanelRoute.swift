@@ -1,6 +1,7 @@
 enum StatusPanelRoute: Hashable, Sendable {
     case summary
     case battery
+    case bluetooth
     case wifi
     case ethernet
     case inputSource

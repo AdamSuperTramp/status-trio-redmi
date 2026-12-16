@@ -27,10 +27,8 @@ enum BluetoothDeviceRowExternalStatusPresentation {
 /// so the two surfaces cannot drift, and a device the report carries no level
 /// for simply draws no battery text.
 ///
-/// The row is a pure function of its inputs: which action is in flight (or which
-/// failure is on screen), and whether it is currently asking to confirm a
-/// disconnect. The controller owns that confirmation, so the question cannot
-/// outlive the panel that asked it.
+/// The controller owns connection state and disconnect confirmation. The row
+/// delays only the visual feedback for short operations.
 ///
 /// A connected device is drawn the way Apple marks the control in use: its glyph
 /// on a solid accent tile, its name in semibold. That is what says "connected" —
@@ -52,6 +50,7 @@ struct BluetoothDeviceRow: View {
     /// lands.
     var showsBatteryPlaceholder = false
     let actionState: BluetoothDeviceActionState?
+    @State private var visibleWorkingState: BluetoothDeviceActionState?
     let isConfirmingDisconnect: Bool
     let onPerformAction: () -> Void
     let onRequestDisconnect: () -> Void
@@ -59,6 +58,7 @@ struct BluetoothDeviceRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             deviceRow
+                .padding(.bottom, 5)
             if device.isHuaweiAudio || device.isRedmiAudio || device.isOppoAudio,
                let listeningMode, listeningMode.isControllable {
                 BluetoothListeningModeControl(
@@ -72,7 +72,8 @@ struct BluetoothDeviceRow: View {
 
     @ViewBuilder
     private var deviceRow: some View {
-        let status = BluetoothDeviceActionPolicy.status(for: device, actionState: actionState)
+        let visualActionState = !isActionInFlight || visibleWorkingState == actionState ? actionState : nil
+        let status = BluetoothDeviceActionPolicy.status(for: device, actionState: visualActionState)
         if isConfirmingDisconnect {
             HStack(spacing: BluetoothPanelMetrics.iconTextSpacing) {
                 badge
@@ -99,7 +100,16 @@ struct BluetoothDeviceRow: View {
                 rowContent(status)
             }
             .buttonStyle(.plain)
-            .disabled(isActionInFlight)
+            .task(id: actionState) {
+                visibleWorkingState = nil
+                guard isActionInFlight else { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(500))
+                    visibleWorkingState = actionState
+                } catch {
+                    return
+                }
+            }
             .help(actionHelp)
             .accessibilityElement(children: .combine)
             .accessibilityValue(rowAccessibilityValue)

@@ -570,6 +570,10 @@ final class BluetoothDeviceController: ObservableObject {
     /// address. No entry means the row reports the device's own state.
     @Published private(set) var deviceActionStates: [String: BluetoothDeviceActionState] = [:]
 
+    // Keep a shortcut across popover closes, even if the action completes while
+    // the panel is closed. Only devices in the paired report can produce rows.
+    private var connectionUpdates: [String: (generation: UInt64, isConnected: Bool)] = [:]
+
     /// The device whose disconnect is waiting for the user to confirm it, by
     /// normalized address.
     ///
@@ -853,6 +857,7 @@ final class BluetoothDeviceController: ObservableObject {
         systemObservers.removeAll()
         stateMonitor.stop()
         clearDeviceActions()
+        connectionUpdates.removeAll()
         availability = .idle
     }
 
@@ -901,6 +906,7 @@ final class BluetoothDeviceController: ObservableObject {
     /// goes through `releaseTransientState`, which keeps `cachedDevices`).
     func clearCachedDevicesForPowerOff() {
         cachedDevices = []
+        connectionUpdates.removeAll()
         devices = []
         hasLoadedDevices = false
         clearDeviceActions()
@@ -969,7 +975,8 @@ final class BluetoothDeviceController: ObservableObject {
                     // profiler does not promise a stable order between reads, so
                     // known devices keep the row they already have and only new
                     // ones are appended.
-                    let ordered = Self.orderKeepingPreviousRows(devices, previous: self.devices)
+                    let currentDevices = self.applyingConnectionUpdates(to: devices, readGeneration: snapshotGeneration)
+                    let ordered = Self.orderKeepingPreviousRows(currentDevices, previous: self.devices)
                     if self.devices != ordered {
                         self.devices = ordered
                     }
@@ -2045,8 +2052,8 @@ final class BluetoothDeviceController: ObservableObject {
         connectionEventRegistrationAttempted = true
         // The handler arrives on IOBluetooth's own thread, so it hops to the
         // main actor before touching controller state.
-        isMonitoringConnectionEventNotifications = connectionEvents.start { [weak self] in
-            Task { @MainActor in self?.receiveConnectionEvent() }
+        isMonitoringConnectionEventNotifications = connectionEvents.start { [weak self] event in
+            Task { @MainActor in self?.receiveConnectionEvent(event) }
         }
     }
 
@@ -2169,8 +2176,9 @@ final class BluetoothDeviceController: ObservableObject {
         deviceActionTokens[address] = token
         deviceActionStates[address] = action.inFlightState
         armActionTimeout(for: action, address: address, token: token)
-        actionPerformer.setConnected(action == .connect, forAddress: address) { [weak self] accepted in
-            guard !accepted else { return }
+        let targetConnected = action == .connect
+        actionPerformer.setConnectedAndReadState(targetConnected, forAddress: address) { [weak self] accepted, connected in
+            guard !accepted || connected == targetConnected else { return }
             Task { @MainActor [weak self] in
                 // The token alone is not enough: the report can settle the
                 // action — a sleeping device reconnecting on its own — before
@@ -2181,13 +2189,23 @@ final class BluetoothDeviceController: ObservableObject {
                 guard let self,
                       self.deviceActionTokens[address] == token,
                       self.deviceActionStates[address] == action.inFlightState else { return }
-                self.failDeviceAction(action, address: address)
+                if connected == targetConnected {
+                    self.connectionGeneration &+= 1
+                    self.updateDeviceConnection(BluetoothConnectionEvent(address: address, isConnected: targetConnected))
+                    self.invalidateBatteryReadKeepingLevels()
+                    self.forcesNextBatteryRead = true
+                    // When a system event is already queued it owns the full refresh.
+                    if !self.isConnectionEventReadScheduled {
+                        self.refresh()
+                    }
+                } else {
+                    self.failDeviceAction(action, address: address)
+                }
             }
         }
     }
 
-    /// Clears the actions whose target state the report now shows. This is the
-    /// only way an action succeeds.
+    /// Clears actions that reached their target in a live event or a report.
     private func reconcileDeviceActions() {
         guard !deviceActionStates.isEmpty else { return }
         for device in devices {
@@ -2262,16 +2280,44 @@ final class BluetoothDeviceController: ObservableObject {
         pendingDisconnectConfirmation = nil
     }
 
+    private func updateDeviceConnection(_ event: BluetoothConnectionEvent) {
+        let address = BluetoothBatteryReader.normalizedAddress(event.address)
+        connectionUpdates[address] = (connectionGeneration, event.isConnected)
+        guard let index = devices.firstIndex(where: {
+            BluetoothBatteryReader.normalizedAddress($0.id) == address
+        }) else { return }
+        if devices[index].isConnected != event.isConnected {
+            devices[index] = devices[index].replacingConnection(with: event.isConnected)
+            cachedDevices = Array(devices.prefix(Self.cachedDeviceLimit))
+        }
+        reconcileDeviceActions()
+    }
+
+    private func applyingConnectionUpdates(to report: [BluetoothDevice], readGeneration: UInt64) -> [BluetoothDevice] {
+        connectionUpdates = connectionUpdates.filter { $0.value.generation > readGeneration }
+        guard !connectionUpdates.isEmpty else { return report }
+
+        let reportedAddresses = Set(report.map { BluetoothBatteryReader.normalizedAddress($0.id) })
+        let updated = report.map { device in
+            let address = BluetoothBatteryReader.normalizedAddress(device.id)
+            guard let update = connectionUpdates[address] else { return device }
+            return device.replacingConnection(with: update.isConnected)
+        }
+        return updated + devices.filter { device in
+            let address = BluetoothBatteryReader.normalizedAddress(device.id)
+            return connectionUpdates[address] != nil && !reportedAddresses.contains(address)
+        }
+    }
+
     /// One read per burst of connect/disconnect notifications. macOS connects
     /// several devices at once (AirPods plus a Watch, say), and each
     /// notification would otherwise start its own profiler run.
-    private func receiveConnectionEvent() {
+    private func receiveConnectionEvent(_ event: BluetoothConnectionEvent?) {
         guard isActive, isMonitoringConnectionEventNotifications else { return }
-        // The notification carries no address, so every event invalidates the
-        // whole battery read. This happens before the debounce latch is consulted:
-        // a second event in one burst must still clear, and a warm claim must not
-        // restart a read against the pre-change device list.
         connectionGeneration &+= 1
+        if let event {
+            updateDeviceConnection(event)
+        }
         invalidateBatteryReadKeepingLevels()
         // The system just said the device set changed; the read that follows the
         // debounce is not a redundant reopen, so the throttle window is not its to obey.

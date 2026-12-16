@@ -1848,3 +1848,15 @@
 "settings.quickActions.height.compact" = "مدمج";
 "settings.quickActions.height.standard" = "قياسي";
 "settings.quickActions.height.loose" = "واسع";
+
+"settings.scrollOverrides.title" = "خطوات تمرير مخصصة";
+"settings.scrollOverrides.add" = "إضافة";
+"settings.scrollOverrides.type" = "اختر النوع";
+"settings.scrollOverrides.device" = "اختر الجهاز";
+"settings.scrollOverrides.output" = "مستوى صوت الإخراج";
+"settings.scrollOverrides.brightness" = "سطوع الشاشة";
+"settings.scrollOverrides.input" = "الميكروفون";
+"settings.scrollOverrides.delete" = "حذف";
+"settings.bluetooth.visibility.default" = "افتراضي";
+"settings.bluetooth.visibility.always" = "إظهار دائماً";
+"settings.bluetooth.visibility.hidden" = "مخفي";

@@ -160,13 +160,13 @@
 "settings.bluetooth.iconChoice.speaker" = "揚聲器";
 "settings.bluetooth.iconChoice.stereoPair" = "立體聲組合";
 "settings.bluetooth.showDeviceList" = "顯示藍牙裝置列表";
-"settings.bluetooth.showDeviceListDescription" = "在狀態面板的藍牙列下方列出已配對裝置，已連接的排在前面。";
+"settings.bluetooth.showDeviceListDescription" = "列出已連接的裝置與勾選「一律顯示」的裝置。";
 "settings.bluetooth.deviceListGroup" = "藍牙裝置列表";
 "settings.bluetooth.moreSettings" = "更多設定";
 "settings.bluetooth.maximumVisible" = "最多顯示裝置數";
-"settings.bluetooth.maximumVisibleDescription" = "超出這個數量的裝置需要點按「展開」查看。";
+"settings.bluetooth.maximumVisibleDescription" = "超過數量的其他裝置可點一下「展開」查看。";
 "settings.bluetooth.orderTitle" = "藍牙裝置順序";
-"settings.bluetooth.orderDescription" = "拖曳可以調整裝置在狀態面板中的順序。已連接裝置一律排在最前，新裝置會出現在最後。";
+"settings.bluetooth.orderDescription" = "點擊切換預設、始終顯示或不顯示。拖曳可調整順序。";
 "settings.bluetooth.orderEmpty" = "暫無可排序的已配對裝置。";
 "settings.bluetooth.orderFootnote" = "已連接的裝置一律排在最前。";
 "bluetooth.battery.unavailable" = "暫不可用";
@@ -757,7 +757,7 @@
 "wifi.summary.bandAndSignal" = "%@ · %@";
 "wifi.summary.nameAccessHint" = "點此授權顯示 Wi-Fi 名稱";
 "settings.bluetooth.hideDevice" = "隱藏此裝置";
-"settings.bluetooth.showDevice" = "顯示此裝置";
+"settings.bluetooth.showDevice" = "一律顯示此裝置";
 "settings.bluetooth.permissionRequired" = "需要藍牙權限";
 "settings.bluetooth.permissionNotDeterminedDescription" = "狀態列需要藍牙權限才能顯示你的裝置。點擊下面的按鈕以授予權限。";
 "settings.bluetooth.permissionDeniedDescription" = "藍牙權限已被拒絕。請在系統設定中開啟以使用此功能。";
@@ -1456,6 +1456,17 @@
 "settings.transfer.warningCount" = "警告總數：%d（最多顯示前 50 則）";
 
 "settings.popup.scrollWheelStep" = "滾輪步長";
+"settings.scrollOverrides.title" = "自訂步長";
+"settings.scrollOverrides.add" = "新增";
+"settings.scrollOverrides.type" = "選擇類型";
+"settings.scrollOverrides.device" = "選擇裝置";
+"settings.scrollOverrides.output" = "輸出音量";
+"settings.scrollOverrides.brightness" = "顯示亮度";
+"settings.scrollOverrides.input" = "麥克風";
+"settings.scrollOverrides.delete" = "刪除";
+"settings.bluetooth.visibility.default" = "預設";
+"settings.bluetooth.visibility.always" = "始終顯示";
+"settings.bluetooth.visibility.hidden" = "不顯示";
 "settings.popup.scrollWheelStep.description" = "每格滾輪調節音量、亮度和麥克風的幅度。觸控板維持連續調節。";
 "settings.panel.boldText" = "加粗面板文字";
 "settings.panel.boldText.description" = "標題和數值使用加粗字重（恢復舊版觀感）；關閉後使用常規字重。";

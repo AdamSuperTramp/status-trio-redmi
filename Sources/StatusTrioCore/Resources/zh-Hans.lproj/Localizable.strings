@@ -160,13 +160,16 @@
 "settings.bluetooth.iconChoice.speaker" = "扬声器";
 "settings.bluetooth.iconChoice.stereoPair" = "立体声组合";
 "settings.bluetooth.showDeviceList" = "显示蓝牙设备列表";
-"settings.bluetooth.showDeviceListDescription" = "在状态面板的蓝牙行下方列出已配对设备，已连接的排在前面。";
+"settings.bluetooth.showDeviceListDescription" = "列出已连接的设备和勾选了「始终显示」的设备。";
 "settings.bluetooth.deviceListGroup" = "蓝牙设备列表";
 "settings.bluetooth.moreSettings" = "更多设置";
 "settings.bluetooth.maximumVisible" = "最多显示设备数";
-"settings.bluetooth.maximumVisibleDescription" = "超出这个数量的设备需要点击「展开」查看。";
+"settings.bluetooth.maximumVisibleDescription" = "超出数量的其他设备可点击「展开」查看。";
 "settings.bluetooth.orderTitle" = "蓝牙设备顺序";
-"settings.bluetooth.orderDescription" = "拖动可以调整设备在状态面板中的顺序。已连接设备始终排在最前，新设备会出现在末尾。";
+"settings.bluetooth.orderDescription" = "点击切换默认、始终显示或不显示。拖动可调整顺序。";
+"settings.bluetooth.visibility.default" = "默认";
+"settings.bluetooth.visibility.always" = "始终显示";
+"settings.bluetooth.visibility.hidden" = "不显示";
 "settings.bluetooth.orderEmpty" = "暂无可排序的已配对设备。";
 "settings.bluetooth.orderFootnote" = "已连接的设备始终排在最前。";
 "bluetooth.battery.unavailable" = "暂不可用";
@@ -757,7 +760,7 @@
 "wifi.summary.bandAndSignal" = "%@ · %@";
 "wifi.summary.nameAccessHint" = "点此授权显示 Wi-Fi 名称";
 "settings.bluetooth.hideDevice" = "隐藏此设备";
-"settings.bluetooth.showDevice" = "显示此设备";
+"settings.bluetooth.showDevice" = "始终显示此设备";
 "settings.bluetooth.permissionRequired" = "需要蓝牙权限";
 "settings.bluetooth.permissionNotDeterminedDescription" = "状态栏需要蓝牙权限才能显示你的设备。点击下面的按钮以授予权限。";
 "settings.bluetooth.permissionDeniedDescription" = "蓝牙权限已被拒绝。请在系统设置中开启以使用此功能。";
@@ -1456,6 +1459,14 @@
 "settings.transfer.warningCount" = "警告总数：%d（最多显示前 50 条）";
 
 "settings.popup.scrollWheelStep" = "滚轮步长";
+"settings.scrollOverrides.title" = "自定义步长";
+"settings.scrollOverrides.add" = "添加";
+"settings.scrollOverrides.type" = "选择类型";
+"settings.scrollOverrides.device" = "选择设备";
+"settings.scrollOverrides.output" = "输出音量";
+"settings.scrollOverrides.brightness" = "显示亮度";
+"settings.scrollOverrides.input" = "麦克风";
+"settings.scrollOverrides.delete" = "删除";
 "settings.popup.scrollWheelStep.description" = "每格滚轮调节音量、亮度和麦克风的幅度。触控板保持连续调节。";
 "settings.panel.boldText" = "加粗面板文字";
 "settings.panel.boldText.description" = "标题和数值使用加粗字重（恢复旧版观感）；关闭后使用常规字重。";

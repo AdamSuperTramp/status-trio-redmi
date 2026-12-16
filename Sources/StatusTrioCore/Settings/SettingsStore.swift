@@ -2668,6 +2668,54 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    @Published private(set) var alwaysShownBluetoothDeviceIDs: Set<String>? {
+        didSet {
+            defaults.set(alwaysShownBluetoothDeviceIDs?.sorted(), forKey: Self.alwaysShownBluetoothDeviceIDsKey)
+        }
+    }
+
+    private static let alwaysShownBluetoothDeviceIDsKey = "alwaysShownBluetoothDeviceIDs"
+
+    @Published var panelHiddenBluetoothDeviceIDs: Set<String> {
+        didSet { defaults.set(panelHiddenBluetoothDeviceIDs.sorted(), forKey: "panelHiddenBluetoothDeviceIDs") }
+    }
+
+    func cyclePanelBluetoothVisibility(_ sourceIDs: [String]) {
+        let keys = Set(sourceIDs.map { BluetoothDeviceIdentity.preferenceKey($0) })
+        var shown = alwaysShownBluetoothDeviceIDs ?? []
+        var hidden = panelHiddenBluetoothDeviceIDs
+        let wasShown = !shown.isDisjoint(with: keys)
+        let wasHidden = !hidden.isDisjoint(with: keys)
+        shown.subtract(keys)
+        hidden.subtract(keys)
+        if wasShown { hidden.formUnion(keys) }
+        else if !wasHidden { shown.formUnion(keys) }
+        alwaysShownBluetoothDeviceIDs = shown
+        panelHiddenBluetoothDeviceIDs = hidden
+    }
+
+    func migrateAlwaysShownBluetoothDevices(from devices: [BluetoothDevice]) {
+        guard alwaysShownBluetoothDeviceIDs == nil else { return }
+        let hiddenIDs = BluetoothDeviceListPresentation.expandedAliasIDs(
+            forHiddenIDs: hiddenBluetoothDeviceAddresses, among: devices
+        )
+        let hiddenKeys = Set(hiddenIDs.map { BluetoothDeviceIdentity.preferenceKey($0) })
+        alwaysShownBluetoothDeviceIDs = Set(devices.filter { !$0.isUnpairedGhost }
+            .map { BluetoothDeviceIdentity.preferenceKey($0.id) })
+            .subtracting(hiddenKeys)
+    }
+
+    func setBluetoothDevicesAlwaysShown(_ sourceIDs: [String], isShown: Bool) {
+        let keys = sourceIDs.map { BluetoothDeviceIdentity.preferenceKey($0) }
+        var pinnedIDs = alwaysShownBluetoothDeviceIDs ?? []
+        if isShown {
+            pinnedIDs.formUnion(keys)
+        } else {
+            pinnedIDs.subtract(keys)
+        }
+        alwaysShownBluetoothDeviceIDs = pinnedIDs
+    }
+
     @Published var hiddenBluetoothDeviceAddresses: Set<String> {
         didSet {
             defaults.set(Array(hiddenBluetoothDeviceAddresses), forKey: Self.hiddenBluetoothDeviceAddressesDefaultsKey)
@@ -2877,6 +2925,23 @@ final class SettingsStore: ObservableObject {
             if valid != popupScrollWheelStepPercent { popupScrollWheelStepPercent = valid }
             defaults.set(valid, forKey: Self.popupScrollWheelStepPercentDefaultsKey)
         }
+    }
+
+    @Published var scrollWheelOverrides: [ScrollWheelOverride] {
+        didSet {
+            if let data = try? JSONEncoder().encode(scrollWheelOverrides) {
+                defaults.set(data, forKey: "scrollWheelOverrides")
+            }
+        }
+    }
+
+    func scrollWheelStep(kind: ScrollWheelOverrideKind, deviceID: String?) -> Double {
+        guard let deviceID, !deviceID.isEmpty,
+              let override = scrollWheelOverrides.first(where: { $0.kind == kind && $0.deviceID == deviceID }),
+              Self.popupScrollWheelStepPercentRange.contains(override.percent), override.percent.isFinite else {
+            return popupScrollWheelStepPercent
+        }
+        return override.percent
     }
 
     /// The stored app-level choice for the scroll-to-change-volume tick.
@@ -4189,6 +4254,9 @@ final class SettingsStore: ObservableObject {
         self.bluetoothDeviceOrder = storedBluetoothDeviceOrder
         self.nearbyBLESelections = storedNearbyBLESelections
         self.hidesGhostBluetoothDevices = storedHidesGhostBluetoothDevices
+        self.alwaysShownBluetoothDeviceIDs = defaults.stringArray(forKey: Self.alwaysShownBluetoothDeviceIDsKey)
+            .map { Set($0.map { BluetoothDeviceIdentity.preferenceKey($0) }) }
+        self.panelHiddenBluetoothDeviceIDs = Set(defaults.stringArray(forKey: "panelHiddenBluetoothDeviceIDs") ?? [])
         self.hiddenBluetoothDeviceAddresses = storedHiddenBluetoothDeviceAddresses
         self.revealedGhostBluetoothDeviceAddresses = storedRevealedGhostBluetoothDeviceAddresses
         self.bluetoothNetworkIconDeviceAddress = defaults.string(
@@ -4308,6 +4376,8 @@ final class SettingsStore: ObservableObject {
             (defaults.object(forKey: Self.popupScrollWheelStepPercentDefaultsKey) as? Double)
                 ?? Self.defaultPopupScrollWheelStepPercent
         )
+        self.scrollWheelOverrides = defaults.data(forKey: "scrollWheelOverrides")
+            .flatMap { try? JSONDecoder().decode([ScrollWheelOverride].self, from: $0) } ?? []
         self.popupVolumeScrollFeedbackOverride = defaults.object(
             forKey: Self.popupVolumeScrollFeedbackDefaultsKey
         ) as? Bool

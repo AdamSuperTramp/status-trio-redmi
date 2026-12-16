@@ -1405,6 +1405,25 @@
     },
     {
       "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "bluetooth",
+      "description" : "不在状态面板显示的蓝牙设备；设备标识保存在本机。",
+      "id" : "bluetooth.panelHiddenDevices",
+      "storageKey" : "panelHiddenBluetoothDeviceIDs",
+      "title" : "面板隐藏的蓝牙设备",
+      "type" : "orderedList",
+      "uiPath" : "设置 › 蓝牙 › 设备顺序"
+    },
+    {
+      "accessPolicy" : {
         "containsSensitiveInfo" : true,
         "developmentProfile" : false,
         "externalRead" : false,
@@ -4404,6 +4423,25 @@
       "title" : "滚轮调节滑杆",
       "type" : "boolean",
       "uiPath" : "设置 › 状态面板 › 面板滚动 › 滚轮调节滑杆"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "panel",
+      "description" : "按设备和参数设置滚轮步长；设备标识保存在本机。",
+      "id" : "panel.behavior.scrollWheelOverrides",
+      "storageKey" : "scrollWheelOverrides",
+      "title" : "自定义滚轮步长",
+      "type" : "orderedList",
+      "uiPath" : "设置 › 状态面板 › 自定义步长"
     },
     {
       "accessPolicy" : {

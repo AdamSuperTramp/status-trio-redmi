@@ -1848,3 +1848,15 @@
 "settings.quickActions.height.compact" = "Компактная";
 "settings.quickActions.height.standard" = "Стандартная";
 "settings.quickActions.height.loose" = "Просторная";
+
+"settings.scrollOverrides.title" = "Свои шаги прокрутки";
+"settings.scrollOverrides.add" = "Добавить";
+"settings.scrollOverrides.type" = "Выбрать тип";
+"settings.scrollOverrides.device" = "Выбрать устройство";
+"settings.scrollOverrides.output" = "Громкость выхода";
+"settings.scrollOverrides.brightness" = "Яркость экрана";
+"settings.scrollOverrides.input" = "Микрофон";
+"settings.scrollOverrides.delete" = "Удалить";
+"settings.bluetooth.visibility.default" = "По умолчанию";
+"settings.bluetooth.visibility.always" = "Всегда показывать";
+"settings.bluetooth.visibility.hidden" = "Скрыто";

@@ -59,8 +59,7 @@ struct StatusPopoverView: View {
     var body: some View {
         // One scroll surface for every route (#237). The area measures the page
         // at its natural height and only scrolls once the screen budget cannot
-        // hold it, so a short page still hugs its content. The summary footer
-        // stays outside the scroll view so it is always reachable.
+        // hold it, so a short page still hugs its content.
         StatusPanelScrollArea(
             maximumHeight: layoutMetrics.maximumPanelHeight,
             fillsWindow: layoutMetrics.fillsWindow,
@@ -75,11 +74,7 @@ struct StatusPopoverView: View {
                 .environment(\.statusPanelManagesScrolling, true)
                 .environment(\.airPodsConversationCache, panel.store.airPodsConversationCache)
                 .environment(\.statusPanelVisibility, layoutMetrics.visibilityPublisher)
-        } footer: {
-            if host == .primary, panel.isSummaryVisible {
-                pinnedFooter
-            }
-        }
+        } footer: { EmptyView() }
         .environment(\.panelCardSurfaceStyle, PanelCardSurfaceStyle.resolve(panel.effectivePanelBackgroundStyle))
         .environment(\.statusPanelDetailHost, host == .detail)
         .environment(\.statusPanelInstanceDetailOnly, host == .primary && panel.isInstanceDetailOnly)
@@ -89,9 +84,6 @@ struct StatusPopoverView: View {
     }
 
     /// The current route, inset for the panel's fixed width.
-    ///
-    /// The bottom inset is 12pt when the summary's pinned footer follows, which
-    /// reproduces the old in-page `VStack` spacing before the footer's rule.
     private var routeContent: some View {
         Group {
             switch host {
@@ -107,7 +99,7 @@ struct StatusPopoverView: View {
         }
         .padding(.top, host == .detail ? 8 : 14)
         .padding(.horizontal, 14)
-        .padding(.bottom, routeBottomPadding)
+        .padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -142,6 +134,16 @@ struct StatusPopoverView: View {
                     onChargeToFullNow: { panel.actions.requestChargeToFullNow() },
                     legacyChargeLimit: legacyChargeLimit,
                     showsLegacyChargeFullButton: panel.showsLegacyChargeToFullButton
+                )
+            case .bluetooth:
+                BluetoothDetailsView(
+                    controller: panel.store.bluetoothDevices,
+                    radioPower: panel.store.bluetoothPower,
+                    showsBatteryLevels: panel.settings.showsBluetoothBatteryLevels,
+                    onBack: detailBackAction,
+                    onOpenSettings: openBluetoothSettings,
+                    onRequestAuthorization: requestBluetoothAuthorization,
+                    onOpenPermissionSettings: openBluetoothPermissionSettings
                 )
             case .wifi:
                 WiFiNetworkListView(
@@ -201,14 +203,6 @@ struct StatusPopoverView: View {
         }
     }
 
-    /// The gap between the route content and the pinned footer. The summary
-    /// keeps 12pt so the footer's rule sits where the old in-page spacing put
-    /// it; an empty summary lets the footer own the whole inset.
-    private var routeBottomPadding: CGFloat {
-        guard host == .primary, panel.isSummaryVisible else { return 14 }
-        return displayedSections.isEmpty ? 0 : 12
-    }
-
     private var summary: some View {
         let sections = displayedSections
         return VStack(alignment: .leading, spacing: 12) {
@@ -254,28 +248,6 @@ struct StatusPopoverView: View {
                 controlsLowPowerMode: panel.settings.controlsLowPowerMode
             )
         }
-    }
-
-    /// The footer only renders on the summary route, so its rule follows the
-    /// sections that are actually drawn. When every section is hidden the rule
-    /// would otherwise sit over an empty page.
-    private var showsFooterRule: Bool {
-        !displayedSections.isEmpty
-    }
-
-    /// The summary footer, pinned to the panel's bottom edge (#237).
-    private var pinnedFooter: some View {
-        VStack(spacing: 12) {
-            if showsFooterRule {
-                Divider()
-                    .opacity(0.6)
-                    .padding(.vertical, 2)
-            }
-
-            PopoverFooterView(openSettings: openSettings, quit: quit, dismissPanel: dismissPanel)
-        }
-        .padding(.horizontal, 14)
-        .padding(.bottom, 14)
     }
 
     @ViewBuilder
@@ -341,6 +313,8 @@ struct StatusPopoverView: View {
                 appleDeviceLastSuccessfulIDs: panel.store.appleDeviceLastSuccessfulIDs,
                 trustedDiscoveryGeneration: panel.store.trustedAppleDeviceDiscoveryGeneration,
                 listOptions: panel.settings.bluetoothDeviceListOptions,
+                alwaysShownDeviceIDs: panel.settings.alwaysShownBluetoothDeviceIDs ?? [],
+                panelHiddenDeviceIDs: panel.settings.panelHiddenBluetoothDeviceIDs,
                 showsRadioPowerControl: panel.settings.showsBluetoothPowerControl,
                 showsBluetoothInStatusPanel: panel.settings.enabledPopupSections.contains(.bluetooth),
                 listeningModePresentations: panel.settings.showsBluetoothListeningMode
@@ -353,8 +327,10 @@ struct StatusPopoverView: View {
                 onSetRadioPower: { enabled in
                     panel.actions.setBluetoothPower(enabled)
                 },
+                onOpenDetails: { panel.showBluetoothPage() },
                 layoutSnapshots: panel.layoutSnapshots
             )
+            .defaultAppStorage(panel.settings.defaults)
         case .volume:
             VolumeControlsSection(
                 model: panel.volumeControl,

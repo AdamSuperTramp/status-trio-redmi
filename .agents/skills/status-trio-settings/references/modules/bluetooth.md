@@ -17,5 +17,6 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `bluetooth.listeningMode.previewLanguage` | 预览语言 | `string` | — | bluetoothListeningModePreviewLanguage |
 | `bluetooth.maxVisibleDevices` | 蓝牙设备最大显示数量 | `integer` | — | maxVisibleBluetoothDevices |
 | `bluetooth.nearbySelections` | 附近蓝牙设备选择 | `orderedList` | — | nearbyBLEConsent.v1 |
+| `bluetooth.panelHiddenDevices` | 面板隐藏的蓝牙设备 | `orderedList` | — | panelHiddenBluetoothDeviceIDs |
 | `bluetooth.trustedAppleDevices` | 受信任的 Apple 设备 | `orderedList` | — | trustedAppleDeviceMetadata.v1 |
 | `bluetooth.volumeColor` | 蓝牙音量颜色 | `taggedUnion` | — | bluetoothVolumeColor |

@@ -11,6 +11,7 @@ enum BrightnessPanelMapper {
         let rows = status.displays
             .filter { !hiddenDisplayIDs.contains($0.id) }
             .map { display in
+            let name = display.isBuiltin ? "MacBook Air" : display.name
             let percentageText = display.scalar.map(percentText) ?? ""
             let unavailableText = display.canAdjust
                 ? nil
@@ -19,19 +20,19 @@ enum BrightnessPanelMapper {
             if display.canAdjust {
                 accessibility = localization.format(
                     .brightnessRowAccessibility,
-                    display.name,
+                    name,
                     percentageText
                 )
             } else {
                 accessibility = localization.format(
                     .brightnessRowAccessibilityUnavailable,
-                    display.name,
+                    name,
                     unavailableText ?? ""
                 )
             }
             return BrightnessRowState(
                 id: display.id,
-                name: display.name,
+                name: name,
                 isBuiltin: display.isBuiltin,
                 scalar: display.canAdjust ? display.scalar : nil,
                 canAdjust: display.canAdjust,
@@ -58,7 +59,7 @@ enum BrightnessPanelMapper {
         localization: Localization
     ) -> String {
         switch source {
-        case .directDDC, .displayServices, .betterDisplay:
+        case .redmiUSB, .directDDC, .displayServices, .betterDisplay:
             // Adjustable sources never reach here; keep a safe fallback.
             return localization.string(.brightnessUnavailable)
         case .unavailable(let reason):

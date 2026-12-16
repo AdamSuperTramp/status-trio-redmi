@@ -1,6 +1,6 @@
 # Status Trio Redmi
 
-个人维护的 macOS 菜单栏应用。基于 [Status Trio v1.12.0](https://github.com/lingyired/status-trio/tree/v1.12.0)，在原生 Mi Monitor 音频输出上显示 Redmi G Pro 32U 的真实媒体音量。顶部百分比、设备行和菜单栏圆弧共享读数。音量条和静音保留只读，其他音频设备沿用上游逻辑。
+个人维护的 macOS 菜单栏应用。基于 [Status Trio v1.12.0](https://github.com/lingyired/status-trio/tree/v1.12.0)，在原生 Mi Monitor 音频输出上显示 Redmi G Pro 32U 的真实媒体音量。顶部百分比、设备行和菜单栏圆弧共享读数。音量条支持拖动，面板和菜单栏跟随显示器静音状态，其他音频设备沿用上游逻辑。
 
 ## 开发入口
 
@@ -17,20 +17,30 @@ bash build.sh
 bash check.sh
 ```
 
-构建只写工程内的缓存和 `dist/Status Trio Redmi.app`，不安装、不启动、不写应用偏好。使用本地签名，保持应用标识 `com.lingsmbp.StatusTrio.dev.redmiair` 和开发标识 Redmi USB Sync，不带正式更新源或高权限电源助手。不要在运行 dist 产物时重新构建。
+构建只写工程内的缓存和 `dist/Status Trio Redmi.app`，不安装、不启动、不写应用偏好。使用本地签名，保持应用标识 `com.lingsmbp.StatusTrio.dev.redmiair` 和开发标识 Redmi USB Mute，不带正式更新源或高权限电源助手。不要在运行 dist 产物时重新构建。
 
 首次运行按 SHA-256 校验并解压 Sparkle 2.9.6。打包优先从签名通过的同版本官方应用复用图标与移动设备电量组件。官方应用不在或版本不一致时，脚本从固定版本 DMG 只读加载资源。可用 `REDMI_USE_DMG=1 bash build.sh` 验证该路径。编译不需要开发者证书。下载缓存、构建产物和本地偏好不入库。
 
-检查脚本要求当前输出已是 Mi Monitor，显示器通过 USB 配对并已授权本机 ADB。脚本使用单独的测试通知名，避免让日用应用收到合成按键事件。覆盖显隐、连续请求、模拟休眠、设备切换、真实读数、面板与圆弧，不执行音量写入。上游完整 XCTest 需要完整 Xcode。
+检查脚本要求当前输出已是 Mi Monitor，显示器通过 USB 配对并已授权本机 ADB。脚本使用单独的测试通知名，避免让日用应用收到合成按键事件。覆盖显隐、连续请求、模拟休眠、设备切换、真实读数、面板与圆弧，默认不执行实机音量写入。需要验证滑块写入时，执行 `REDMI_VERIFY_WRITE=1 bash check.sh`，会降一格并恢复。上游完整 XCTest 需要完整 Xcode。
 
 ## 与 mac-control 的边界
 
 1. 只在指定原生输出下读取。校验 USB 型号、VID/PID、唯一序列号和本机 `~/Projects/mac-control/.state/redmi-usb.sha256` 后，使用 `/opt/homebrew/bin/adb` 定向复核型号并读取媒体音量。配对文件由 mac-control 独立维护，切勿入库。未配对时显示不可用。
-2. MacBook 的 Hammerspoon 处理 F11/F12。操作成功后，发送者 `org.hammerspoon.Hammerspoon` 发布无载荷的 `com.lingsmbp.StatusTrio.dev.redmiair.volumeChanged`，应用按需重新读取。通知不能指定目标、传入音量或触发写入。遥控器调节后可重新展开面板校正。
+2. MacBook 的 Hammerspoon 处理 F10/F11/F12。操作成功后，发送者 `org.hammerspoon.Hammerspoon` 发布无载荷的 `com.lingsmbp.StatusTrio.dev.redmiair.volumeChanged`，应用按需重新读取。通知不能指定目标、传入音量或触发写入。遥控器调节后可重新展开面板校正。
 3. 不增加周期查询。子进程读取预算 1.1 秒，普通面板成功后合并 350 毫秒内的重复请求，失败后冷却 2 秒。按键通知绕过面板冷却，读取起点间隔至少 200 毫秒，最多一个在途请求及一个待处理刷新。
+
+滑块仅在已验证的 OS3.0.120.0.UFFMAMN 固件上启用。读写前核对 USB 配对、型号与固件，使用实机 framework 中确认的音频接口设置媒体音量，随后读回。拖动立即响应，最多一个 USB 操作和一个待处理目标。每次实际写入时请求显示器弹出原生音量浮层。确认的快捷键通知会丢弃未发送的拖动目标并重新读取。无额外轮询或常驻进程。
+
+静音按钮通过同一条已配对的 USB 路径发送一次静音切换，并读回媒体流的 Muted 标志。F10 使用现有快捷键路径，确认执行后发同一个刷新通知。标志读取失败时显示为不可用。可用 `REDMI_VERIFY_MUTE=1 bash check.sh` 验证实机切换和恢复。
 
 ## 来源与回退
 
 迁移自 mac-control 的 `945ac89` 与 `cc8fe5d`。上游源包 SHA-256 为 `7596c2468d8657769502e983a84a0c720a5dd50af11dfb2a346299bcce23f7e0`。本仓库直接保存应用源码，已包含 Redmi 音量、资源加载与构建适配。原许可与声明见 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)。上游发布工作流在 docs/upstream/workflows 存档，不会在本仓库自动发布。
 
-日用应用位于 `~/Applications/Status Trio Redmi.app`，与本仓库及 dist 产物分开。需要回退时退出测试版，再打开原有官方版。应用偏好按不同标识独立保存。不要因迁移工程而变更登录项、重设权限或覆盖现用包。
+日用应用位于 `/Applications/Status Trio Redmi.app`，登录项指向此路径，与本仓库及 dist 产物分开。官方版已卸载，回退时需先恢复官方应用，再退出日用版并切换登录项。应用偏好按不同标识独立保存。不要因迁移工程而变更登录项、重设权限或覆盖现用包。
+
+## 双屏亮度验证
+
+内建屏使用 DisplayServices。Mi Monitor 按 EDID UUID 匹配，通过同级 mac-control 工程的 devices/redmi-g-pro-32u/usb_brightness.py 操作配对 USB 背光，独立于当前音频输出。拖动期间只保留最新待写目标。亮度面板打开时，Ctrl-F1/F2 成功通知会取消待写目标并触发读回。遥控器操作后重新打开面板刷新。
+
+两屏都连接时运行 REDMI_BRIGHTNESS_ONLY=1 bash check.sh 检查面板行及实际读数。加 REDMI_VERIFY_BRIGHTNESS=1 会小幅调整两块屏幕并恢复，验证原生亮度变化和外屏通知。

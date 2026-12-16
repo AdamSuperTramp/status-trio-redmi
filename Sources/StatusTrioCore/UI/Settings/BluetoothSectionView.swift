@@ -17,6 +17,7 @@ struct BluetoothSectionView: View {
     /// Bluetooth category; `nil` keeps the original full-pane layout.
     var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
+    @AppStorage(BluetoothPinnedDevice.preference) private var pinnedDeviceRaw = ""
     @State private var settingsDemandToken: BluetoothSettingsDemandToken?
     /// The order list needs only the store's last successful discovery IDs and
     /// the mobile-battery snapshots; it does not need every status publish.
@@ -40,6 +41,7 @@ struct BluetoothSectionView: View {
                 fullBluetoothContent
             }
         }
+        .defaultAppStorage(store.defaults)
         .onAppear {
             if let settingsDemandToken {
                 statusStore.endBluetoothSettingsDemand(settingsDemandToken)
@@ -79,6 +81,20 @@ struct BluetoothSectionView: View {
         }
 
         deviceListGroup
+        SettingsGroup(BluetoothPanelStrings.fixedDevice(localization)) {
+            let devices = bluetoothDevices.devices.filter { !$0.isUnpairedGhost && !$0.isReadOverTheAir }
+            let pinned = BluetoothPinnedDevice(rawValue: pinnedDeviceRaw)
+            Picker(BluetoothPanelStrings.fixedDevice(localization), selection: $pinnedDeviceRaw) {
+                Text(BluetoothPanelStrings.noFixedDevice(localization)).tag("")
+                ForEach(devices) { device in
+                    Text(device.name).tag(pinned?.id == device.id ? pinnedDeviceRaw : BluetoothPinnedDevice.encode(device))
+                }
+                if let pinned, !devices.contains(where: { $0.id == pinned.id }) {
+                    Text(pinned.name).tag(pinnedDeviceRaw)
+                }
+            }
+            .padding(14)
+        }
         deviceOrderGroup
 
         // Power, device batteries, Apple devices and listening mode live together
@@ -259,32 +275,28 @@ struct BluetoothSectionView: View {
                     List {
                         ForEach(orderedBluetoothDisplayRows, id: \.device.id) { displayRow in
                             let device = displayRow.device
-                            let isHidden = displayRow.sourceIDs.allSatisfy {
-                                store.hiddenBluetoothDeviceAddresses.contains(BluetoothDeviceIdentity.preferenceKey($0))
-                            }
+                            let keys = displayRow.sourceIDs.map { BluetoothDeviceIdentity.preferenceKey($0) }
+                            let isShown = keys.contains { store.alwaysShownBluetoothDeviceIDs?.contains($0) == true }
+                            let isHidden = keys.contains { store.panelHiddenBluetoothDeviceIDs.contains($0) }
                             HStack(alignment: .center, spacing: 10) {
-                                Toggle(device.name, isOn: Binding(
-                                    get: { !isHidden },
-                                    set: { isShown in
-                                        for sourceID in displayRow.sourceIDs {
-                                            store.setBluetoothDeviceHidden(sourceID, hidden: !isShown)
-                                        }
-                                    }
-                                ))
-                                .toggleStyle(.checkbox)
-                                .labelsHidden()
-                                .help(isHidden
-                                      ? localization.string(.settingsBluetoothShowDevice)
-                                      : localization.string(.settingsBluetoothHideDevice))
+                                Button {
+                                    store.cyclePanelBluetoothVisibility(displayRow.sourceIDs)
+                                } label: {
+                                    Image(systemName: isShown ? "checkmark.square.fill" : (isHidden ? "xmark.square.fill" : "square"))
+                                        .foregroundStyle(isShown ? Color.accentColor : Color.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(device.name)
+                                .accessibilityValue(localization.string(isShown ? .bluetoothVisibilityAlways : (isHidden ? .bluetoothVisibilityHidden : .bluetoothVisibilityDefault)))
 
                                 Image(systemName: BluetoothDeviceRowIcon.symbolName(for: device))
                                     .foregroundStyle(device.isConnected ? Color.accentColor : Color.secondary)
                                     .frame(width: 18, height: 18, alignment: .center)
-                                    .opacity(isHidden ? 0.45 : 1)
+                                    .opacity(isShown ? 1 : 0.65)
 
                                 Text(device.name)
                                     .font(.system(size: 13))
-                                    .foregroundStyle(isHidden ? Color.secondary : Color.primary)
+                                    .foregroundStyle(Color.primary)
                                     .lineLimit(1)
                                     .frame(maxWidth: .infinity, alignment: .leading)
 

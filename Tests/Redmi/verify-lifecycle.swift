@@ -14,10 +14,10 @@ import Foundation
  @MainActor static func main() async {
     await checkKeySync()
     for v in 0...100 {
-        precondition(RedmiVolumeReader.scalar("[V] volume is \(v) in range [0..100]\r\n") == Double(v)/100)
+        precondition(RedmiVolumeReader.parse("\(v) false\n")?.scalar == Double(v)/100)
     }
     for bad in ["","-1","101","21 in range [0..15]","[V] volume is 300 in range [0..100]","[V] volume is 5 in range [0..15]"] {
-        precondition(RedmiVolumeReader.scalar(bad) == nil)
+        precondition(RedmiVolumeReader.parse(bad) == nil)
     }
     let reader = TestAudio()
     let m = VolumeMonitor(statusReader: reader)
@@ -41,7 +41,7 @@ import Foundation
     try? await Task.sleep(for:.milliseconds(500))
     let current = snapshots.last!
     let panel = AudioPanelMapper.volume(current,controllerAvailable:true,localization:loc)
-    precondition(panel.rows.first?.volumeText == panel.percentageText && !panel.canAdjust && !panel.canMute && current.scalar != nil)
+    precondition(panel.rows.first?.volumeText == panel.percentageText && panel.canAdjust && panel.canMute && current.scalar != nil)
     m.setDisplayAsleep(true)
     try? await Task.sleep(for:.milliseconds(50))
     precondition(snapshots.last?.scalar == nil)
@@ -63,17 +63,27 @@ import Foundation
 
 private actor KeyTestReader {
     private var calls = 0
+    private(set) var targets: [Int] = []
     private var running = 0
     private var peak = 0
 
-    func read() async -> Double? {
+    func read() async -> RedmiVolumeReader.Reading? {
         running += 1
         peak = max(peak, running)
         calls += 1
         let value = Double(calls) / 100
         try? await Task.sleep(for: .milliseconds(75))
         running -= 1
-        return value
+        return .init(scalar: value, muted: false)
+    }
+
+    func write(_ value: Int) async -> RedmiVolumeReader.Reading? {
+        targets.append(value)
+        running += 1
+        peak = max(peak, running)
+        try? await Task.sleep(for: .milliseconds(70))
+        running -= 1
+        return .init(scalar: Double(value) / 100, muted: false)
     }
 
     func check(_ expected: Int) {
@@ -88,6 +98,7 @@ private func checkKeySync() async {
     let reads = KeyTestReader()
     let monitor = VolumeMonitor(statusReader: source)
     monitor.redmiRead = { await reads.read() }
+    monitor.redmiWrite = { await reads.write($0) }
     monitor.setDetailsVisible(false)
     var last: VolumeStatus?
     let consumer = Task { @MainActor in
@@ -111,7 +122,7 @@ private func checkKeySync() async {
     for _ in 0..<12 { signal() }
     try? await Task.sleep(for: .milliseconds(400))
     await reads.check(3)
-    precondition(last?.scalar == 0.03 && last?.canSetVolume == false)
+    precondition(last?.scalar == 0.03 && last?.canSetVolume == true)
     for _ in 0..<50 { monitor.refresh() }
     try? await Task.sleep(for: .milliseconds(460))
     await reads.check(3)
@@ -140,6 +151,17 @@ private func checkKeySync() async {
     signal()
     try? await Task.sleep(for: .milliseconds(150))
     await reads.check(7)
+    for value in 10...70 { monitor.setVolume(Double(value)/100) }
+    try? await Task.sleep(for: .milliseconds(450))
+    precondition(last?.scalar == 0.70 && last?.canSetVolume == true)
+    let targets = await reads.targets
+    precondition(targets == [70], "drag burst must collapse to the final value")
+    source.mi = false
+    monitor.refresh()
+    try? await Task.sleep(for: .milliseconds(50))
+    monitor.setVolume(0.9)
+    try? await Task.sleep(for: .milliseconds(100))
+    precondition(last?.currentDevice?.uid == "test-earphones")
     monitor.stop()
     await consumer.value
     signal()

@@ -23,7 +23,9 @@ sed -i '' 's/com\.lingsmbp\.StatusTrio\.dev\.redmiair\.volumeChanged/com.lingsmb
     "$fixture/Sources/StatusTrioCore/Monitoring/VolumeMonitor.swift" "$fixture/verify-lifecycle.swift"
 swift build --package-path "$fixture" --scratch-path "$build" --build-system native --sdk "$SDKROOT" --product StatusTrioCore -c debug -j 3
 D="$build/debug"
-for test in verify-lifecycle verify-live; do
+tests=(verify-lifecycle verify-live)
+if [[ "${REDMI_BRIGHTNESS_ONLY:-0}" == 1 ]]; then tests=(verify-brightness); fi
+for test in "${tests[@]}"; do
     swiftc -parse-as-library -sdk "$SDKROOT" -swift-version 6 -I "$D/Modules" \
         -I "$D/DDCPrivateAPI.build" -I "$D/PowerUIPrivateAPI.build" -I "$D/SMCPrivateAPI.build" \
         -F "$D" -L "$D" -lStatusTrioCore -Xlinker -rpath -Xlinker "$D" \

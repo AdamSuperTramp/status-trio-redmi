@@ -527,7 +527,7 @@ final class PanelPresentationMapperTests: XCTestCase {
             localization: localization
         )
 
-        XCTAssertEqual(row.subtitle, "192.168.1.20 · 5 GHz · -58 dBm")
+        XCTAssertEqual(row.subtitle, "192.168.1.20")
         XCTAssertEqual(row.measurements, "192.168.1.20 · 5 GHz · -58 dBm")
         XCTAssertEqual(row.accessibilityValue, "192.168.1.20 · 5 GHz · -58 dBm")
     }
@@ -640,7 +640,7 @@ final class PanelPresentationMapperTests: XCTestCase {
             localization: localization
         )
 
-        XCTAssertEqual(row.subtitle, "5 GHz · -58 dBm")
+        XCTAssertEqual(row.subtitle, "")
         XCTAssertEqual(row.measurements, "5 GHz · -58 dBm")
     }
 
@@ -689,7 +689,7 @@ final class PanelPresentationMapperTests: XCTestCase {
             localization: localization
         )
         XCTAssertEqual(row.title, "Example Network")
-        XCTAssertEqual(row.subtitle, "5 GHz · -58 dBm")
+        XCTAssertEqual(row.subtitle, "")
         XCTAssertEqual(row.measurements, "5 GHz · -58 dBm")
         XCTAssertEqual(row.accessibilityLabel, "Wi-Fi Example Network, 3 bars")
         XCTAssertEqual(row.accessibilityValue, "5 GHz · -58 dBm")
@@ -809,11 +809,12 @@ final class PanelPresentationMapperTests: XCTestCase {
         let chinese = PanelPresentationMapper.battery(battery, localization: makeLocalization(.simplifiedChinese))
         let german = PanelPresentationMapper.battery(battery, localization: makeLocalization(.german))
 
-        XCTAssertEqual(english.title, "Battery · 68%")
-        XCTAssertEqual(chinese.title, "电池 · 68%")
-        XCTAssertEqual(german.title, "Batterie · 68%")
-        XCTAssertNotEqual(english.title, chinese.title)
-        XCTAssertNotEqual(chinese.title, german.title)
+        XCTAssertEqual(english.title, "68%")
+        XCTAssertEqual(chinese.title, "68%")
+        XCTAssertEqual(german.title, (0.68).formatted(.percent.locale(AppLanguage.german.locale)))
+        XCTAssertEqual(english.accessibilityLabel, "Battery · 68%")
+        XCTAssertEqual(chinese.accessibilityLabel, "电池 · 68%")
+        XCTAssertEqual(german.accessibilityLabel, "Batterie · 68%")
     }
 
     func testInputIdentityTracksOnlyDefaultDeviceID() {

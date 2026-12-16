@@ -138,6 +138,19 @@ final class BluetoothDeviceActionsTests: XCTestCase {
         controller.deactivate()
     }
 
+    func testQuickListShowsConnectedDevicesAndPinnedDisconnectedDevices() {
+        for isConnected in [false, true] {
+            let device = makeDevice(isConnected: isConnected, name: "HUAWEI FreeClip 2")
+            let alias = "ble:8119c73b-2a0f-4378-9238-c7fd227e4ea2"
+            let row = BluetoothDisplayRow(device: device, sourceIDs: [device.id, alias])
+            XCTAssertEqual(
+                BluetoothDeviceListPresentation.isQuickAccessRow(row, alwaysShownIDs: []),
+                isConnected
+            )
+            XCTAssertTrue(BluetoothDeviceListPresentation.isQuickAccessRow(row, alwaysShownIDs: [alias]))
+        }
+    }
+
     func testARejectedRequestFailsImmediately() async {
         let device = makeDevice(isConnected: false)
         let performer = BluetoothActionPerformerStub()

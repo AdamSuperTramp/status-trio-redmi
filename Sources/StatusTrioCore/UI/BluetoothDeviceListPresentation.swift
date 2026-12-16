@@ -67,6 +67,17 @@ struct BluetoothDisplayBatteryReading: Equatable {
 }
 
 enum BluetoothDeviceListPresentation {
+    static func isQuickAccessRow(_ row: BluetoothDisplayRow, alwaysShownIDs: Set<String>, hiddenIDs: Set<String> = []) -> Bool {
+        !row.sourceIDs.contains { hiddenIDs.contains(BluetoothDeviceIdentity.preferenceKey($0)) }
+            && (row.device.isConnected || isPinnedRow(row, alwaysShownIDs: alwaysShownIDs))
+    }
+
+    static func isPinnedRow(_ row: BluetoothDisplayRow, alwaysShownIDs: Set<String>) -> Bool {
+        row.sourceIDs.contains {
+            alwaysShownIDs.contains(BluetoothDeviceIdentity.preferenceKey($0))
+        }
+    }
+
     static func expandingHiddenAliases(
         in options: BluetoothDeviceListOptions,
         among devices: [BluetoothDevice]

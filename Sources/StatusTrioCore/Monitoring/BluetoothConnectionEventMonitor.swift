@@ -11,12 +11,17 @@ import IOBluetooth
 /// The callbacks are delivered on the thread that registered the notification,
 /// so the implementation is nonisolated and lock-guarded, and the controller
 /// hops to the main actor inside the handler it passes in.
+struct BluetoothConnectionEvent: Sendable {
+    let address: String
+    let isConnected: Bool
+}
+
 protocol BluetoothConnectionEventMonitoring: AnyObject {
     /// Registers for connect notifications and hands back whether the system
     /// accepted the registration. A `false` result leaves the safety-net poll
     /// as the only source of device state.
     @discardableResult
-    func start(handler: @escaping @Sendable () -> Void) -> Bool
+    func start(handler: @escaping @Sendable (BluetoothConnectionEvent?) -> Void) -> Bool
     func stop()
 }
 
@@ -32,12 +37,12 @@ extension IOBluetoothUserNotification: BluetoothNotificationToken {}
 
 final class IOBluetoothConnectionEventMonitor: NSObject, BluetoothConnectionEventMonitoring, @unchecked Sendable {
     private let lock = NSLock()
-    private var handler: (@Sendable () -> Void)?
+    private var handler: (@Sendable (BluetoothConnectionEvent?) -> Void)?
     private var connectNotification: (any BluetoothNotificationToken)?
     private var disconnectNotifications: [String: any BluetoothNotificationToken] = [:]
 
     @discardableResult
-    func start(handler: @escaping @Sendable () -> Void) -> Bool {
+    func start(handler: @escaping @Sendable (BluetoothConnectionEvent?) -> Void) -> Bool {
         lock.withLock { self.handler = handler }
         let notification = IOBluetoothDevice.register(
             forConnectNotifications: self,
@@ -86,7 +91,8 @@ final class IOBluetoothConnectionEventMonitor: NSObject, BluetoothConnectionEven
     /// device state it describes.
     @objc private func deviceConnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
         handleDeviceConnected(
-            identity: Self.deviceIdentity(addressString: device.addressString, name: device.name)
+            identity: Self.deviceIdentity(addressString: device.addressString, name: device.name),
+            address: device.addressString
         ) {
             device.register(
                 forDisconnectNotification: self,
@@ -97,7 +103,8 @@ final class IOBluetoothConnectionEventMonitor: NSObject, BluetoothConnectionEven
 
     @objc private func deviceDisconnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
         handleDeviceDisconnected(
-            identity: Self.deviceIdentity(addressString: device.addressString, name: device.name)
+            identity: Self.deviceIdentity(addressString: device.addressString, name: device.name),
+            address: device.addressString
         )
     }
 
@@ -113,6 +120,7 @@ final class IOBluetoothConnectionEventMonitor: NSObject, BluetoothConnectionEven
     /// without touching the system's Bluetooth service.
     func handleDeviceConnected(
         identity: String,
+        address: String? = nil,
         registerDisconnect: () -> (any BluetoothNotificationToken)?
     ) {
         if !identity.isEmpty, let token = registerDisconnect() {
@@ -121,17 +129,23 @@ final class IOBluetoothConnectionEventMonitor: NSObject, BluetoothConnectionEven
             let replaced = lock.withLock { disconnectNotifications.updateValue(token, forKey: identity) }
             replaced?.unregister()
         }
-        lock.withLock { handler }?()
+        notifyConnectionChange(address: address, isConnected: true)
     }
 
     /// The bookkeeping behind the disconnect callback. The token is unregistered
     /// before it is dropped: `unregister()` is what invalidates the
     /// registration, so clearing the entry alone would leave the callback armed
     /// and fire it again on the next disconnect.
-    func handleDeviceDisconnected(identity: String) {
+    func handleDeviceDisconnected(identity: String, address: String? = nil) {
         let removed = lock.withLock { disconnectNotifications.removeValue(forKey: identity) }
         removed?.unregister()
-        lock.withLock { handler }?()
+        notifyConnectionChange(address: address, isConnected: false)
+    }
+
+    private func notifyConnectionChange(address: String?, isConnected: Bool) {
+        let address = address.flatMap { BluetoothDeviceIdentity.normalizedAddress(from: $0) }
+        let event = address.map { BluetoothConnectionEvent(address: $0, isConnected: isConnected) }
+        lock.withLock { handler }?(event)
     }
 
     /// A paired device that is already connected when monitoring starts, and so

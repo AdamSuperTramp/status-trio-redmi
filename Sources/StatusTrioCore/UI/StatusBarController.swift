@@ -2187,7 +2187,8 @@ final class StatusBarController: NSObject {
             isDirectionInverted: event.isDirectionInvertedFromDevice,
             timestamp: event.timestamp,
             target: .audioInput,
-            settings: settings
+            settings: settings,
+            deviceID: store.liveInput.devices.first(where: { $0.id == store.liveInput.defaultDeviceID })?.uid
         )
         guard let delta else { return true }
 
@@ -2216,7 +2217,8 @@ final class StatusBarController: NSObject {
             isDirectionInverted: event.isDirectionInvertedFromDevice,
             timestamp: event.timestamp,
             target: .brightness(displayID: displayID),
-            settings: settings
+            settings: settings,
+            deviceID: displayID
         )
         guard let delta else { return true }
 
@@ -2254,7 +2256,8 @@ final class StatusBarController: NSObject {
             isDirectionInverted: event.isDirectionInvertedFromDevice,
             timestamp: event.timestamp,
             target: .volume,
-            settings: settings
+            settings: settings,
+            deviceID: store.liveVolume.currentDevice?.uid
         )
         guard let delta else { return true }
 

@@ -15,6 +15,11 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 ## Summary
 
+Later local additions: `scrollWheelOverrides` stores per-device wheel steps and
+`panelHiddenBluetoothDeviceIDs` stores panel-only Bluetooth exclusions. Both
+contain device identifiers, stay local, and are excluded from settings transfer
+and development profiles. The baseline counts below predate these additions.
+
 | Metric | Count |
 |---|---|
 | `@Published` properties (settings surface) | 157 |

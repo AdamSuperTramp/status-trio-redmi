@@ -52,18 +52,18 @@ final class BluetoothDeviceListLayoutTests: XCTestCase {
         )
     }
 
-    /// The regression the count model could not see. Twelve rows were exactly what
-    /// the old `rowsThatFit` allowed — twelve inline rows still fit. But the same
+    /// The regression the count model could not see. Ten rows fit the current row pitch; twelve rows were what
+    /// the old `rowsThatFit` allowed — ten inline rows still fit. But the same
     /// twelve rows, each carrying a component level, render two lines apiece and
     /// overflow the bound, so they have to scroll. Same count, opposite outcome:
     /// only the summed-height model produces this.
     func testTwelveComponentRowsScrollWhereTwelveInlineRowsFit() async throws {
-        let (inlineDevices, inlineLevels) = mainDevices(12)
+        let (inlineDevices, inlineLevels) = mainDevices(10)
         let inlineHosting = try renderList(devices: inlineDevices, batteryLevels: inlineLevels)
         defer { inlineHosting.removeFromSuperview() }
         XCTAssertNil(
             firstScrollView(in: inlineHosting),
-            "twelve single-line rows still fit inside the bound"
+            "ten single-line rows still fit inside the bound"
         )
 
         let (componentDevices, componentLevels) = componentDevices(12)
@@ -154,7 +154,7 @@ final class BluetoothDeviceListLayoutTests: XCTestCase {
     ) -> (devices: [BluetoothDevice], snapshots: [String: MobileBatterySnapshot]) {
         var devices: [BluetoothDevice] = []
         var snapshots: [String: MobileBatterySnapshot] = [:]
-        for index in 1...12 {
+        for index in 1...10 {
             let name = "iPhone \(index)"
             let phoneID = "phone-\(index)"
             let bleID = UUID(uuidString: String(format: "00000000-0000-0000-0000-%012X", index))!

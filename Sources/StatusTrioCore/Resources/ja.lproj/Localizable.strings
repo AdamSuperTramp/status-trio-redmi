@@ -1848,3 +1848,15 @@
 "settings.quickActions.height.compact" = "コンパクト";
 "settings.quickActions.height.standard" = "標準";
 "settings.quickActions.height.loose" = "ゆったり";
+
+"settings.scrollOverrides.title" = "カスタムスクロール幅";
+"settings.scrollOverrides.add" = "追加";
+"settings.scrollOverrides.type" = "種類を選択";
+"settings.scrollOverrides.device" = "デバイスを選択";
+"settings.scrollOverrides.output" = "出力音量";
+"settings.scrollOverrides.brightness" = "ディスプレイの明るさ";
+"settings.scrollOverrides.input" = "マイク";
+"settings.scrollOverrides.delete" = "削除";
+"settings.bluetooth.visibility.default" = "デフォルト";
+"settings.bluetooth.visibility.always" = "常に表示";
+"settings.bluetooth.visibility.hidden" = "非表示";

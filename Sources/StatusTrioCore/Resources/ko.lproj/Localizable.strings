@@ -1848,3 +1848,15 @@
 "settings.quickActions.height.compact" = "컴팩트";
 "settings.quickActions.height.standard" = "표준";
 "settings.quickActions.height.loose" = "넉넉함";
+
+"settings.scrollOverrides.title" = "사용자 지정 스크롤 단계";
+"settings.scrollOverrides.add" = "추가";
+"settings.scrollOverrides.type" = "유형 선택";
+"settings.scrollOverrides.device" = "기기 선택";
+"settings.scrollOverrides.output" = "출력 음량";
+"settings.scrollOverrides.brightness" = "디스플레이 밝기";
+"settings.scrollOverrides.input" = "마이크";
+"settings.scrollOverrides.delete" = "삭제";
+"settings.bluetooth.visibility.default" = "기본값";
+"settings.bluetooth.visibility.always" = "항상 표시";
+"settings.bluetooth.visibility.hidden" = "숨기기";

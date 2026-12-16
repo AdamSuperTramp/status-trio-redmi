@@ -29,7 +29,7 @@ enum BluetoothPanelMetrics {
 enum BluetoothDeviceRowMetrics {
     /// The single-line row. The badge's icon column sets its height, and the one
     /// text line is never taller, so this stays tied to that column.
-    static let inlineHeight: CGFloat = BluetoothPanelMetrics.iconColumnWidth
+    static let inlineHeight: CGFloat = BluetoothPanelMetrics.iconColumnWidth + 5
 
     /// The two-line row's own content height: the name's line plus the level's
     /// line and the tight gap between them. Measured from a rendered row rather
@@ -44,7 +44,7 @@ enum BluetoothDeviceRowMetrics {
     /// bottom breathing room the row actually draws. Derived from the shared
     /// spacing metrics so the row and this estimate can never drift apart.
     static var componentHeight: CGFloat {
-        componentContentHeight + BluetoothPanelMetrics.componentRowBottomPadding
+        componentContentHeight + BluetoothPanelMetrics.componentRowBottomPadding + 5
     }
 
     /// The height one device's row contributes, read from the same layout policy

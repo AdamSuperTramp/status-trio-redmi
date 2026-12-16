@@ -407,6 +407,14 @@ struct BluetoothDevice: Identifiable, Equatable, Sendable {
     /// and must keep coming from it, so a correction can never carry a name or
     /// a connection state with it.
     func replacingKind(with kind: BluetoothDeviceKind) -> BluetoothDevice {
+        replacing(kind: kind, isConnected: isConnected)
+    }
+
+    func replacingConnection(with isConnected: Bool) -> BluetoothDevice {
+        replacing(kind: kind, isConnected: isConnected)
+    }
+
+    private func replacing(kind: BluetoothDeviceKind, isConnected: Bool) -> BluetoothDevice {
         BluetoothDevice(
             id: id,
             name: name,
@@ -487,14 +495,16 @@ struct BluetoothDevice: Identifiable, Equatable, Sendable {
 
     /// Whether the device speaks HUAWEI's vendor SPP noise-control protocol.
     ///
-    /// The Bluetooth SIG company ID survives a rename, so it is the primary
-    /// evidence; the name fallback covers a report that omitted the ID. The
-    /// protocol is reverse-engineered and model-dependent, so a wrong guess fails
-    /// closed — a device that never answers the query shows no control at all.
+    /// Exclude FreeClip 2 by its reported model ID or its Bluetooth name.
+    /// Eligibility for other models is provisional until the SPP query succeeds.
     var isHuaweiAudio: Bool {
         guard kind.isAudio else { return false }
-        if let vendorID { return vendorID == 0x027D }
+        if vendorID == 0x027D, productID == 0x4113 { return false }
         let lowered = name.lowercased()
+        guard lowered.range(of: #"\bfreeclip[\s-]*2\b"#, options: .regularExpression) == nil else {
+            return false
+        }
+        if let vendorID { return vendorID == 0x027D }
         return lowered.contains("freebuds")
             || lowered.contains("freelace")
             || lowered.contains("freeclip")

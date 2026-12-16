@@ -1241,6 +1241,15 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
 
     func setVolume(_ scalar: Double) {
         guard lifecycle != .stopped else { return }
+        if latestStatus.currentDevice?.uid == RedmiVolumeReader.uid {
+            guard scalar.isFinite, latestStatus.canSetVolume, !displayAsleep else { return }
+            let target = Int((min(1, max(0, scalar)) * 100).rounded())
+            redmiTarget = target
+            redmiValue = Double(target) / 100
+            publishRedmi()
+            readRedmiIfNeeded()
+            return
+        }
         switch externalBackend {
         case .betterDisplay:
             betterDisplayCoordinator.setVolume(scalar)
@@ -1290,6 +1299,12 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
 
     func toggleMute() {
         guard lifecycle != .stopped, latestStatus.canMute else { return }
+        if latestStatus.currentDevice?.uid == RedmiVolumeReader.uid {
+            guard !displayAsleep else { return }
+            redmiMutePending.toggle()
+            readRedmiIfNeeded()
+            return
+        }
         switch externalBackend {
         case .betterDisplay:
             betterDisplayCoordinator.toggleMute()
@@ -1420,6 +1435,13 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
         refresh()
     }
 
+    private var redmiTarget: Int?
+    private var redmiMuted: Bool?
+    private var redmiMutePending = false
+    var redmiToggleMute: @Sendable () async -> RedmiVolumeReader.Reading? = {
+        await RedmiVolumeReader.read(toggleMute: true)
+    }
+    var redmiWrite: @Sendable (Int) async -> RedmiVolumeReader.Reading? = { await RedmiVolumeReader.read(target: $0) }
     private var redmiID: AudioDeviceID?
     private var redmiValue: Double?
     private var redmiRequested = true
@@ -1430,7 +1452,7 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
     private var redmiKeyDeadline = ContinuousClock.now
     nonisolated(unsafe) private var redmiObserver: NSObjectProtocol?
     // The notification never supplies a value, command or USB target.
-    var redmiRead: @Sendable () async -> Double? = { await RedmiVolumeReader.read() }
+    var redmiRead: @Sendable () async -> RedmiVolumeReader.Reading? = { await RedmiVolumeReader.read() }
 
     private func observeRedmiKeysIfNeeded() {
         guard redmiObserver == nil, !displayAsleep, lifecycle == .running else { return }
@@ -1443,6 +1465,7 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
                 guard let self, generation == self.redmiGeneration, !self.displayAsleep,
                       self.lifecycle == .running, self.latestStatus.currentDevice?.uid == RedmiVolumeReader.uid,
                       self.redmiID != nil else { return }
+                self.redmiTarget = nil
                 self.redmiKeyPending = true
                 self.readRedmiIfNeeded()
             }
@@ -1455,6 +1478,9 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
             DistributedNotificationCenter.default().removeObserver(redmiObserver)
             self.redmiObserver = nil
         }
+        redmiTarget = nil
+        redmiMuted = nil
+        redmiMutePending = false
         redmiKeyPending = false
         redmiKeyDeadline = .now
         redmiGeneration &+= 1
@@ -1473,22 +1499,23 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
         let rows = latestStatus.outputDevices.map {
             $0.id == current.id && $0.isCurrent ? $0.replacingVolume(redmiValue) : $0
         }
-        publish(VolumeStatus(scalar: redmiValue, isMuted: false, deviceName: current.name,
+        publish(VolumeStatus(scalar: redmiValue, isMuted: redmiMuted == true, deviceName: current.name,
             currentDevice: current.replacingVolume(redmiValue), outputDevices: rows,
-            canSetVolume: false, canMute: false, muteState: .unknown))
+            canSetVolume: redmiValue != nil, canMute: redmiMuted != nil,
+            muteState: redmiMuted.map { $0 ? .muted : .unmuted } ?? .unknown))
     }
 
     private func readRedmiIfNeeded() {
-        guard redmiRequested || redmiKeyPending, let id = redmiID, !displayAsleep,
+        guard redmiRequested || redmiKeyPending || redmiMutePending || redmiTarget != nil, let id = redmiID, !displayAsleep,
               lifecycle == .running else { return }
         guard redmiTask == nil else { return }
-        let key = redmiKeyPending
+        let key = redmiKeyPending || redmiMutePending || redmiTarget != nil
         redmiRequested = false
         guard key || ContinuousClock.now >= redmiNextRead else { return }
         let generation = redmiGeneration
         let deadline = redmiKeyDeadline
         redmiTask = Task { [weak self] in
-            // A single trailing read coalesces a burst. No timer exists without an event.
+            // Coalesce to one pending operation. No timer exists without an event.
             if key && deadline > .now { try? await Task.sleep(until: deadline, clock: .continuous) }
             let value = await self?.performRedmiRead(generation: generation)
             guard let self else { return }
@@ -1498,21 +1525,30 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
                 self.readRedmiIfNeeded()
                 return
             }
-            self.redmiValue = value
+            if self.redmiTarget == nil { self.redmiValue = value?.scalar }
+            self.redmiMuted = value?.muted
             self.redmiNextRead = ContinuousClock.now.advanced(by: .milliseconds(value == nil ? 2000 : 350))
             self.publishRedmi()
             self.redmiRequested = false
-            if self.redmiKeyPending { self.readRedmiIfNeeded() }
+            if self.redmiKeyPending || self.redmiMutePending || self.redmiTarget != nil { self.readRedmiIfNeeded() }
         }
     }
 
-    private func performRedmiRead(generation: UInt64) async -> Double? {
+    private func performRedmiRead(generation: UInt64) async -> RedmiVolumeReader.Reading? {
         guard !Task.isCancelled, generation == redmiGeneration, !displayAsleep,
               lifecycle == .running else { return nil }
-        if redmiKeyPending {
+        if redmiKeyPending || redmiMutePending || redmiTarget != nil {
             redmiKeyDeadline = ContinuousClock.now.advanced(by: .milliseconds(200))
         }
         redmiKeyPending = false
+        if redmiMutePending {
+            redmiMutePending = false
+            return await redmiToggleMute()
+        }
+        if let target = redmiTarget {
+            redmiTarget = nil
+            return await redmiWrite(target)
+        }
         return await redmiRead()
     }
 
@@ -1593,7 +1629,7 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
         if let current = reading.currentDevice, current.uid == RedmiVolumeReader.uid {
             invalidateDDCSelection()
             invalidateBetterDisplaySelection()
-            // .none deliberately disables all control paths for this read-only output.
+            // Keep the generic native and DDC control paths disabled for this output.
             externalBackend = .none
             redmiID = current.id
             observeRedmiKeysIfNeeded()

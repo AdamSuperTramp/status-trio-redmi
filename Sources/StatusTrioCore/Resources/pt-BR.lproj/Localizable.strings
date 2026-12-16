@@ -1848,3 +1848,15 @@
 "settings.quickActions.height.compact" = "Compacto";
 "settings.quickActions.height.standard" = "Padrão";
 "settings.quickActions.height.loose" = "Amplo";
+
+"settings.scrollOverrides.title" = "Passos personalizados";
+"settings.scrollOverrides.add" = "Adicionar";
+"settings.scrollOverrides.type" = "Escolher tipo";
+"settings.scrollOverrides.device" = "Escolher dispositivo";
+"settings.scrollOverrides.output" = "Volume de saída";
+"settings.scrollOverrides.brightness" = "Brilho da tela";
+"settings.scrollOverrides.input" = "Microfone";
+"settings.scrollOverrides.delete" = "Excluir";
+"settings.bluetooth.visibility.default" = "Padrão";
+"settings.bluetooth.visibility.always" = "Mostrar sempre";
+"settings.bluetooth.visibility.hidden" = "Oculto";

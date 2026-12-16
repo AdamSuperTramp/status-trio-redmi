@@ -44,6 +44,27 @@ final class BluetoothConnectionEventTests: XCTestCase {
         XCTAssertFalse(events.isRunning)
     }
 
+    func testAddressedEventUpdatesImmediatelyAndOlderReportCannotUndoIt() async {
+        let rig = ConnectionBatteryRig()
+        await load(rig)
+        defer { rig.controller.deactivate() }
+        rig.controller.refresh()
+
+        let address = "11-22-33-44-55-66"
+        rig.events.emit(BluetoothConnectionEvent(address: address, isConnected: false))
+        await waitUntil { rig.controller.devices.first?.isConnected == false }
+        XCTAssertEqual(rig.worker.readCount, 2)
+
+        rig.worker.completeNext(name: "Older report")
+        await waitUntil { rig.controller.devices.first?.name == "Older report" }
+        XCTAssertEqual(rig.controller.devices.first?.isConnected, false)
+
+        rig.events.emit(BluetoothConnectionEvent(address: address, isConnected: true))
+        await waitUntil { rig.controller.devices.first?.isConnected == true }
+        XCTAssertEqual(rig.worker.readCount, 2)
+        rig.sleeper.releaseAll()
+    }
+
     // MARK: - Invalidating the battery gate before the next snapshot
 
     func testConnectionEventBlocksWarmReadsUntilAFreshSnapshotArrives() async {
@@ -424,7 +445,7 @@ private final class ConnectionEventStateMonitor: BluetoothStateMonitoring {
 private final class FakeBluetoothConnectionEventMonitor: BluetoothConnectionEventMonitoring, @unchecked Sendable {
     private let lock = NSLock()
     private let isAvailable: Bool
-    private var handler: (@Sendable () -> Void)?
+    private var handler: (@Sendable (BluetoothConnectionEvent?) -> Void)?
     private var running = false
 
     init(isAvailable: Bool) {
@@ -434,7 +455,7 @@ private final class FakeBluetoothConnectionEventMonitor: BluetoothConnectionEven
     var isRunning: Bool { lock.withLock { running } }
 
     @discardableResult
-    func start(handler: @escaping @Sendable () -> Void) -> Bool {
+    func start(handler: @escaping @Sendable (BluetoothConnectionEvent?) -> Void) -> Bool {
         lock.withLock {
             self.handler = handler
             running = isAvailable
@@ -449,9 +470,9 @@ private final class FakeBluetoothConnectionEventMonitor: BluetoothConnectionEven
         }
     }
 
-    func emit() {
+    func emit(_ event: BluetoothConnectionEvent? = nil) {
         let handler = lock.withLock { self.handler }
-        handler?()
+        handler?(event)
     }
 }
 

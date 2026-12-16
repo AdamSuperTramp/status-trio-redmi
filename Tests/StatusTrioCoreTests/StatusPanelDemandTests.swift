@@ -264,7 +264,7 @@ final class StatusPanelDemandTests: XCTestCase {
         firstSnapshotCancellable.cancel()
         fixture.updateScheduler.runScheduled()
 
-        XCTAssertEqual(panel.battery.title, "Battery · 41%")
+        XCTAssertEqual(panel.battery.title, "41%")
         XCTAssertEqual(panel.batteryDetails, closedBatteryDetails)
         XCTAssertEqual(panel.wifiDetails, closedWiFiDetails)
 
@@ -313,7 +313,7 @@ final class StatusPanelDemandTests: XCTestCase {
         thirdSnapshotCancellable.cancel()
         fixture.updateScheduler.runScheduled()
 
-        XCTAssertEqual(panel.battery.title, "Battery · 37%")
+        XCTAssertEqual(panel.battery.title, "37%")
         XCTAssertEqual(panel.batteryDetails, openedBatteryDetails)
     }
 

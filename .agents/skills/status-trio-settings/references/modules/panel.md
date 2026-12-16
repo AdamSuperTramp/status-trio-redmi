@@ -12,6 +12,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `panel.behavior.keepOpenWhenOpeningSettings` | 打开设置时保持面板 | `boolean` | — | keepsStatusPanelOpenWhenOpeningSettings |
 | `panel.behavior.openAnimation` | 面板打开动画 | `enumeration` | — | panelOpenAnimation |
 | `panel.behavior.scrollWheelAdjustsSliders` | 滚轮调节滑杆 | `boolean` | true | popupPanelScrollWheelAdjustsSliders |
+| `panel.behavior.scrollWheelOverrides` | 自定义滚轮步长 | `orderedList` | — | scrollWheelOverrides |
 | `panel.behavior.scrollWheelStepPercent` | 滚轮步进百分比 | `number` | — | popupScrollWheelStepPercent |
 | `panel.behavior.showOnHover` | 悬停展开状态面板 | `boolean` | — | showsPanelOnHover |
 | `panel.levelSliderColor` | 面板滑块颜色 | `taggedUnion` | — | panelLevelSliderColor |
