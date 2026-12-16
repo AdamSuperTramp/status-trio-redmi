@@ -29,6 +29,7 @@ struct PopupVolumeScrollAdjustment {
     ) -> Double? {
         let context: String
         switch target {
+        case .lamp: context = "lamp"
         case .volume: context = "volume.\(deviceID ?? "unknown")"
         case .audioInput: context = "audioInput.\(deviceID ?? "unknown")"
         case .brightness(let displayID): context = "brightness.\(displayID)"
@@ -37,13 +38,13 @@ struct PopupVolumeScrollAdjustment {
         switch target {
         case .volume: kind = .output
         case .audioInput: kind = .input
-        case .brightness: kind = .brightness
+        case .brightness, .lamp: kind = .brightness
         }
         return volumeDelta(
             deltaX: deltaX, deltaY: deltaY, isPrecise: isPrecise,
             isDirectionInverted: isDirectionInverted,
             usesNaturalScrolling: settings.popupVolumeNaturalScrolling,
-            wheelStep: settings.scrollWheelStep(kind: kind, deviceID: deviceID) / 100,
+            wheelStep: target == .lamp ? 1.0 / 14 : settings.scrollWheelStep(kind: kind, deviceID: deviceID) / 100,
             timestamp: timestamp, context: context
         )
     }

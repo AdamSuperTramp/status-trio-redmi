@@ -26,6 +26,7 @@ enum PanelLevelScrollTarget: Equatable {
     case volume
     case brightness(displayID: String)
     case audioInput
+    case lamp
 }
 
 /// Keeps a registry of the panel's level sliders (volume, per-display
@@ -36,6 +37,7 @@ enum PanelLevelScrollTarget: Equatable {
 /// they always match the window coordinates carried by the scroll event.
 @MainActor
 final class PopoverScrollTargets {
+    let lamp = RedmiLampModel()
     /// Holds the slider view weakly: the registry must never keep a dismantled
     /// SwiftUI-hosted view alive.
     private final class WeakView {

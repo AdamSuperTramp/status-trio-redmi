@@ -44,3 +44,9 @@ bash check.sh
 内建屏使用 DisplayServices。Mi Monitor 按 EDID UUID 匹配，通过同级 mac-control 工程的 devices/redmi-g-pro-32u/usb_brightness.py 操作配对 USB 背光，独立于当前音频输出。拖动期间只保留最新待写目标。亮度面板打开时，Ctrl-F1/F2 成功通知会取消待写目标并触发读回。遥控器操作后重新打开面板刷新。
 
 两屏都连接时运行 REDMI_BRIGHTNESS_ONLY=1 bash check.sh 检查面板行及实际读数。加 REDMI_VERIFY_BRIGHTNESS=1 会小幅调整两块屏幕并恢复，验证原生亮度变化和外屏通知。
+
+## 屏下灯
+
+亮度区的笔记本和显示器共用第一行的显示设置入口。Redmi 行下方点灯泡开关，点箭头选择照明、纯色、同色或七彩。照明与纯色可调 15 档，鼠标每格一档，滚动遵循现有面板开关。仅展开可见面板时刷新，拖动本地即时显示，最多一项在途和一个最新待写目标。未确认时点刷新读取设备配置，不能据此证明灯带的光输出。需要同级 mac-control 的 usb_lamp.py 与 lamp/RedmiLamp.jar。无轮询，无常驻灯控服务。
+
+测试使用 `RedmiLampTests`，模拟写入，不会切换设备灯效。

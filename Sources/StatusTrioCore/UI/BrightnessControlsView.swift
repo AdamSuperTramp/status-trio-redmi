@@ -16,11 +16,15 @@ struct BrightnessControlsView: View {
             ForEach(state.rows) { row in
                 BrightnessRowView(
                     row: row,
+                    showSettings: row.id == state.rows.first?.id,
                     actions: actions,
                     scrollTargets: scrollTargets,
                     onOpenDisplaySettings: onOpenDisplaySettings,
                     fillColor: fillColor
                 )
+                if row.id == RedmiVolumeReader.uid {
+                    RedmiLampRow(model: scrollTargets.lamp, targets: scrollTargets, tint: fillColor)
+                }
             }
         }
     }
@@ -29,6 +33,7 @@ struct BrightnessControlsView: View {
 private struct BrightnessRowView: View {
     @Environment(\.statusPanelMediumTextEnabled) private var panelMediumText
     let row: BrightnessRowState
+    let showSettings: Bool
     let actions: StatusPanelActions
     let scrollTargets: PopoverScrollTargets
     let onOpenDisplaySettings: () -> Void
@@ -105,14 +110,18 @@ private struct BrightnessRowView: View {
                 .frame(minWidth: 34, alignment: .trailing)
                 .accessibilityHidden(true)
 
-            Button(action: onOpenDisplaySettings) {
-                PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
-                    .foregroundStyle(.secondary)
-                    .contentShape(Rectangle())
+            if showSettings {
+                Button(action: onOpenDisplaySettings) {
+                    PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
+                        .foregroundStyle(.secondary)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(localization.string(.brightnessActionOpenSettings))
+                .accessibilityLabel(localization.string(.brightnessActionOpenSettings))
+            } else {
+                Color.clear.frame(width: PanelSummaryActionMetrics.actionSlot, height: 1)
             }
-            .buttonStyle(.plain)
-            .help(localization.string(.brightnessActionOpenSettings))
-            .accessibilityLabel(localization.string(.brightnessActionOpenSettings))
         }
         .onAppear { if !isEditing { draft = row.scalar ?? 0 } }
         .onChange(of: row.scalar) { newValue in

@@ -2159,6 +2159,16 @@ final class StatusBarController: NSObject {
                 return true // consume so the wheel does not scroll underneath
             }
             return consumeVolume(event: event, allowsHorizontal: true)
+        case .lamp:
+            if event.momentumPhase.isEmpty, let delta = volumeScrollAdjustment.levelDelta(
+                deltaX: Double(event.scrollingDeltaX), deltaY: Double(event.scrollingDeltaY),
+                isPrecise: event.hasPreciseScrollingDeltas,
+                isDirectionInverted: event.isDirectionInvertedFromDevice,
+                timestamp: event.timestamp, target: .lamp, settings: settings
+            ) {
+                popoverScrollTargets.lamp.scroll(delta, at: event.timestamp)
+            }
+            return true
         case .brightness(let displayID):
             // Sliders own the wheel wherever they are; the scope setting only
             // decides whether empty panel areas also adjust the output volume.
