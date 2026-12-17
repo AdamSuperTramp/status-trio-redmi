@@ -466,7 +466,7 @@ final class SettingsStore: ObservableObject {
     /// Default order of the status-panel sections. Display brightness sits below
     /// the audio-input row so the two device-level controls stay together.
     static let defaultPopupSectionOrder: [PopupSection] = [
-        .hardwareMonitor, .battery, .quickActions, .network, .vpn, .bluetooth, .volume, .audioInput,
+        .hardwareMonitor, .battery, .quickActions, .mijia, .network, .vpn, .bluetooth, .volume, .audioInput,
         .brightness, .inputSource
     ]
     /// Sections enabled for a fresh install. The VPN row is opt-in now: it is a

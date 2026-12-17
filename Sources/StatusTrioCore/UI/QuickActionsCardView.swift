@@ -236,9 +236,7 @@ private struct QuickActionTileView: View {
     let onActivate: () -> Void
 
     @EnvironmentObject private var localization: Localization
-    @Environment(\.panelCardSurfaceStyle) private var cardStyle
     @Environment(\.colorScheme) private var colorScheme
-    @State private var isHovering = false
 
     /// The wash used for the "on" state. Most actions carry a semantic colour;
     /// the appearance action is the exception. It describes light/dark itself,
@@ -249,6 +247,107 @@ private struct QuickActionTileView: View {
         guard presentation.action == .appearanceMode else { return tint }
         return colorScheme == .dark ? Color(white: 0.92) : Color(white: 0.12)
     }
+
+    var body: some View {
+        ActionTile(presentation: presentation, effectiveTint: effectiveTint,
+                   isCompact: isCompact, onActivate: onActivate)
+        .contextMenu {
+            if presentation.action.isTimed {
+                ForEach(SleepTimerDuration.allCases) { option in
+                    Button {
+                        onSelectDuration(option)
+                    } label: {
+                        if option == duration {
+                            Label(localizedDuration(option), systemImage: "checkmark")
+                        } else {
+                            Text(localizedDuration(option))
+                        }
+                    }
+                }
+            } else if presentation.action == .appearanceMode {
+                ForEach(SystemAppearanceMode.menuOrder) { option in
+                    Button {
+                        onSelectAppearanceMode(option)
+                    } label: {
+                        if option == appearanceMode {
+                            Label(localizedAppearanceMode(option), systemImage: "checkmark")
+                        } else {
+                            Text(localizedAppearanceMode(option))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func localizedAppearanceMode(_ option: SystemAppearanceMode) -> String {
+        switch option {
+        case .light: localization.string(.quickActionsAppearanceLight)
+        case .dark: localization.string(.quickActionsAppearanceDark)
+        case .automatic: localization.string(.quickActionsAppearanceAutomatic)
+        }
+    }
+
+    private func localizedDuration(_ option: SleepTimerDuration) -> String {
+        localization.string(option.localizationKey)
+    }
+}
+
+// MARK: - Shared helpers
+
+extension QuickActionID {
+    /// The action's semantic colour. Gold = display, teal = whole system,
+    /// blue = lid, green = low power, blue = high power, indigo = appearance,
+    /// amber = Night Shift, teal = lock screen, purple = screen saver.
+    ///
+    /// The panel tile draws the appearance action with a neutral contrast wash
+    /// instead (see `QuickActionTileView.effectiveTint`); its indigo is kept for
+    /// the Settings list, where the colour identifies the row rather than
+    /// describing the theme being switched.
+    var tintColor: Color {
+        switch self {
+        case .keepScreenAwake: Color(red: 1.0, green: 0.745, blue: 0.27)
+        case .keepSystemAwake: Color(red: 0.29, green: 0.62, blue: 0.78)
+        case .lidSleepOff: Color.blue
+        case .lowPowerMode: Color.green
+        case .highPowerMode: Color.blue
+        case .appearanceMode: .indigo
+        case .nightShift: .orange
+        case .lockScreen: .teal
+        case .screenSaver: .purple
+        case .cleanScreen: .teal
+        }
+    }
+}
+
+@MainActor
+protocol ActionTileContent {
+    var symbol: String { get }
+    var title: String { get }
+    var shortTitle: String { get }
+    var subtitle: String { get }
+    var help: String { get }
+    var accessibilityValue: String { get }
+    var showsMenuHint: Bool { get }
+    var isOn: Bool { get }
+    var isEnabled: Bool { get }
+    var isApplying: Bool { get }
+    var blocked: Bool { get }
+}
+
+extension QuickActionTilePresentation: ActionTileContent {
+    var symbol: String { action.symbolName }
+    var blocked: Bool { unavailableReason?.blocksInteraction == true }
+}
+
+struct ActionTile<Content: ActionTileContent>: View {
+    let presentation: Content
+    let effectiveTint: Color
+    let isCompact: Bool
+    let onActivate: () -> Void
+    @Environment(\.panelCardSurfaceStyle) private var cardStyle
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovering = false
 
     /// Compact metrics for the five-column square. The four-column tile keeps
     /// the shipped sizes that match a hardware ring card.
@@ -293,33 +392,6 @@ private struct QuickActionTileView: View {
         .accessibilityLabel(Text(presentation.title))
         .accessibilityValue(Text(presentation.accessibilityValue))
         .accessibilityHint(Text(presentation.help))
-        .contextMenu {
-            if presentation.action.isTimed {
-                ForEach(SleepTimerDuration.allCases) { option in
-                    Button {
-                        onSelectDuration(option)
-                    } label: {
-                        if option == duration {
-                            Label(localizedDuration(option), systemImage: "checkmark")
-                        } else {
-                            Text(localizedDuration(option))
-                        }
-                    }
-                }
-            } else if presentation.action == .appearanceMode {
-                ForEach(SystemAppearanceMode.menuOrder) { option in
-                    Button {
-                        onSelectAppearanceMode(option)
-                    } label: {
-                        if option == appearanceMode {
-                            Label(localizedAppearanceMode(option), systemImage: "checkmark")
-                        } else {
-                            Text(localizedAppearanceMode(option))
-                        }
-                    }
-                }
-            }
-        }
     }
 
     private var content: some View {
@@ -327,7 +399,7 @@ private struct QuickActionTileView: View {
             VStack(spacing: contentSpacing) {
                 Spacer(minLength: 0)
 
-                Image(systemName: presentation.action.symbolName)
+                Image(systemName: presentation.symbol)
                     .font(.system(size: iconSize, weight: .semibold))
                     .foregroundStyle(presentation.isOn ? effectiveTint : Color.secondary)
                     .frame(height: iconHeight)
@@ -364,7 +436,7 @@ private struct QuickActionTileView: View {
 
     private var subtitleColor: Color {
         if presentation.isApplying { return .secondary }
-        if let reason = presentation.unavailableReason, reason.blocksInteraction {
+        if presentation.blocked {
             return presentation.isOn ? .secondary : .orange
         }
         return presentation.isOn ? Color.primary.opacity(0.72) : Color.secondary
@@ -409,42 +481,4 @@ private struct QuickActionTileView: View {
         }
     }
 
-    private func localizedAppearanceMode(_ option: SystemAppearanceMode) -> String {
-        switch option {
-        case .light: localization.string(.quickActionsAppearanceLight)
-        case .dark: localization.string(.quickActionsAppearanceDark)
-        case .automatic: localization.string(.quickActionsAppearanceAutomatic)
-        }
-    }
-
-    private func localizedDuration(_ option: SleepTimerDuration) -> String {
-        localization.string(option.localizationKey)
-    }
-}
-
-// MARK: - Shared helpers
-
-extension QuickActionID {
-    /// The action's semantic colour. Gold = display, teal = whole system,
-    /// blue = lid, green = low power, blue = high power, indigo = appearance,
-    /// amber = Night Shift, teal = lock screen, purple = screen saver.
-    ///
-    /// The panel tile draws the appearance action with a neutral contrast wash
-    /// instead (see `QuickActionTileView.effectiveTint`); its indigo is kept for
-    /// the Settings list, where the colour identifies the row rather than
-    /// describing the theme being switched.
-    var tintColor: Color {
-        switch self {
-        case .keepScreenAwake: Color(red: 1.0, green: 0.745, blue: 0.27)
-        case .keepSystemAwake: Color(red: 0.29, green: 0.62, blue: 0.78)
-        case .lidSleepOff: Color.blue
-        case .lowPowerMode: Color.green
-        case .highPowerMode: Color.blue
-        case .appearanceMode: .indigo
-        case .nightShift: .orange
-        case .lockScreen: .teal
-        case .screenSaver: .purple
-        case .cleanScreen: .teal
-        }
-    }
 }

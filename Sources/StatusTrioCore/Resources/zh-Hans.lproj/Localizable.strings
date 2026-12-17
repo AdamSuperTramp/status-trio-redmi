@@ -1766,3 +1766,11 @@
 "settings.quickActions.height.compact" = "紧凑";
 "settings.quickActions.height.standard" = "标准";
 "settings.quickActions.height.loose" = "宽松";
+"mijia.mijia" = "米家";
+"mijia.reefPurple" = "海缸紫光灯";
+"mijia.reefWhite" = "海缸白光灯";
+"mijia.reefHint" = "通过 Mac mini 控制海缸灯，打开面板时读取状态。";
+"mijia.reefUnknown" = "状态未知，点按刷新";
+"mijia.reefRead" = "读取中…";
+"mijia.reefUnconfirmed" = "未确认，点按刷新";
+"mijia.list" = "海缸灯";

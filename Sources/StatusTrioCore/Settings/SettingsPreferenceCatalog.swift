@@ -662,6 +662,8 @@ enum SettingsPreferenceCatalog {
                   seen.insert(section).inserted else { return nil }
             result.append(section)
         }
+        // Profiles exported before the optional Mi Home section.
+        if requiresFullOrder, seen == Set(PopupSection.allCases).subtracting([.mijia]) { return result + [.mijia] }
         if requiresFullOrder, seen != Set(PopupSection.allCases) { return nil }
         return result
     }

@@ -1765,3 +1765,11 @@
 "settings.quickActions.height.compact" = "Compact";
 "settings.quickActions.height.standard" = "Standard";
 "settings.quickActions.height.loose" = "Loose";
+"mijia.mijia" = "Mi Home";
+"mijia.reefPurple" = "Reef purple lamp";
+"mijia.reefWhite" = "Reef white lamp";
+"mijia.reefHint" = "Read light status on open and control lights via Mac mini.";
+"mijia.reefUnknown" = "Unknown · Refresh";
+"mijia.reefRead" = "Reading…";
+"mijia.reefUnconfirmed" = "Unconfirmed · Refresh";
+"mijia.list" = "Reef lights";

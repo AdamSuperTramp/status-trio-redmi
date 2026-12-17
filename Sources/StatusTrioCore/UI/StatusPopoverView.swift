@@ -224,8 +224,10 @@ struct StatusPopoverView: View {
     /// The summary sections actually rendered: the brightness section is
     /// dropped when every display is hidden, so no empty section or dangling
     /// separator is left behind (#241).
+    @ObservedObject private var lights = ReefLights.shared
     private var displayedSections: [PopupSection] {
         panel.displayedSummarySections.filter { section in
+            if section == .mijia { return !lights.visible.isEmpty }
             guard section == .quickActions else { return true }
             // Drop the whole grid when the user turned every action off, or
             // when the only enabled actions cannot be backed by this Mac.
@@ -253,6 +255,8 @@ struct StatusPopoverView: View {
                 highPowerMode: panel.store.highPowerMode,
                 isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower
             )
+        case .mijia:
+            MijiaCard(lights: lights)
         case .quickActions:
             QuickActionsCardView(
                 control: panel.store.sleepControl,

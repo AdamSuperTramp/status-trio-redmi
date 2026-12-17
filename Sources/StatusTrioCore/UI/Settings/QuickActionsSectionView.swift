@@ -40,41 +40,7 @@ struct QuickActionsSectionView: View {
 
             SettingsDivider()
 
-            SettingsRow(
-                "square.grid.3x2",
-                tint: .indigo,
-                title: localization.string(.settingsQuickActionsColumns),
-                subtitle: localization.string(.settingsQuickActionsColumnsDescription)
-            ) {
-                Picker("", selection: $store.quickActionColumns) {
-                    ForEach(QuickActionColumns.allCases) { columns in
-                        Text(localization.string(columns.titleKey)).tag(columns)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .settingsMenuPickerWidth()
-                .accessibilityIdentifier("quickActions.columns")
-            }
-
-            SettingsDivider()
-
-            SettingsRow(
-                "rectangle.split.1x2",
-                tint: .indigo,
-                title: localization.string(.settingsQuickActionsHeight),
-                subtitle: localization.string(.settingsQuickActionsHeightDescription)
-            ) {
-                Picker("", selection: $store.quickActionTileHeight) {
-                    ForEach(QuickActionTileHeight.allCases) { height in
-                        Text(localization.string(height.titleKey)).tag(height)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .settingsMenuPickerWidth()
-                .accessibilityIdentifier("quickActions.tileHeight")
-            }
+            ActionLayoutSettings(columns: $store.quickActionColumns, height: $store.quickActionTileHeight, prefix: "quickActions")
         }
     }
 
@@ -109,25 +75,93 @@ struct QuickActionsSectionView: View {
     }
 
     private func actionRow(_ action: QuickActionID) -> some View {
+        ActionChoiceRow(title: localization.string(action.titleKey), symbol: action.symbolName,
+                        tint: action.tintColor, enabled: Binding(
+                            get: { store.isQuickActionEnabled(action) },
+                            set: { store.setQuickAction(action, enabled: $0) }
+                        ))
+    }
+
+    private var visibleOrder: [QuickActionID] {
+        store.quickActionOrder.filter { $0.availableWithoutHelper }
+    }
+
+    private var actionListHeight: CGFloat {
+        min(max(CGFloat(visibleOrder.count) * 32 + 12, 48), 280)
+    }
+
+}
+
+struct ActionLayoutSettings: View {
+    @Binding var columns: QuickActionColumns
+    @Binding var height: QuickActionTileHeight
+    let prefix: String
+    @EnvironmentObject private var localization: Localization
+
+    var body: some View {
+        Group {
+            SettingsRow(
+                "square.grid.3x2",
+                tint: .indigo,
+                title: localization.string(.settingsQuickActionsColumns),
+                subtitle: localization.string(.settingsQuickActionsColumnsDescription)
+            ) {
+                Picker("", selection: $columns) {
+                    ForEach(QuickActionColumns.allCases) { columns in
+                        Text(localization.string(columns.titleKey)).tag(columns)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .settingsMenuPickerWidth()
+                .accessibilityIdentifier("\(prefix).columns")
+            }
+
+            SettingsDivider()
+
+            SettingsRow(
+                "rectangle.split.1x2",
+                tint: .indigo,
+                title: localization.string(.settingsQuickActionsHeight),
+                subtitle: localization.string(.settingsQuickActionsHeightDescription)
+            ) {
+                Picker("", selection: $height) {
+                    ForEach(QuickActionTileHeight.allCases) { height in
+                        Text(localization.string(height.titleKey)).tag(height)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .settingsMenuPickerWidth()
+                .accessibilityIdentifier("\(prefix).tileHeight")
+            }
+        }
+    }
+}
+
+struct ActionChoiceRow: View {
+    let title: String
+    let symbol: String
+    let tint: Color
+    @Binding var enabled: Bool
+
+    var body: some View {
         HStack(alignment: .center, spacing: 8) {
             Toggle(
                 "",
-                isOn: Binding(
-                    get: { store.isQuickActionEnabled(action) },
-                    set: { store.setQuickAction(action, enabled: $0) }
-                )
+                isOn: $enabled
             )
             .labelsHidden()
             .toggleStyle(.checkbox)
-            .accessibilityLabel(localization.string(action.titleKey))
+            .accessibilityLabel(title)
 
-            Image(systemName: action.symbolName)
+            Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(action.tintColor)
+                .foregroundStyle(tint)
                 .frame(width: 18, height: 18, alignment: .center)
                 .accessibilityHidden(true)
 
-            Text(localization.string(action.titleKey))
+            Text(title)
                 .font(.system(size: 13))
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -140,14 +174,6 @@ struct QuickActionsSectionView: View {
             .accessibilityHidden(true)
         }
         .padding(.vertical, 3)
-    }
-
-    private var visibleOrder: [QuickActionID] {
-        store.quickActionOrder.filter { $0.availableWithoutHelper }
-    }
-
-    private var actionListHeight: CGFloat {
-        min(max(CGFloat(visibleOrder.count) * 32 + 12, 48), 280)
     }
 
 }

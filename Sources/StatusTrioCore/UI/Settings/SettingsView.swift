@@ -70,7 +70,7 @@ struct SettingsView: View {
     enum Section: String, CaseIterable, Identifiable {
         case appIcon
         case battery
-        case keepAwake
+        case keepAwake, mijia
         case network
         case bluetooth
         case audio
@@ -93,6 +93,7 @@ struct SettingsView: View {
             switch self {
             case .appIcon: return .symbol("macwindow.on.rectangle")
             case .battery: return .symbol(SymbolFallback.name("battery.100percent", "battery.100"))
+            case .mijia: return .symbol("house.fill")
             case .keepAwake: return .symbol("square.grid.2x2.fill")
             case .network: return .symbol("wifi")
             case .bluetooth: return .bluetoothRune
@@ -113,6 +114,7 @@ struct SettingsView: View {
             switch self {
             case .appIcon: return .indigo
             case .battery: return .green
+            case .mijia: return .teal
             case .keepAwake: return .indigo
             case .network: return .blue
             case .bluetooth: return .blue
@@ -132,6 +134,7 @@ struct SettingsView: View {
             switch self {
             case .appIcon: return localization.string(.settingsTabAppIcon)
             case .battery: return localization.string(.settingsTabBattery)
+            case .mijia: return localization.string(.mijia)
             case .keepAwake: return localization.string(.settingsPopupOrderQuickActions)
             case .network: return localization.string(.settingsTabNetwork)
             case .bluetooth: return localization.string(.settingsTabBluetooth)
@@ -513,6 +516,8 @@ struct SettingsView: View {
                 previewIsDark: previewIsDarkBinding,
                 subtopic: subtopicIfSelectionMatches(.battery)
             )
+        case .mijia:
+            MijiaSettings(store: store)
         case .keepAwake:
             QuickActionsSectionView(store: store)
         case .network:
