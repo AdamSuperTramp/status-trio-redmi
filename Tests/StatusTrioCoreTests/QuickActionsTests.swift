@@ -731,68 +731,14 @@ final class QuickActionPresentationTests: XCTestCase {
         XCTAssertLessThan(fiveWidth, fourWidth)
     }
 
-    func testShortActionListDrawsOneColumnPerActionAndWidensTheRow() {
-        // Fewer visible actions than the configured columns: one column each,
-        // so two actions at four columns split the row in half (#419).
-        XCTAssertEqual(
-            QuickActionGridLayout.columnCount(itemCount: 2, forWidth: 302, columns: .four),
-            2
-        )
-        XCTAssertEqual(
-            QuickActionGridLayout.columnCount(itemCount: 3, forWidth: 302, columns: .five),
-            3
-        )
-        XCTAssertEqual(
-            QuickActionGridLayout.columnCount(itemCount: 1, forWidth: 302, columns: .four),
-            1
-        )
-        XCTAssertEqual(
-            QuickActionGridLayout.equalTileWidth(forWidth: 302, columnCount: 2),
-            (302 - 6) / 2,
-            accuracy: 0.01,
-            "two stretched tiles must split the row, leaving no blank column"
-        )
-        XCTAssertEqual(
-            QuickActionGridLayout.equalTileWidth(forWidth: 302, columnCount: 3),
-            (302 - 12) / 3,
-            accuracy: 0.01
-        )
-        // The tile height is the normal square side, not the stretched width.
-        let squareSide = QuickActionGridLayout.tileWidth(forWidth: 302, columns: .four)
-        XCTAssertEqual(squareSide, (302 - 18) / 4, accuracy: 0.01)
-        XCTAssertGreaterThan(
-            QuickActionGridLayout.equalTileWidth(forWidth: 302, columnCount: 2),
-            squareSide
-        )
+    func testGridUsesConfiguredSlotsEvenForShortRows() {
+        let width = QuickActionGridLayout.tileWidth(forWidth: 302, columns: .four)
+        XCTAssertEqual(width, 71, accuracy: 0.01)
+        XCTAssertEqual(2 * width + QuickActionGridLayout.spacing, 148, accuracy: 0.01)
+        XCTAssertEqual(QuickActionGridLayout.columnCount(forWidth: 190, columns: .four), 2)
     }
 
-    func testFullOrOversubscribedActionListKeepsTheConfiguredColumns() {
-        // A full row, a short last row and an empty grid all keep the normal
-        // columns: only the total matters, not the last row (#419).
-        XCTAssertEqual(
-            QuickActionGridLayout.columnCount(itemCount: 4, forWidth: 302, columns: .four),
-            4
-        )
-        XCTAssertEqual(
-            QuickActionGridLayout.columnCount(itemCount: 5, forWidth: 302, columns: .four),
-            4
-        )
-        XCTAssertEqual(
-            QuickActionGridLayout.columnCount(itemCount: 7, forWidth: 302, columns: .five),
-            5
-        )
-        XCTAssertEqual(
-            QuickActionGridLayout.columnCount(itemCount: 0, forWidth: 302, columns: .four),
-            4
-        )
-        // A narrow panel still caps the columns to what fits.
-        XCTAssertEqual(
-            QuickActionGridLayout.columnCount(itemCount: 3, forWidth: 190, columns: .four),
-            2
-        )
-    }
-
-    func testShortActionListKeepsTheTileHeightWhileWidening() throws {
+    func testShortActionListKeepsTheTileHeight() throws {
         ensureLocalization()
 
         func fittedHeight(_ actions: [QuickActionID]) -> CGFloat {

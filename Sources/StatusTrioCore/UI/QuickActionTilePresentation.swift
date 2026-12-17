@@ -585,19 +585,6 @@ struct QuickActionGridLayout: Layout {
         return max(1, min(count, columns.count))
     }
 
-    /// The columns the grid actually draws. Fewer visible actions than the
-    /// configured count stretch to one column each; otherwise the configured
-    /// count stays, capped by what fits in the available width.
-    static func columnCount(
-        itemCount: Int,
-        forWidth width: CGFloat,
-        columns: QuickActionColumns = .four
-    ) -> Int {
-        let capacity = columnCount(forWidth: width, columns: columns)
-        guard itemCount > 0, itemCount < columns.count else { return capacity }
-        return max(1, min(itemCount, capacity))
-    }
-
     /// The width of a tile in a full row at `width`. The height is independent
     /// and comes from `QuickActionTileHeight.points`.
     static func tileWidth(
@@ -632,7 +619,6 @@ struct QuickActionGridLayout: Layout {
         let width = proposal.width.flatMap { $0 > 0 ? $0 : nil }
             ?? Self.minimumGridWidth(for: columns)
         let count = Self.columnCount(
-            itemCount: subviews.count,
             forWidth: width,
             columns: columns
         )
@@ -650,7 +636,6 @@ struct QuickActionGridLayout: Layout {
     ) {
         guard !subviews.isEmpty else { return }
         let count = Self.columnCount(
-            itemCount: subviews.count,
             forWidth: bounds.width,
             columns: columns
         )

@@ -517,7 +517,7 @@ struct SettingsView: View {
                 subtopic: subtopicIfSelectionMatches(.battery)
             )
         case .mijia:
-            MijiaSettings(store: store)
+            TerminalSettings(store: store)
         case .keepAwake:
             QuickActionsSectionView(store: store)
         case .network:

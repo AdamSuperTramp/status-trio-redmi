@@ -196,7 +196,17 @@ struct StatusPopoverView: View {
         let sections = displayedSections
         return VStack(alignment: .leading, spacing: 12) {
             ForEach(sections) { section in
-                popupSection(section)
+                if section == .quickActions || section == .mijia {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Label(localization.string(section.titleKey), systemImage: section.systemImage)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                        popupSection(section)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    popupSection(section)
+                }
 
                 if section != sections.last {
                     Divider()
@@ -224,10 +234,10 @@ struct StatusPopoverView: View {
     /// The summary sections actually rendered: the brightness section is
     /// dropped when every display is hidden, so no empty section or dangling
     /// separator is left behind (#241).
-    @ObservedObject private var lights = ReefLights.shared
+    @ObservedObject private var devices = TerminalStore.shared
     private var displayedSections: [PopupSection] {
         panel.displayedSummarySections.filter { section in
-            if section == .mijia { return !lights.visible.isEmpty }
+            if section == .mijia { return !devices.visible.isEmpty }
             guard section == .quickActions else { return true }
             // Drop the whole grid when the user turned every action off, or
             // when the only enabled actions cannot be backed by this Mac.
@@ -256,7 +266,7 @@ struct StatusPopoverView: View {
                 isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower
             )
         case .mijia:
-            MijiaCard(lights: lights)
+            TerminalCard(devices: devices)
         case .quickActions:
             QuickActionsCardView(
                 control: panel.store.sleepControl,

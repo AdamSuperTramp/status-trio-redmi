@@ -8,7 +8,7 @@ import SwiftUI
 ///   left click  → run the action (toggle, or switch the exclusive power mode)
 ///   right click → the action's own context menu (duration for timed actions)
 ///
-/// Only actions with real extra options advertise the `…` corner mark. The grid
+/// The grid
 /// reuses the controllers for all behaviour: `SleepControlController` owns the
 /// three keep-awake assertions/timers/cleanup, and the two power-mode controllers
 /// own the system Power Mode switch and its helper gating.
@@ -328,7 +328,6 @@ protocol ActionTileContent {
     var subtitle: String { get }
     var help: String { get }
     var accessibilityValue: String { get }
-    var showsMenuHint: Bool { get }
     var isOn: Bool { get }
     var isEnabled: Bool { get }
     var isApplying: Bool { get }
@@ -371,8 +370,7 @@ struct ActionTile<Content: ActionTileContent>: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // The grid proposes the exact tile size: square in a full row, wider
-        // but no taller when a short action list stretches the row (#419).
+        // Incomplete rows keep the configured tile width.
         .background { tileBackground }
         .clipShape(RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous))
         .overlay {
@@ -395,43 +393,32 @@ struct ActionTile<Content: ActionTileContent>: View {
     }
 
     private var content: some View {
-        ZStack(alignment: .topTrailing) {
-            VStack(spacing: contentSpacing) {
-                Spacer(minLength: 0)
+        VStack(spacing: contentSpacing) {
+            Spacer(minLength: 0)
 
-                Image(systemName: presentation.symbol)
-                    .font(.system(size: iconSize, weight: .semibold))
-                    .foregroundStyle(presentation.isOn ? effectiveTint : Color.secondary)
-                    .frame(height: iconHeight)
+            Image(systemName: presentation.symbol)
+                .font(.system(size: iconSize, weight: .semibold))
+                .foregroundStyle(presentation.isOn ? effectiveTint : Color.secondary)
+                .frame(height: iconHeight)
 
-                Text(presentation.shortTitle)
-                    .font(.system(size: titleSize, weight: .semibold))
-                    .foregroundStyle(presentation.isOn ? Color.primary : Color.secondary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.75)
-                    .multilineTextAlignment(.center)
+            Text(presentation.shortTitle)
+                .font(.system(size: titleSize, weight: .semibold))
+                .foregroundStyle(presentation.isOn ? Color.primary : Color.secondary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+                .multilineTextAlignment(.center)
 
-                Text(presentation.subtitle)
-                    .font(.system(size: subtitleSize))
-                    .foregroundStyle(subtitleColor)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+            Text(presentation.subtitle)
+                .font(.system(size: subtitleSize))
+                .foregroundStyle(subtitleColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
 
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, contentHorizontalPadding)
-            .padding(.vertical, contentVerticalPadding)
-
-            if presentation.showsMenuHint {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: isCompact ? 9 : 10, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.top, isCompact ? 3 : 4)
-                    .padding(.trailing, isCompact ? 4 : 5)
-                    .accessibilityHidden(true)
-            }
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, contentHorizontalPadding)
+        .padding(.vertical, contentVerticalPadding)
     }
 
     private var subtitleColor: Color {
