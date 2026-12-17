@@ -162,7 +162,8 @@ extension SettingsStore {
                 $connectionCenterCustomIcon
             )
         )
-        .map { pair in
+        .combineLatest($audioCenterIcons)
+        .map { pair, icons in
             ConnectionIconOptions(
                 showsWiFiIconForEthernet: pair.0.0,
                 showsWiFiIconForHotspot: pair.0.1,
@@ -171,6 +172,7 @@ extension SettingsStore {
                 centerSource: pair.1.0,
                 centerMetric: pair.1.2,
                 centerCustomIcon: pair.1.3,
+                audioCenterIcons: icons,
                 prioritizesNetworkErrors: pair.1.1,
                 wifiScale: 1.0
             )
@@ -262,6 +264,7 @@ private struct IconAppearanceGroups {
             centerSource: connection.centerSource,
             centerMetric: connection.centerMetric,
             centerCustomIcon: connection.centerCustomIcon,
+            audioCenterIcons: connection.audioCenterIcons,
             prioritizesNetworkErrors: connection.prioritizesNetworkErrors,
             wifiScale: centerScale
         )

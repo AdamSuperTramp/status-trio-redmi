@@ -60,11 +60,8 @@ extension SettingsStore {
             // The hardware-monitor plugin draws this centre, so the binding is
             // explicit rather than folded through the legacy scene.
             configuration.composition.center = SlotSelection(primary: .hardwareMetric, fallback: .network)
-        case .customIcon:
-            // The custom glyph is runtime-only (its spec lives in the legacy
-            // options), so it shares the `.automaticLegacy` binding and the
-            // mapper reads the picked icon from there. A removed icon falls
-            // back to the network glyph.
+        case .audioOutput, .customIcon:
+            // Both read their runtime options from the shared mapper.
             configuration.composition.center = SlotSelection(primary: .automaticLegacy, fallback: .network)
         }
 
@@ -177,6 +174,7 @@ extension SettingsStore {
             connectionCenterSource: connectionIconOptions.centerSource,
             connectionCenterMetric: connectionIconOptions.centerMetric,
             connectionCenterCustomIcon: connectionIconOptions.centerCustomIcon,
+            audioCenterIcons: connectionIconOptions.audioCenterIcons,
             prioritizesNetworkErrorsOverInputSource: connectionIconOptions.prioritizesNetworkErrors,
             batteryFullThreshold: batteryIconOptions.fullThreshold,
             bluetoothAudioIconChoice: bluetoothAudioIconOptions.iconChoice,
@@ -331,12 +329,8 @@ extension SettingsStore {
         case .network, .none:
             connectionCenterSource = .network
         case .automaticLegacy:
-            // `.automaticLegacy` is the binding used by both the network glyph
-            // and a user-picked custom glyph. Keep the custom source when one is
-            // already selected so an unrelated designer edit cannot silently
-            // replace the user's icon; the middle-icon picker remains the
-            // authority for leaving it.
-            if connectionCenterSource != .customIcon {
+            // Preserve the runtime choice across unrelated designer edits.
+            if connectionCenterSource != .customIcon && connectionCenterSource != .audioOutput {
                 connectionCenterSource = .network
             }
         }
@@ -545,6 +539,8 @@ extension SettingsStore {
             guard let binding = selection.primary,
                   let source = IconContentLegacyAdapter.centerSource(for: binding) else { return }
             switch source {
+            case .automaticLegacy where connectionCenterSource == .audioOutput:
+                break
             case .network, .automaticLegacy:
                 connectionCenterSource = .network
             case .inputSource:

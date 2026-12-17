@@ -220,6 +220,7 @@ enum IconCompositionResolver {
                 centerSource: connection.centerSource,
                 centerMetric: connection.centerMetric,
                 centerCustomIcon: connection.centerCustomIcon,
+                audioCenterIcons: connection.audioCenterIcons,
                 prioritizesNetworkErrors: false,
                 wifiScale: connection.wifiScale
             ),

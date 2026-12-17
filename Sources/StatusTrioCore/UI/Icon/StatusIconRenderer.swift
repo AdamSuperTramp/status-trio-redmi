@@ -102,6 +102,21 @@ private final class ImageInkOffsetCache: @unchecked Sendable {
 }
 
 enum StatusIconRenderer {
+    static func drawEarClip(in context: CGContext, center: CGPoint, height: CGFloat, tint: CGColor) {
+        context.saveGState()
+        context.translateBy(x: center.x, y: center.y)
+        context.scaleBy(x: height / 20, y: height / 20)
+        context.setStrokeColor(tint)
+        context.setFillColor(tint)
+        context.setLineWidth(3)
+        context.addArc(center: .zero, radius: 8, startAngle: .pi / 4,
+                       endAngle: 7 * .pi / 4, clockwise: false)
+        context.strokePath()
+        context.fillEllipse(in: CGRect(x: 2, y: 2, width: 8, height: 8))
+        context.fillEllipse(in: CGRect(x: 1, y: -10, width: 10, height: 7))
+        context.restoreGState()
+    }
+
     private static let symbolInkOffsetCache = SymbolInkOffsetCache()
     private static let imageInkOffsetCache = ImageInkOffsetCache()
 
@@ -1637,6 +1652,9 @@ extension StatusIconRenderer {
         switch symbol.source {
         case let .primitive(primitive):
             switch primitive {
+            case .earClip:
+                let height = centerChargingGlyphHeight(for: symbol.scale)
+                drawEarClip(in: context, center: center, height: height, tint: tint)
             case .wiredPort:
                 drawEthernet(in: context, foreground: tint)
             case .screenWedge:

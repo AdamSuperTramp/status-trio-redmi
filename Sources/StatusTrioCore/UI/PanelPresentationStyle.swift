@@ -118,6 +118,7 @@ struct PanelSymbolView: View {
 
     private func symbolName(for primitive: IconPrimitive) -> String {
         switch primitive {
+        case .earClip: "ear"
         case .wiredPort: "cable.connector"
         case .screenWedge: "display"
         case .arrowWedge: "arrow.left.and.right"

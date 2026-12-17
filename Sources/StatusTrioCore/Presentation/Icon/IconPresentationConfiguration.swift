@@ -25,6 +25,7 @@ struct IconPresentationRuntimeOptions: Equatable, Sendable {
     /// like the source itself: it supplements the persisted V1 binding rather
     /// than rewriting it.
     var connectionCenterCustomIcon: MenuBarIconSpec? = nil
+    var audioCenterIcons = AudioCenterIcons()
     let prioritizesNetworkErrorsOverInputSource: Bool
     let batteryFullThreshold: Int
     let bluetoothAudioIconChoice: BluetoothAudioIconChoice
@@ -75,6 +76,7 @@ struct IconPresentationRuntimeOptions: Equatable, Sendable {
                 centerSource: connectionCenterSource,
                 centerMetric: connectionCenterMetric,
                 centerCustomIcon: connectionCenterCustomIcon,
+                audioCenterIcons: audioCenterIcons,
                 prioritizesNetworkErrors: prioritizesNetworkErrorsOverInputSource,
                 wifiScale: connection.wifiScale
             ),

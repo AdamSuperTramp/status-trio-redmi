@@ -4,6 +4,7 @@ import Foundation
 enum ConnectionCenterSource: String, CaseIterable, Identifiable, Sendable {
     case network
     case bluetoothDevice
+    case audioOutput
     case inputSource
     case batteryPercentage
     /// Fresh whole-machine watts, or battery level / a neutral placeholder.

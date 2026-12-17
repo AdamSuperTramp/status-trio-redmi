@@ -32,6 +32,11 @@ struct MiddleIconSettingsGroup: View {
                 connectionStyleDisclosure
             }
 
+            if store.connectionCenterSource == .audioOutput {
+                SettingsDivider()
+                AudioCenterSettings(store: store, statusStore: statusStore)
+            }
+
             if store.connectionCenterSource == .bluetoothDevice {
                 SettingsDivider()
                 MiddleBluetoothIconOptions(store: store, statusStore: statusStore,
@@ -231,6 +236,7 @@ struct MiddleIconSettingsGroup: View {
         let key: LocalizationKey = switch source {
         case .network: .settingsMiddleIconNetwork
         case .bluetoothDevice: .settingsMiddleIconBluetooth
+        case .audioOutput: .audioCenterTitle
         case .inputSource: .settingsMiddleIconInputSource
         case .batteryPercentage: .settingsMiddleIconBatteryPercentage
         case .power: .settingsMiddleIconPower
@@ -594,6 +600,7 @@ private enum MiddleIconPreviewScene {
         let connection = ConnectionIconOptions(
             centerSource: source,
             centerCustomIcon: customIcon,
+            audioCenterIcons: AudioCenterIcons(other: .init(glyph: .display, rgb: 0xFF9F0A)),
             prioritizesNetworkErrors: true,
             wifiScale: 1.0
         )

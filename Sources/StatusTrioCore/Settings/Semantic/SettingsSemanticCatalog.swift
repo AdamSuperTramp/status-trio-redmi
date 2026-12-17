@@ -327,6 +327,7 @@ enum SettingsSemanticCatalog {
             d.options = [
                 opt("network", "网络"),
                 opt("bluetoothDevice", "蓝牙设备"),
+                opt("audioOutput", "声音输出"),
                 opt("inputSource", "输入源"),
                 opt("batteryPercentage", "电池电量"),
                 opt("power", "功率"),

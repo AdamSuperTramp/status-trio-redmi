@@ -70,6 +70,7 @@ extension SettingsStore {
                     connectionCenterSource: appearance.connectionOptions.centerSource,
                     connectionCenterMetric: appearance.connectionOptions.centerMetric,
                     connectionCenterCustomIcon: appearance.connectionOptions.centerCustomIcon,
+                    audioCenterIcons: appearance.connectionOptions.audioCenterIcons,
                     prioritizesNetworkErrorsOverInputSource: appearance.connectionOptions.prioritizesNetworkErrors,
                     batteryFullThreshold: appearance.batteryOptions.fullThreshold,
                     bluetoothAudioIconChoice: appearance.bluetoothAudioOptions.iconChoice,

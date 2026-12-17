@@ -147,6 +147,10 @@ enum IconPresentationMapper {
             return networkState(snapshot: snapshot, options: connectionOptions)
         }
 
+        if connectionOptions.centerSource == .audioOutput {
+            return connectionOptions.audioCenterIcons.state(for: snapshot.volume, scale: connectionOptions.wifiScale)
+        }
+
         // A custom glyph owns the centre until the user picks another source.
         // The icon spec is runtime-only, so a menu-bar icon change does not
         // rewrite the V1 slot binding; an empty spec draws the plus

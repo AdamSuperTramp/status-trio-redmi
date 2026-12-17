@@ -2966,6 +2966,11 @@
           "value" : "bluetoothDevice"
         },
         {
+          "id" : "audioOutput",
+          "title" : "声音输出",
+          "value" : "audioOutput"
+        },
+        {
           "id" : "inputSource",
           "title" : "输入源",
           "value" : "inputSource"

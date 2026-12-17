@@ -13,6 +13,7 @@ struct ConnectionIconOptions: Equatable, Hashable, Sendable {
     /// The glyph drawn when `centerSource` is `.customIcon`. Editing the icon
     /// keeps the selected source; an empty value falls back to the network
     /// glyph rather than leaving the centre blank.
+    let audioCenterIcons: AudioCenterIcons
     let centerCustomIcon: MenuBarIconSpec?
     /// A genuine network outage overrides any selected content source.
     /// Defaults to on so the centre slot stays honest about a dead link.
@@ -39,6 +40,7 @@ struct ConnectionIconOptions: Equatable, Hashable, Sendable {
         centerSource: ConnectionCenterSource = .network,
         centerMetric: HardwareMonitorMetric = .cpuUsage,
         centerCustomIcon: MenuBarIconSpec? = nil,
+        audioCenterIcons: AudioCenterIcons = .init(),
         prioritizesNetworkErrors: Bool = true,
         wifiScale: Double = 1.0
     ) {
@@ -49,6 +51,7 @@ struct ConnectionIconOptions: Equatable, Hashable, Sendable {
         self.centerSource = centerSource
         self.centerMetric = centerMetric
         self.centerCustomIcon = centerCustomIcon
+        self.audioCenterIcons = audioCenterIcons
         self.prioritizesNetworkErrors = prioritizesNetworkErrors
         self.wifiScale = wifiScale
     }

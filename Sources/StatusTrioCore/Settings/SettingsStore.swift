@@ -1150,6 +1150,18 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    private static let audioCenterKey = "local.audioCenterIcons.v1"
+    @Published var audioCenterIcons: AudioCenterIcons = .init() {
+        didSet {
+            guard audioCenterIcons != oldValue else { return }
+            if audioCenterIcons == AudioCenterIcons() {
+                defaults.removeObject(forKey: Self.audioCenterKey)
+            } else if let data = try? JSONEncoder().encode(audioCenterIcons) {
+                defaults.set(data, forKey: Self.audioCenterKey)
+            }
+        }
+    }
+
     @Published var connectionCenterSource: ConnectionCenterSource {
         didSet {
             defaults.set(
@@ -3322,6 +3334,7 @@ final class SettingsStore: ObservableObject {
             centerSource: connectionCenterSource,
             centerMetric: connectionCenterMetric,
             centerCustomIcon: connectionCenterCustomIcon,
+            audioCenterIcons: audioCenterIcons,
             prioritizesNetworkErrors: prioritizesNetworkErrors,
             wifiScale: wifiSymbolScale
         )
@@ -3847,6 +3860,8 @@ final class SettingsStore: ObservableObject {
             .string(forKey: Self.connectionCenterMetricDefaultsKey)
             .flatMap(HardwareMonitorMetric.init(rawValue:))
             ?? Self.defaultConnectionCenterMetric
+        self.audioCenterIcons = defaults.data(forKey: Self.audioCenterKey)
+            .flatMap { try? JSONDecoder().decode(AudioCenterIcons.self, from: $0) } ?? .init()
         self.connectionCenterCustomIcon = defaults
             .data(forKey: Self.connectionCenterCustomIconDefaultsKey)
             .flatMap { data in

@@ -1,6 +1,7 @@
 import Foundation
 
 enum IconPrimitive: Equatable, Hashable, Sendable {
+    case earClip
     case wiredPort
     case screenWedge
     case arrowWedge
