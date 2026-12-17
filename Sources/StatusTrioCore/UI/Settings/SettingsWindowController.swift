@@ -177,6 +177,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
         // The user may have approved the power helper in System Settings since
         // the last look; refresh so the toggle and its approval note are current.
+        if window.isMiniaturized { window.deminiaturize(nil) }
         presentWindow(window, backgroundUITesting.isEnabled ? .background : .activating)
         if backgroundUITesting.isEnabled {
             let displayID = (window.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
@@ -282,13 +283,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let contentSize = SettingsView.defaultContentSize(for: NSScreen.main?.visibleFrame)
-        let window = NSWindow(
+        let window = MinimizableSettingsWindow(
             contentRect: NSRect(origin: .zero, size: contentSize),
             // `.resizable` gives the green title-bar button its zoom/full-screen
             // behaviour and lets the user drag the edges. The minimum content
             // size keeps the fixed sidebar and detail controls from colliding
             // (#304).
-            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
@@ -381,4 +382,15 @@ extension Notification.Name {
     static let settingsSelectSection = Notification.Name(
         "StatusTrio.settingsSelectSection"
     )
+}
+
+private final class MinimizableSettingsWindow: NSWindow {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+           event.charactersIgnoringModifiers == "m", attachedSheet == nil {
+            performMiniaturize(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
 }

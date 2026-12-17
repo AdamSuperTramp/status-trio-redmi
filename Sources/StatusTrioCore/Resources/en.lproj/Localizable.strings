@@ -1768,7 +1768,7 @@
 "mijia.mijia" = "Devices";
 "mijia.reefPurple" = "Reef purple lamp";
 "mijia.reefWhite" = "Reef white lamp";
-"mijia.reefHint" = "Read visible strips on open. Refresh discovery manually.";
+"mijia.reefHint" = "Read visible devices on open. Refresh discovery manually.";
 "mijia.reefUnknown" = "Refresh";
 "mijia.reefRead" = "Reading…";
 "mijia.reefUnconfirmed" = "Check state";
@@ -1799,3 +1799,9 @@
 "terminal.outlet" = "Outlet";
 "terminal.swap" = "Saving swaps outlets";
 "terminal.rewire" = "Moved devices will require confirmation.";
+"terminal.plug" = "Smart plug";
+"terminal.check" = "Verify the connected load.";
+"terminal.showIgnored" = "Show ignored devices";
+"terminal.ignore" = "Ignore";
+"terminal.restore" = "Restore";
+"terminal.syncError" = "Save unconfirmed. Check the mini connection and refresh devices.";

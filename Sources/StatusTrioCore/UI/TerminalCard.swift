@@ -61,7 +61,7 @@ struct TerminalCard: View {
             let label = l.string(desired ? .terminalOn : .terminalOff)
             let target = desired
             return Alert(title: Text(label + " · " + item.name(l)),
-                         message: Text(item.detail + "\n" + l.string(.terminalPort)),
+                         message: Text(item.detail + "\n" + l.string(item.outlet == .plug ? .terminalCheck : .terminalPort)),
                          primaryButton: .destructive(Text(label)) {
                              Task { await devices.switchPower(item, to: target, confirmed: true) }
                          }, secondaryButton: .cancel(Text(l.string(.commonCancel))))

@@ -7,6 +7,7 @@ struct TerminalSettings: View {
     @AppStorage("reefColumns") private var columns = QuickActionColumns.four
     @AppStorage("reefHeight") private var height = QuickActionTileHeight.standard
     @State private var editing: TerminalDevice?
+    @State private var showIgnored = false
     @State private var showInventory = false
 
     var body: some View {
@@ -41,8 +42,9 @@ struct TerminalSettings: View {
                 .disabled(devices.busy)
             }
         }
+        .task { await devices.readNames() }
         .sheet(item: $editing) { item in
-            DeviceEditor(devices: devices, item: item).environmentObject(l)
+            DeviceEditor(devices: devices, original: item, item: item).environmentObject(l)
         }
     }
 
@@ -82,16 +84,21 @@ struct TerminalSettings: View {
 
     private func inventory(_ found: [DiscoveredDevice]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(found) { source in
+            if found.contains(where: { devices.ignored.contains($0.did) }) {
+                Toggle(l.string(.terminalShowIgnored), isOn: $showIgnored)
+            }
+            ForEach(found.filter { showIgnored || !devices.ignored.contains($0.did) }) { source in
                 HStack {
                     Text((source.name ?? source.model ?? "") + " · …" + source.did.suffix(4))
                     Spacer()
-                    if !source.supported {
+                    if devices.ignored.contains(source.did) {
+                        Button(l.string(.terminalRestore)) { devices.ignore(source.did, hidden: false) }
+                    } else if !source.supported {
                         Text(l.string(.terminalUnsupported)).foregroundStyle(.secondary)
                     } else if source.isOnline != true {
                         Text(l.string(.terminalOffline))
                     } else {
-                        let free = Outlet.allCases.filter { port in
+                        let free = source.ports.filter { port in
                             !devices.items.contains { $0.did == source.did && $0.outlet == port }
                         }
                         if free.isEmpty {
@@ -99,12 +106,16 @@ struct TerminalSettings: View {
                         } else {
                             Menu(l.string(.terminalAdd)) {
                                 ForEach(free, id: \.self) { port in
-                                    Button(port.rawValue.uppercased()) {
-                                        editing = TerminalDevice(did: source.did, outlet: port, source: source.name ?? "")
+                                    Button(port == .plug ? l.string(.terminalPlug) : port.rawValue.uppercased()) {
+                                        editing = TerminalDevice(did: source.did, outlet: port, model: source.model,
+                                            source: source.name ?? "", alias: source.aliases?[source.did + "/" + port.rawValue] ?? "")
                                     }
                                 }
                             }.fixedSize()
                         }
+                    }
+                    if !devices.ignored.contains(source.did) {
+                        Button(l.string(.terminalIgnore)) { devices.ignore(source.did, hidden: true) }
                     }
                 }
             }
@@ -115,6 +126,8 @@ struct TerminalSettings: View {
 
 private struct DeviceEditor: View {
     @ObservedObject var devices: TerminalStore
+    let original: TerminalDevice
+    @State private var saveFailed = false
     @State var item: TerminalDevice
     @EnvironmentObject private var l: Localization
     @Environment(\.dismiss) private var dismiss
@@ -127,11 +140,11 @@ private struct DeviceEditor: View {
         VStack(alignment: .leading, spacing: 15) {
             Text(l.string(.terminalEdit)).font(.headline)
             Text(item.detail).foregroundStyle(.secondary)
-            if devices.items.contains(where: { $0.id == item.id }) {
+            if item.outlet != .plug && devices.items.contains(where: { $0.id == item.id }) {
                 Picker(l.string(.terminalOutlet), selection: Binding(
                     get: { destination ?? item.outlet }, set: { destination = $0 }
                 )) {
-                    ForEach(Outlet.allCases, id: \.self) { port in
+                    ForEach(Outlet.stripPorts, id: \.self) { port in
                         Text(port.rawValue.uppercased()).tag(port)
                     }
                 }.pickerStyle(.segmented)
@@ -160,7 +173,8 @@ private struct DeviceEditor: View {
             if destination == nil || destination == item.outlet {
                 Toggle(l.string(.terminalConfirm), isOn: $item.confirm)
             }
-            Text(l.string(.terminalPort)).font(.caption).foregroundStyle(.secondary)
+            if saveFailed { Text(l.string(.terminalSyncError)).foregroundStyle(.orange) }
+            Text(l.string(item.outlet == .plug ? .terminalCheck : .terminalPort)).font(.caption).foregroundStyle(.secondary)
             HStack {
                 if devices.items.contains(where: { $0.id == item.id }) {
                     Button(l.string(.terminalRemove), role: .destructive) { removing = true }
@@ -170,15 +184,13 @@ private struct DeviceEditor: View {
                 Button(l.string(.commonCancel)) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(l.string(.terminalSave)) {
                     item.alias = item.alias.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if let port = destination, port != item.outlet {
-                        devices.reassign(item, to: port)
-                    } else {
-                        devices.update(item)
+                    Task {
+                        if await devices.commit(item, original: original, destination: destination) { dismiss() }
+                        else { saveFailed = true }
                     }
-                    dismiss()
                 }.keyboardShortcut(.defaultAction).disabled(devices.busy)
             }
-        }.padding(22).frame(width: 440)
+        }.disabled(devices.busy).interactiveDismissDisabled(devices.busy).padding(22).frame(width: 440)
         .alert(l.string(.terminalRemove) + " · " + item.name(l), isPresented: $removing) {
             Button(l.string(.terminalRemove), role: .destructive) {
                 devices.save(devices.items.filter { $0.id != item.id })

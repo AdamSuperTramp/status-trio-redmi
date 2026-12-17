@@ -1769,7 +1769,7 @@
 "mijia.mijia" = "终端设备";
 "mijia.reefPurple" = "海缸紫光灯";
 "mijia.reefWhite" = "海缸白光灯";
-"mijia.reefHint" = "打开面板时按排插读取状态，设备清单需手动刷新。";
+"mijia.reefHint" = "打开面板时读取设备状态，设备清单需手动刷新。";
 "mijia.reefUnknown" = "未知 · 刷新";
 "mijia.reefRead" = "读取中…";
 "mijia.reefUnconfirmed" = "未确认 · 刷新";
@@ -1800,3 +1800,9 @@
 "terminal.outlet" = "插孔";
 "terminal.swap" = "保存后交换插孔";
 "terminal.rewire" = "更换插孔后自动开启操作确认。";
+"terminal.plug" = "单路插座";
+"terminal.check" = "请确认插座所接设备。";
+"terminal.showIgnored" = "显示已忽略设备";
+"terminal.ignore" = "忽略";
+"terminal.restore" = "恢复";
+"terminal.syncError" = "保存未确认，请检查 mini 连接并刷新设备后重试。";
