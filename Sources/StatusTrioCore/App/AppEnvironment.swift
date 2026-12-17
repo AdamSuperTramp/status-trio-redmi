@@ -20,12 +20,9 @@ final class AppEnvironment {
     let globalShortcutController: GlobalShortcutController?
     let dockChargingAnimationPresenter: (any DockChargingAnimationPresenting)?
     let dockVisibilityMonitor: (any DockVisibilityMonitoring)?
-    let telemetryReporter: any TelemetryReporting
-    let legacyChargeLimit: LegacyChargeLimitController?
     let bluetoothAudioIconOverrideSynchronizer = BluetoothAudioIconOverrideSynchronizer()
     private let bluetoothProfilerCache: BluetoothProfilerReportCache
     private let bluetoothNearbyBatteryOptOutSynchronizer = BluetoothNearbyBatteryOptOutSynchronizer()
-    private let lowPowerModeControlSynchronizer = LowPowerModeControlSynchronizer()
     private let memoryPressureMonitor: MemoryPressureMonitor
     private let previewResourceLifecycle: PreviewResourceLifecycle
     let backgroundUITesting: BackgroundUITestingConfiguration
@@ -68,13 +65,11 @@ final class AppEnvironment {
         globalShortcutController: GlobalShortcutController? = nil,
         dockChargingAnimationPresenter: (any DockChargingAnimationPresenting)? = nil,
         dockVisibilityMonitor: (any DockVisibilityMonitoring)? = nil,
-        telemetryReporter: any TelemetryReporting,
         memoryPressureMonitor: MemoryPressureMonitor? = nil,
         bluetoothProfilerCache: BluetoothProfilerReportCache = .shared,
         previewResourceLifecycle: PreviewResourceLifecycle? = nil,
         backgroundUITesting: BackgroundUITestingConfiguration = .disabled,
-        localIconPluginRuntime: LocalIconPluginRuntime = LocalIconPluginRuntime(directories: { [] }),
-        legacyChargeLimit: LegacyChargeLimitController? = nil
+        localIconPluginRuntime: LocalIconPluginRuntime = LocalIconPluginRuntime(directories: { [] })
     ) {
         self.store = store
         self.settings = settings
@@ -92,8 +87,6 @@ final class AppEnvironment {
         self.globalShortcutController = globalShortcutController
         self.dockChargingAnimationPresenter = dockChargingAnimationPresenter
         self.dockVisibilityMonitor = dockVisibilityMonitor
-        self.telemetryReporter = telemetryReporter
-        self.legacyChargeLimit = legacyChargeLimit
         self.memoryPressureMonitor = memoryPressureMonitor ?? MemoryPressureMonitor()
         self.bluetoothProfilerCache = bluetoothProfilerCache
         self.previewResourceLifecycle = previewResourceLifecycle ?? PreviewResourceLifecycle()
@@ -117,13 +110,7 @@ final class AppEnvironment {
         startLocalIconPluginRuntime()
         hardwareBackgroundDemandController.start()
         startInputSourceMonitoringIfNeeded()
-        // A panel test must not be blocked by first-run onboarding. The
-        // Settings background route keeps its existing onboarding policy.
-        let presentedOnboarding =
-            backgroundUITesting.isEnabled && backgroundUITesting.opensStatusPanel
-            ? false
-            : onboardingWindowController.showIfNeeded()
-        if backgroundUITesting.isEnabled, !presentedOnboarding {
+        if backgroundUITesting.isEnabled {
             if backgroundUITesting.opensStatusPanel {
                 statusBarController.presentStatusPanelForBackgroundTesting()
                 if let raw = backgroundUITesting.opensHardwareDetailRaw,
@@ -166,10 +153,6 @@ final class AppEnvironment {
             settings: settings,
             actions: StatusPanelActions(store: store, settings: settings)
         )
-        lowPowerModeControlSynchronizer.start(
-            settings: settings,
-            helper: PrivilegedHelperManager.shared
-        )
         store.bindInputSettings(settings)
         store.bindLocalIPSettings(settings)
         store.bindApplicationEnergySettings(settings)
@@ -179,23 +162,6 @@ final class AppEnvironment {
         store.bindExternalVolumeSettings(settings)
         store.bindExternalBrightnessSettings(settings)
         store.start()
-        legacyChargeLimit?.onHelperDemandChanged = { required in
-            if required {
-                PrivilegedHelperManager.shared.ensureSharedHelperRegistered()
-            } else {
-                PrivilegedHelperManager.shared.releaseSharedHelperDemand()
-            }
-        }
-        // A legacy charge command can change the charging state without an IOPS
-        // notification; refresh the battery snapshot so the panel subtitle
-        // (charging vs "已连接电源") updates promptly.
-        legacyChargeLimit?.onCommandCompleted = { [weak self] in
-            self?.store.refreshBatteryBurst()
-        }
-        legacyChargeLimit?.start(
-            batteries: store.$snapshot.dropFirst().map { $0.battery }
-                .removeDuplicates().eraseToAnyPublisher()
-        )
         let menuBarRuntime = MenuBarInstancesRuntime(
             store: store,
             settings: settings,
@@ -210,16 +176,13 @@ final class AppEnvironment {
         )
         menuBarRuntime.start()
         menuBarInstancesRuntime = menuBarRuntime
-        telemetryReporter.start()
     }
 
     func stop() {
-        legacyChargeLimit?.stop()
         menuBarInstancesRuntime?.stop()
         settings.flushPendingPersists()
         memoryPressureMonitor.stop()
         memoryPressureMonitor.onPressure = nil
-        telemetryReporter.stop()
         globalShortcutController?.stop()
         chargingEffectClock.stop()
         statusBarController.visibilityDidChange = nil
@@ -237,7 +200,6 @@ final class AppEnvironment {
         chargingEffectCancellables.removeAll()
         bluetoothAudioIconOverrideSynchronizer.stop()
         bluetoothNearbyBatteryOptOutSynchronizer.stop()
-        lowPowerModeControlSynchronizer.stop()
         inputSourceLifecycleCancellables.removeAll()
         inputSourceController.stop()
         appIconController.stop()
@@ -646,15 +608,6 @@ final class AppEnvironment {
         if ChargingEffectTestMode.shouldForceChargingInput() {
             settings.setChargingEffectTestInputEnabled(true)
         }
-        // Apply a per-worktree development test profile after settings migration
-        // and before controllers/monitoring start, so a dev build boots already in
-        // the state the task needs. Release/App Store builds never load one.
-        if DevelopmentProfileLoader.isDevelopmentBuild() {
-            let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            let profileService = SettingsServiceFactory.make(for: settings, appVersion: appVersion)
-            let run = DevelopmentProfileBootstrap.runAtLaunch(service: profileService)
-            NSLog("StatusTrio development profile: %@", run.log.joined(separator: " | "))
-        }
         let batteryMonitor = BatteryMonitor()
         let store = makeStore(
             batteryMonitor: batteryMonitor,
@@ -766,27 +719,6 @@ final class AppEnvironment {
         )
         let chargingEffectClock = ChargingEffectClock()
         let chargingEffectMotionMonitor = ChargingEffectMotionMonitor()
-        // Legacy backend is independent of the native 26.4+ controller: it
-        // only becomes visible on macOS 13–15 with an internal battery.
-        let legacyChargeLimit = LegacyChargeLimitController()
-        legacyChargeLimit.sleepPolicyProvider = { [settings] in settings.legacySleepPolicy }
-        // Let the battery panel's "time to full" copy target the live legacy
-        // limit (e.g. "58 min to 80%") instead of 100% while it is held.
-        batteryMonitor.setLegacyChargeLimitPercentProvider { [weak legacyChargeLimit] in
-            guard let legacyChargeLimit else { return nil }
-            if case let .holding(limit) = legacyChargeLimit.status { return limit }
-            return nil
-        }
-        let chargeToFullNow = ChargeToFullNowController(
-            backend: PowerUIChargeController(),
-            sessionStore: UserDefaultsChargeToFullNowSessionStore(
-                defaults: .standard
-            ),
-            restoreLimit: {
-                Int(settings.chargeToFullRestoreLimit.rounded())
-            },
-            cancelEnabled: { settings.enablesChargeToFullCancel }
-        )
         let dockChargingAnimationPresenter: any DockChargingAnimationPresenting =
             DockChargingAnimationRendererMode.usesApplicationIconFrames()
                 ? DockApplicationIconChargingPresenter()
@@ -814,9 +746,7 @@ final class AppEnvironment {
             quitAction: { NSApplication.shared.terminate(nil) },
             chargingEffectClock: chargingEffectClock,
             backgroundUITesting: backgroundUITesting,
-            inputSourceController: inputSourceController,
-            chargeToFullNow: chargeToFullNow,
-            legacyChargeLimit: legacyChargeLimit
+            inputSourceController: inputSourceController
         )
         let globalShortcutController = GlobalShortcutController(
             settings: settings,
@@ -836,8 +766,6 @@ final class AppEnvironment {
             chargingEffectClock: chargingEffectClock,
             inputSourceController: inputSourceController,
             globalShortcutController: globalShortcutController,
-            chargeToFullNow: chargeToFullNow,
-            legacyChargeLimit: legacyChargeLimit,
             backgroundUITesting: backgroundUITesting
         )
         settingsWindowController = resolvedSettingsWindowController
@@ -867,33 +795,6 @@ final class AppEnvironment {
             localization: localization,
             openSettings: { resolvedSettingsWindowController.show() }
         )
-        let telemetryConfiguration = TelemetryConfiguration()
-        let telemetryTransport = URLSessionTelemetryTransport(configuration: telemetryConfiguration)
-        let telemetryClient = TelemetryClient(
-            transport: telemetryTransport,
-            configuration: telemetryConfiguration
-        )
-        let telemetryReporter = TelemetryReporter(
-            settings: settings,
-            localization: localization,
-            client: telemetryClient,
-            eligibilityContext: TelemetryEligibilityContext(
-                bundleIdentifier: Bundle.main.bundleIdentifier,
-                productionMarker: Bundle.main.object(forInfoDictionaryKey: "STTelemetryProduction") as? Bool ?? false,
-                isDebugBuild: Self.isDebugBuild
-            ),
-            configuration: telemetryConfiguration,
-            snapshotContext: { language, placement in
-                TelemetryAppMetadata.snapshot(
-                    appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-                    build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
-                    osVersion: TelemetryAppMetadata.currentOSVersion,
-                    preferredLanguages: Locale.preferredLanguages,
-                    appLanguage: language,
-                    appIconPlacement: placement
-                )
-            }
-        )
         return AppEnvironment(
             store: store,
             settings: settings,
@@ -911,10 +812,8 @@ final class AppEnvironment {
             globalShortcutController: globalShortcutController,
             dockChargingAnimationPresenter: dockChargingAnimationPresenter,
             dockVisibilityMonitor: dockVisibilityMonitor,
-            telemetryReporter: telemetryReporter,
             backgroundUITesting: backgroundUITesting,
-            localIconPluginRuntime: localIconPluginRuntime,
-            legacyChargeLimit: legacyChargeLimit
+            localIconPluginRuntime: localIconPluginRuntime
         )
     }
 

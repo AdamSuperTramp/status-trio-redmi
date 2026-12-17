@@ -13,7 +13,6 @@ enum MenuBarRightClickAction: String, CaseIterable, Identifiable, Sendable {
     /// Toggle Low Power Mode on ↔ off.
     case toggleLowPowerMode
     /// Start charging to full, or cancel an in-flight charge.
-    case chargeToFullNow
     /// Mute ↔ unmute the current output device.
     case toggleMute
     /// Turn the Wi-Fi radio on ↔ off.
@@ -36,7 +35,6 @@ enum MenuBarRightClickAction: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .contextMenu: .menuBarRightClickContextMenu
         case .toggleLowPowerMode: .menuBarRightClickToggleLowPowerMode
-        case .chargeToFullNow: .menuBarRightClickChargeToFullNow
         case .toggleMute: .menuBarRightClickToggleMute
         case .toggleWiFi: .menuBarRightClickToggleWiFi
         case .refreshStatus: .menuBarRightClickRefreshStatus
@@ -53,7 +51,6 @@ enum MenuBarRightClickAction: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .contextMenu: "computermouse"
         case .toggleLowPowerMode: "leaf.fill"
-        case .chargeToFullNow: "battery.100.bolt"
         case .toggleMute: "speaker.slash.fill"
         case .toggleWiFi: "wifi"
         case .refreshStatus: "arrow.clockwise"

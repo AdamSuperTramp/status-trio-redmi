@@ -1,6 +1,5 @@
 import Combine
 import Foundation
-import PowerHelperProtocol
 
 /// Owns the High Power Mode write path and the state the UI shows.
 ///
@@ -62,7 +61,7 @@ final class HighPowerModeController: ObservableObject {
     }
 
     init(
-        client: any HighPowerModeClienting = XPCPrivilegedHighPowerClient(),
+        client: any HighPowerModeClienting = UnavailablePowerControls(),
         platformSupported: Bool = HighPowerModeController.supportsHighPowerMode
     ) {
         self.client = client
@@ -112,7 +111,7 @@ final class HighPowerModeController: ObservableObject {
             do {
                 guard !Task.isCancelled, self.generation == requestGeneration else { return }
                 self.needsHelperUpdate = false
-                guard version >= PowerHelperProtocolVersion.highPowerMode else {
+                guard version >= 2 else {
                     self.needsHelperUpdate = true
                     self.isSupported = false
                     self.hasProbed = true

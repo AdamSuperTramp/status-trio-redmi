@@ -794,7 +794,8 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         showsBatteryLevels: Bool = true,
         showsAppleDevicesAndBattery: Bool = false,
         showsPowerControl: Bool = true,
-        radioPower: BluetoothRadioPower = .on
+        radioPower: BluetoothRadioPower = .on,
+        pinnedDevice: BluetoothDevice? = nil
     ) async throws -> (NSView, BluetoothDeviceController) {
         let suite = "StatusTrioCoreTests.BluetoothSummary.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -802,6 +803,11 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
         localization.setPreference(.language(language))
 
+        // The Redmi header only contains text when a device is pinned.
+        // Keep the fixture independent of the running app's preferences.
+        if let pinnedDevice {
+            defaults.set(BluetoothPinnedDevice.encode(pinnedDevice), forKey: BluetoothPinnedDevice.preference)
+        }
         let notifications = NotificationCenter()
         let nearbyScanner = SummaryNearbyBatteryScanner()
         let controller = BluetoothDeviceController(
@@ -889,6 +895,7 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         .padding(14)
         .frame(width: 330)
         .background(Color(white: 0.96))
+        .defaultAppStorage(defaults)
         .environmentObject(localization)
         .environment(\.colorScheme, .light)
 
@@ -923,7 +930,8 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
             authorization: authorization,
             devices: devices,
             batteryLevels: [:],
-            listOptions: listOptions
+            listOptions: listOptions,
+            pinnedDevice: devices.first
         )
         defer { controller.deactivate() }
 
@@ -934,12 +942,18 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         // scan only ever measures text.
         let textStart = Int((14 + BluetoothPanelMetrics.iconColumnWidth) * scale) + 1
 
+        // The right-side power and refresh glyphs can extend above the
+        // title. Only the leading half of this fixed-width fixture contains
+        // the two labels whose alignment is under test.
+        let textEnd = bitmap.pixelsWide / 2
+
         func isDark(_ x: Int, _ y: Int) -> Bool {
             guard let color = bitmap.colorAt(x: x, y: y) else { return false }
             let luminance = 0.299 * color.redComponent
                 + 0.587 * color.greenComponent
                 + 0.114 * color.blueComponent
-            return luminance < 0.55
+            // Include the secondary (gray) pinned name on the 0.96 background.
+            return luminance < 0.7
         }
 
         var bands: [[(y: Int, leftmost: Int)]] = []
@@ -947,12 +961,12 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         for y in 0..<bitmap.pixelsHigh {
             var hasText = false
             var probe = textStart
-            while probe < bitmap.pixelsWide {
+            while probe < textEnd {
                 if isDark(probe, y) {
                     hasText = true
                     break
                 }
-                probe += 4
+                probe += 1
             }
 
             guard hasText else {
@@ -961,7 +975,7 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
             }
 
             var leftmost = textStart
-            while leftmost < bitmap.pixelsWide, !isDark(leftmost, y) {
+            while leftmost < textEnd, !isDark(leftmost, y) {
                 leftmost += 1
             }
             if lineIsOpen {

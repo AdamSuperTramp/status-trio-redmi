@@ -21,16 +21,6 @@
       "title" : "风扇"
     },
     {
-      "description" : "特权 Helper 是否已安装。",
-      "id" : "helper.available",
-      "title" : "Helper 可用"
-    },
-    {
-      "description" : "特权 Helper 是否已连接并就绪。",
-      "id" : "helper.ready",
-      "title" : "Helper 就绪"
-    },
-    {
       "description" : "是否检测到 BetterDisplay 集成。",
       "id" : "integration.betterDisplay",
       "title" : "BetterDisplay"

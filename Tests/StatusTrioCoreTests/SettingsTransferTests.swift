@@ -101,7 +101,7 @@ struct SettingsTransferSessionTests {
         #expect(store.iconSize == 32)
         #expect(store.batteryCriticalThreshold == 17)
         #expect(localization.preference == .language(.simplifiedChinese))
-        #expect(!store.sharesAnonymousAnalytics)
+        #expect(backup.preferences["sharesAnonymousAnalytics"] == nil)
         #expect(store.statusPanelShortcut == nil)
         #expect(publishedSizes == [32])
         #expect(session.canUndo)

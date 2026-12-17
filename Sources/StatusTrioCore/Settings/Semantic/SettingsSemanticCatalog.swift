@@ -105,8 +105,6 @@ enum SettingsSemanticCatalog {
         SettingsCapabilityDescriptor(id: "sensor.gpu.temperature", title: "GPU 温度传感器", description: "是否可读取 GPU 温度。"),
         SettingsCapabilityDescriptor(id: "permission.bluetooth", title: "蓝牙权限", description: "是否已获得蓝牙访问权限。"),
         SettingsCapabilityDescriptor(id: "permission.location", title: "定位权限", description: "是否已获得定位权限（Wi-Fi 名称等）。"),
-        SettingsCapabilityDescriptor(id: "helper.available", title: "Helper 可用", description: "特权 Helper 是否已安装。"),
-        SettingsCapabilityDescriptor(id: "helper.ready", title: "Helper 就绪", description: "特权 Helper 是否已连接并就绪。"),
         SettingsCapabilityDescriptor(id: "integration.betterDisplay", title: "BetterDisplay", description: "是否检测到 BetterDisplay 集成。"),
         SettingsCapabilityDescriptor(id: "distribution.direct", title: "直发版本", description: "是否为 GitHub Direct 分发版本。"),
         SettingsCapabilityDescriptor(id: "distribution.appStore", title: "App Store 版本", description: "是否为 App Store 分发版本。"),
@@ -115,11 +113,7 @@ enum SettingsSemanticCatalog {
     // MARK: - Actions
 
     static let actions: [SettingsActionDescriptor] = [
-        SettingsActionDescriptor(id: "action.checkForUpdates", title: "检查更新", description: "触发一次 Sparkle 更新检查。", systemSideEffect: false, accessPolicy: .uiOnly),
-        SettingsActionDescriptor(id: "action.chargeToFullNow", title: "立即充满电", description: "通过 Helper 立即把充电上限设为 100%。", systemSideEffect: true, accessPolicy: .restricted),
-        SettingsActionDescriptor(id: "action.enableLidSleep", title: "启用盒盖不睡眠", description: "通过 Helper 开启合盖不睡眠。", systemSideEffect: true, accessPolicy: .restricted),
         SettingsActionDescriptor(id: "action.requestBluetoothPermission", title: "请求蓝牙权限", description: "弹出系统蓝牙授权提示。", systemSideEffect: true, accessPolicy: .restricted),
-        SettingsActionDescriptor(id: "action.installHelper", title: "安装 Helper", description: "安装特权 Helper。", systemSideEffect: true, accessPolicy: .restricted),
         SettingsActionDescriptor(id: "action.readChargeLimit", title: "读取系统充电上限", description: "读取当前系统充电上限。", systemSideEffect: false, accessPolicy: .uiOnly),
         SettingsActionDescriptor(id: "action.resetIcon", title: "重置图标", description: "把图标外观恢复为默认配置。", systemSideEffect: false, accessPolicy: .uiOnly),
     ]
@@ -158,8 +152,6 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 通用 › 菜单栏右键"
             d.options = [
                 opt("contextMenu", "打开右键菜单"),
-                opt("toggleLowPowerMode", "切换低电量模式"),
-                opt("chargeToFullNow", "立即充满电"),
                 opt("toggleMute", "切换静音"),
                 opt("toggleWiFi", "切换 Wi-Fi"),
                 opt("refreshStatus", "刷新状态"),
@@ -720,52 +712,10 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
-        pref("battery.automation.autoLowPower", "自动开启低电量模式", "battery", .boolean, "电量低于阈值时自动开启系统低电量模式。具有真实系统影响。") { d in
-            d.uiPath = "设置 › 电池 › 自动低电量模式"
-            d.storageKey = "autoEnablesLowPowerMode"
-            d.constraints = [
-                SettingsConstraint(kind: .requires, other: "battery.automation.lowPowerThreshold", resolution: .reject, message: "需先设置低电量模式阈值。")
-            ]
-            d.accessPolicy = systemRestricted
-            d.provider = "core"
-        },
-        pref("battery.automation.lowPowerThreshold", "自动低电量模式阈值", "battery", .number, "触发自动低电量模式的电量百分比（独立于低电量颜色阈值）。") { d in
-            d.uiPath = "设置 › 电池 › 自动低电量模式阈值"
-            d.range = SettingsNumericRange(min: 0, max: 100)
-            d.unit = "%"
-            d.defaultValue = n(20)
-            d.storageKey = "autoLowPowerThreshold"
-            d.accessPolicy = .profileSafe
-            d.provider = "core"
-        },
-        pref("battery.automation.autoLowPowerDisable", "自动退出低电量模式", "battery", .boolean, "电量达到退出阈值时自动关闭系统低电量模式。具有真实系统影响。") { d in
-            d.uiPath = "设置 › 电池 › 自动退出低电量模式"
-            d.storageKey = "autoDisablesLowPowerModeAtThreshold"
-            d.constraints = [
-                SettingsConstraint(kind: .requires, other: "battery.automation.lowPowerDisableThreshold", resolution: .reject, message: "需先设置自动退出阈值。")
-            ]
-            d.accessPolicy = systemRestricted
-            d.provider = "core"
-        },
-        pref("battery.automation.lowPowerDisableThreshold", "自动退出低电量模式阈值", "battery", .number, "电量达到该百分比时自动关闭低电量模式（独立于自动开启阈值）。") { d in
-            d.uiPath = "设置 › 电池 › 自动退出低电量模式阈值"
-            d.range = SettingsNumericRange(min: 0, max: 100)
-            d.unit = "%"
-            d.defaultValue = n(50)
-            d.storageKey = "lowPowerAutoDisableThreshold"
-            d.accessPolicy = .profileSafe
-            d.provider = "core"
-        },
         pref("battery.powerFlow.enabled", "显示电量流向", "battery", .boolean, "在面板电池模块显示输入/电池/系统功率流向图。") { d in
             d.uiPath = "设置 › 电池 › 电量流向"
             d.storageKey = "showsBatteryPowerFlow"
             d.accessPolicy = .transferable
-            d.provider = "core"
-        },
-        pref("battery.powerModeButtons.enabled", "电池行右侧显示两个切换图标", "battery", .boolean, "在电池行右侧显示低电量模式和高电量模式两个切换图标；关闭后仍可在快捷操作中使用相同动作。") { d in
-            d.uiPath = "设置 › 电池 › 电量模式"
-            d.storageKey = "showsBatteryPowerModeButtons"
-            d.accessPolicy = .profileSafe
             d.provider = "core"
         },
         pref("battery.highEnergyApps.enabled", "显示高耗能 App", "battery", .boolean, "在电池模块显示高耗能 App 列表。") { d in
@@ -780,17 +730,12 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("keepAwake.lidControl", "显示“盒盖不睡眠”快捷操作", "battery", .boolean, "状态面板快捷操作网格中是否显示盒盖不睡眠（仅显示控件，不代表已开启；实际值由 quickActions.enabledIDs 持有）。") { d in
-            d.uiPath = "设置 › 快捷操作 › 快捷操作列表"
-            d.accessPolicy = .profileSafe
-            d.provider = "core"
-        },
         pref("quickActions.order", "快捷操作列表顺序", "battery", .orderedList, "设置页单个快捷操作列表的完整顺序（含未勾选的操作）；拖动排序时写入。") { d in
             d.uiPath = "设置 › 快捷操作 › 快捷操作列表"
             d.storageKey = "quickActionOrder"
             d.accessPolicy = describedNotWritable
         },
-        pref("quickActions.enabledIDs", "显示的快捷操作", "battery", .orderedList, "状态面板快捷操作网格中显示的操作（快捷操作列表按顺序过滤出的勾选项）；空列表表示整个网格隐藏。仅决定显示；低电量/高电量能否执行由 battery.automation.controlsLowPowerMode 授权与辅助程序状态决定。") { d in
+        pref("quickActions.enabledIDs", "显示的快捷操作", "battery", .orderedList, "状态面板快捷操作网格中显示的操作（快捷操作列表按顺序过滤出的勾选项）；空列表表示整个网格隐藏。只展示无需高权限助手的操作。") { d in
             d.uiPath = "设置 › 快捷操作 › 快捷操作列表"
             d.storageKey = "quickActionIDs"
             d.accessPolicy = describedNotWritable
@@ -814,24 +759,6 @@ enum SettingsSemanticCatalog {
             d.defaultValue = s("standard")
             d.storageKey = "quickActionTileHeight"
             d.accessPolicy = .transferable
-            d.provider = "core"
-        },
-        pref("keepAwake.allowLidSleepOnBattery", "使用电池时允许盒盖不睡眠", "battery", .boolean, "在电池供电时允许合盖不睡眠。具有真实系统影响。") { d in
-            d.uiPath = "设置 › 快捷操作 › 电池供电"
-            d.storageKey = "allowLidSleepOnBattery"
-            d.accessPolicy = systemRestricted
-            d.provider = "core"
-        },
-        pref("keepAwake.autoDisableOnLowBattery", "低电量时自动关闭盒盖不睡眠", "battery", .boolean, "电量过低时自动停止盒盖不睡眠。具有真实系统影响。") { d in
-            d.uiPath = "设置 › 快捷操作 › 低电量自动关闭"
-            d.storageKey = "autoDisableLidSleepOnLowBattery"
-            d.accessPolicy = systemRestricted
-            d.provider = "core"
-        },
-        pref("keepAwake.turnOffBuiltinDisplayOnLidClose", "合盖时关闭内建显示器", "battery", .boolean, "盒盖不睡眠开启时，合盖后让内置显示器进入睡眠。只在没有外接显示器在线时执行；外接显示器存在或拓扑不确定时交给系统原生行为。具有真实系统影响。") { d in
-            d.uiPath = "设置 › 快捷操作 › 合盖时关闭内建显示器"
-            d.storageKey = "turnsOffBuiltinDisplayOnLidClose"
-            d.accessPolicy = systemRestricted
             d.provider = "core"
         },
 
@@ -929,31 +856,6 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 电池 › 功率信息条"
             d.storageKey = "showsBatteryPowerInfoBar"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
-        pref("battery.chargeToFullButton.enabled", "显示立即充满按钮", "battery", .boolean, "显示“立即充满电”按钮（仅显示控件，不代表执行）。") { d in
-            d.uiPath = "设置 › 电池 › 立即充满按钮"
-            d.storageKey = "showsChargeToFullNowButton"; d.accessPolicy = .profileSafe; d.provider = "core"
-        },
-        pref("battery.chargeToFullCancel.enabled", "启用取消立即充满", "battery", .boolean, "取消时把系统充电上限改回设定值。使用取消功能会修改电池充电上限。") { d in
-            d.uiPath = "设置 › 电池 › 取消立即充满"
-            d.storageKey = "enablesChargeToFullCancel"; d.accessPolicy = .profileSafe; d.provider = "core"
-        },
-        pref("battery.legacyChargeLimit.panelButton", "面板显示立即充满按钮（13–15）", "battery", .boolean, "macOS 13–15 的充电上限限制组：是否在电池面板显示“立即充满电”按钮。") { d in
-            d.uiPath = "设置 › 电池 › 充电上限限制 › 在面板中显示按钮"
-            d.storageKey = "showsLegacyChargeToFullButton"; d.accessPolicy = .profileSafe; d.provider = "core"
-        },
-        pref("battery.legacyChargeLimit.sleepPolicy", "睡眠充电策略（13–15）", "battery", .enumeration, "macOS 13–15 持有上限时的睡眠行为：暂停充电，或充到上限前不睡眠。") { d in
-            d.uiPath = "设置 › 电池 › 充电上限限制 › 睡眠时"
-            d.storageKey = "legacySleepPolicy"
-            d.options = [
-                opt("pauseCharging", "暂停充电"),
-                opt("keepAwakeUntilLimit", "充到上限前不睡眠"),
-            ]
-            d.accessPolicy = .profileSafe; d.provider = "core"
-        },
-        pref("battery.automation.controlsLowPowerMode", "允许控制低电量模式", "battery", .boolean, "允许 App 控制系统低电量模式。具有系统影响；仅授权写入，快捷操作网格是否显示低电量/高电量由 quickActions.enabledIDs 决定。") { d in
-            d.uiPath = "设置 › 电池 › 低电量模式控制"
-            d.storageKey = "controlsLowPowerMode"; d.accessPolicy = systemRestricted; d.provider = "core"
-        },
         pref("battery.statusColors.enabled", "使用电池状态颜色", "battery", .boolean, "按电量状态为电池图标着色。") { d in
             d.uiPath = "设置 › 电池 › 状态颜色"
             d.storageKey = "usesBatteryStatusColors"; d.accessPolicy = .profileSafe; d.provider = "core"
@@ -981,11 +883,6 @@ enum SettingsSemanticCatalog {
         pref("battery.symbolScale", "电池符号缩放", "battery", .number, "电池图标的符号缩放比例。") { d in
             d.uiPath = "设置 › 电池 › 符号缩放"
             d.storageKey = "batterySymbolScale"; d.accessPolicy = .profileSafe; d.provider = "core"
-        },
-        pref("battery.chargeToFullRestoreLimit", "取消后恢复的充电上限", "battery", .number, "取消“立即充满电”时，把系统充电上限设回这个百分比（80–95）。") { d in
-            d.uiPath = "设置 › 电池 › 取消后恢复的充电上限"
-            d.range = SettingsNumericRange(min: 80, max: 95); d.unit = "%"
-            d.storageKey = "chargeToFullRestoreLimit"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("battery.highEnergyApps.refreshIntervalSeconds", "高耗能 App 刷新间隔", "battery", .number, "高耗能 App 列表的刷新间隔。") { d in
             d.uiPath = "设置 › 数据采集 › 应用列表"
@@ -1386,12 +1283,6 @@ enum SettingsSemanticCatalog {
             title: "屏幕常亮控制",
             description: "面板中的屏幕常亮控件。",
             mutations: [SettingsMutationDescriptor(id: "keepAwake.displayControl", operation: .set, value: b(true))]
-        ),
-        SettingsFeatureDescriptor(
-            id: "keepAwake.lidControl",
-            title: "盒盖不睡眠控制",
-            description: "面板中的盒盖不睡眠控件。",
-            mutations: [SettingsMutationDescriptor(id: "keepAwake.lidControl", operation: .set, value: b(true))]
         ),
     ]
 }

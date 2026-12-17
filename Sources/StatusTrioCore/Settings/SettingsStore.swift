@@ -95,10 +95,7 @@ final class SettingsStore: ObservableObject {
 
     static let hasCompletedIconGuideOnboardingDefaultsKey = "hasCompletedIconGuideOnboarding.v1"
     static let hasSeenIconGuideDefaultsKey = "hasSeenIconGuide"
-    static let sharesAnonymousAnalyticsDefaultsKey = "sharesAnonymousAnalytics"
-    static let telemetryConsentVersionDefaultsKey = "telemetryConsentVersion"
     static let statusPanelShortcutDefaultsKey = "statusPanelShortcut.v1"
-    private static let sparkleHasLaunchedBeforeDefaultsKey = "SUHasLaunchedBefore"
 
     static let iconSizeRange: ClosedRange<Double> = 16...36
     static let defaultIconSize: Double = 24
@@ -125,9 +122,6 @@ final class SettingsStore: ObservableObject {
     /// The charge limit the user cancels Charge to Full Now back to.
     /// macOS does not report the pre-override limit while its temporary
     /// override runs, so cancelling writes this explicit value back.
-    static let chargeToFullRestoreLimitRange: ClosedRange<Double> = 80...95
-    static let defaultChargeToFullRestoreLimit: Double = 95
-    static let chargeToFullRestoreLimitDefaultsKey = "chargeToFullRestoreLimit"
     static let batterySymbolScaleRange: ClosedRange<Double> = 0.9...1.2
     static let defaultBatterySymbolScale: Double = 1
     static let showsBatteryPercentageDefaultsKey = "showsBatteryPercentage"
@@ -160,15 +154,10 @@ final class SettingsStore: ObservableObject {
     static let quickActionConfigurationVersion = 2
     static let allowLidSleepOnBatteryDefaultsKey = "allowLidSleepOnBattery"
     static let autoDisableLidSleepOnLowBatteryDefaultsKey = "autoDisableLidSleepOnLowBattery"
-    static let turnsOffBuiltinDisplayOnLidCloseDefaultsKey = "turnsOffBuiltinDisplayOnLidClose"
     static let showsHighEnergyAppsDefaultsKey = "showsHighEnergyApps"
     static let highEnergyAppsRefreshIntervalDefaultsKey = "highEnergyAppsRefreshIntervalSeconds"
     static let highEnergyAppsRefreshIntervalRange: ClosedRange<Double> = 5...60
     static let defaultHighEnergyAppsRefreshIntervalSeconds: Double = 10
-    static let showsChargeToFullNowButtonDefaultsKey = "showsChargeToFullNowButton"
-    static let enablesChargeToFullCancelDefaultsKey = "enablesChargeToFullCancel"
-    static let showsLegacyChargeToFullButtonDefaultsKey = "showsLegacyChargeToFullButton"
-    static let legacySleepPolicyDefaultsKey = "legacySleepPolicy"
     static let showsBatteryPowerModeButtonsDefaultsKey = "showsBatteryPowerModeButtons"
     static let showsChargingIndicatorDefaultsKey = "showsChargingIndicator"
     /// Legacy single-surface preference retained only for migration.
@@ -550,8 +539,6 @@ final class SettingsStore: ObservableObject {
     /// the two can be compared side by side.
     static let keepsPanelOpenWhenOpeningSettingsDefaultsKey = "keepsStatusPanelOpenWhenOpeningSettings"
 
-    @Published private(set) var sharesAnonymousAnalytics: Bool
-    @Published private(set) var telemetryConsentVersion: Int
     @Published var statusPanelShortcut: StatusPanelShortcut? {
         didSet {
             guard let statusPanelShortcut,
@@ -562,55 +549,6 @@ final class SettingsStore: ObservableObject {
             defaults.set(data, forKey: Self.statusPanelShortcutDefaultsKey)
         }
     }
-    private let telemetryConsentSubject = PassthroughSubject<TelemetryConsent, Never>()
-
-    var canShareAnonymousAnalytics: Bool {
-        telemetryConsentSnapshot.canShareAnonymousAnalytics
-    }
-
-    var telemetryConsentSnapshot: TelemetryConsent {
-        TelemetryConsent(
-            version: telemetryConsentVersion,
-            sharesAnonymousAnalytics: sharesAnonymousAnalytics
-        )
-    }
-
-    var telemetryConsentUpdates: AnyPublisher<TelemetryConsent, Never> {
-        telemetryConsentSubject.eraseToAnyPublisher()
-    }
-
-    func completeTelemetryConsent(sharesAnalytics: Bool) {
-        guard let recordedVersion = consentVersionToRecord(grants: sharesAnalytics) else { return }
-
-        // Persist both values before emitting one coherent snapshot. @Published
-        // emits before didSet, so observers must use this explicit publisher.
-        defaults.set(sharesAnalytics, forKey: Self.sharesAnonymousAnalyticsDefaultsKey)
-        defaults.set(recordedVersion, forKey: Self.telemetryConsentVersionDefaultsKey)
-        sharesAnonymousAnalytics = sharesAnalytics
-        telemetryConsentVersion = recordedVersion
-        telemetryConsentSubject.send(telemetryConsentSnapshot)
-    }
-
-    /// The version to store alongside a new analytics answer, or `nil` when the
-    /// answer must be dropped.
-    ///
-    /// A stored version newer than this build means the user answered a newer
-    /// prompt and then went back to an older build. Granting is refused then —
-    /// this build cannot speak for a prompt it never showed — but withdrawing
-    /// is not: consent has to stay revocable, otherwise the analytics toggle
-    /// silently refuses to move. A withdrawal keeps the stored version, so the
-    /// newer build still sees the answer it recorded together with `false`.
-    private func consentVersionToRecord(grants: Bool) -> Int? {
-        if telemetryConsentVersion > TelemetryConsent.currentVersion {
-            return grants ? nil : telemetryConsentVersion
-        }
-        return TelemetryConsent.currentVersion
-    }
-
-    func setSharesAnonymousAnalytics(_ enabled: Bool) {
-        completeTelemetryConsent(sharesAnalytics: enabled)
-    }
-
     @Published var hasCompletedIconGuideOnboarding: Bool {
         didSet {
             defaults.set(
@@ -864,11 +802,6 @@ final class SettingsStore: ObservableObject {
     @Published var autoDisableLidSleepOnLowBattery: Bool {
         didSet { defaults.set(autoDisableLidSleepOnLowBattery, forKey: Self.autoDisableLidSleepOnLowBatteryDefaultsKey) }
     }
-    /// Turn off the built-in display when the lid closes while lid-sleep
-    /// prevention is active. External displays are left alone.
-    @Published var turnsOffBuiltinDisplayOnLidClose: Bool {
-        didSet { defaults.set(turnsOffBuiltinDisplayOnLidClose, forKey: Self.turnsOffBuiltinDisplayOnLidCloseDefaultsKey) }
-    }
     @Published var highEnergyAppsRefreshIntervalSeconds: Double {
         didSet {
             let clamped = Self.clampedHighEnergyAppsRefreshInterval(highEnergyAppsRefreshIntervalSeconds)
@@ -889,48 +822,6 @@ final class SettingsStore: ObservableObject {
             showsSystem: showsBatteryPowerFlow,
             showsBreakdown: showsBatteryPowerFlow
         )
-    }
-
-    @Published var showsChargeToFullNowButton: Bool {
-        didSet {
-            defaults.set(
-                showsChargeToFullNowButton,
-                forKey: Self.showsChargeToFullNowButtonDefaultsKey
-            )
-        }
-    }
-
-    /// Whether the panel offers "Cancel Charge to Full" and may write the
-    /// system charge limit back. Off by default: cancelling changes the user's
-    /// battery charge limit, so it is an explicit opt-in.
-    @Published var enablesChargeToFullCancel: Bool {
-        didSet {
-            defaults.set(
-                enablesChargeToFullCancel,
-                forKey: Self.enablesChargeToFullCancelDefaultsKey
-            )
-        }
-    }
-
-    /// Low versions (macOS 13–15): whether the battery panel shows the
-    /// "立即充满电" button for the legacy limiter.
-    @Published var showsLegacyChargeToFullButton: Bool {
-        didSet {
-            defaults.set(
-                showsLegacyChargeToFullButton,
-                forKey: Self.showsLegacyChargeToFullButtonDefaultsKey
-            )
-        }
-    }
-
-    /// Low versions (macOS 13–15): sleep behaviour while a ceiling is held.
-    @Published var legacySleepPolicy: LegacySleepPolicy {
-        didSet {
-            defaults.set(
-                legacySleepPolicy.rawValue,
-                forKey: Self.legacySleepPolicyDefaultsKey
-            )
-        }
     }
 
     /// Whether the battery summary row draws the Low/High Power Mode quick
@@ -1169,26 +1060,6 @@ final class SettingsStore: ObservableObject {
                 return
             }
             defaults.set(clamped, forKey: Self.batteryFullThresholdDefaultsKey)
-        }
-    }
-
-    /// The charge limit the user cancels Charge to Full Now back to.
-    ///
-    /// macOS removes the persisted limit while its own temporary override runs,
-    /// so cancelling writes this explicit value back instead of guessing.
-    @Published var chargeToFullRestoreLimit: Double {
-        didSet {
-            let clamped = Self.clampedChargeToFullRestoreLimit(
-                chargeToFullRestoreLimit
-            )
-            guard clamped == chargeToFullRestoreLimit else {
-                chargeToFullRestoreLimit = clamped
-                return
-            }
-            defaults.set(
-                clamped,
-                forKey: Self.chargeToFullRestoreLimitDefaultsKey
-            )
         }
     }
 
@@ -3423,20 +3294,6 @@ final class SettingsStore: ObservableObject {
         batteryFullThresholdReadFailed = false
     }
 
-    /// Fills the restore-limit slider in from the system. Like
-    /// `applySystemChargeLimit`, this is a one-shot convenience: nothing
-    /// re-reads the plist behind the user's back afterwards.
-    func applySystemChargeToFullRestoreLimit(from url: URL? = nil) {
-        let url = url ?? chargeLimitURLForTesting
-        let limit = url.map { SystemChargeLimitReader.chargeLimit(from: $0) }
-            ?? SystemChargeLimitReader.chargeLimit()
-        guard let limit,
-              Self.chargeToFullRestoreLimitRange.contains(Double(limit)) else {
-            return
-        }
-        chargeToFullRestoreLimit = Double(limit)
-    }
-
     var batteryIconOptions: BatteryIconOptions {
         BatteryIconOptions(
             showsChargingEffect: showsChargingEffect,
@@ -3607,31 +3464,10 @@ final class SettingsStore: ObservableObject {
             .data(forKey: Self.statusPanelShortcutDefaultsKey)
             .flatMap { try? JSONDecoder().decode(StatusPanelShortcut.self, from: $0) }
         let appleMigration = AppleDeviceSettingsMigration.migrate(defaults: defaults)
-        let hadLegacyInstallMarker =
-            defaults.bool(forKey: Self.sparkleHasLaunchedBeforeDefaultsKey)
+        // Older installs used this marker to choose the scroll default.
+        let hadLegacyInstallMarker = defaults.bool(forKey: "SUHasLaunchedBefore")
             || defaults.bool(forKey: Self.hasSeenIconGuideDefaultsKey)
             || defaults.bool(forKey: Self.hasCompletedIconGuideOnboardingDefaultsKey)
-        if let storedConsentVersion = defaults.object(
-            forKey: Self.telemetryConsentVersionDefaultsKey
-        ) as? Int {
-            self.telemetryConsentVersion = storedConsentVersion
-            self.sharesAnonymousAnalytics = defaults.bool(
-                forKey: Self.sharesAnonymousAnalyticsDefaultsKey
-            )
-        } else if hadLegacyInstallMarker {
-            self.telemetryConsentVersion = TelemetryConsent.currentVersion
-            self.sharesAnonymousAnalytics = false
-            defaults.set(false, forKey: Self.sharesAnonymousAnalyticsDefaultsKey)
-            defaults.set(
-                TelemetryConsent.currentVersion,
-                forKey: Self.telemetryConsentVersionDefaultsKey
-            )
-        } else {
-            self.telemetryConsentVersion = 0
-            self.sharesAnonymousAnalytics = false
-            defaults.set(false, forKey: Self.sharesAnonymousAnalyticsDefaultsKey)
-            defaults.set(0, forKey: Self.telemetryConsentVersionDefaultsKey)
-        }
         let storedTrustedMetadata = Self.decodedTrustedAppleDeviceMetadata(
             defaults.data(forKey: Self.trustedAppleDeviceMetadataDefaultsKey)
         )
@@ -3640,11 +3476,7 @@ final class SettingsStore: ObservableObject {
                 forKey: Self.hasCompletedIconGuideOnboardingDefaultsKey
             )
         } else {
-            // Sparkle writes this before its first update check. AppDelegate requests
-            // onboarding before starting Sparkle, so its presence identifies upgrades.
-            let isExistingInstallation =
-                defaults.bool(forKey: Self.sparkleHasLaunchedBeforeDefaultsKey)
-                || defaults.bool(forKey: Self.hasSeenIconGuideDefaultsKey)
+            let isExistingInstallation = hadLegacyInstallMarker
             self.hasCompletedIconGuideOnboarding = isExistingInstallation
             defaults.set(
                 isExistingInstallation,
@@ -3654,9 +3486,6 @@ final class SettingsStore: ObservableObject {
         let storedIconSize = (defaults.object(forKey: Self.iconSizeDefaultsKey) as? NSNumber)?.doubleValue
         let storedCriticalThreshold = (defaults.object(forKey: Self.batteryCriticalThresholdDefaultsKey) as? NSNumber)?.doubleValue
         let storedFullThreshold = (defaults.object(forKey: Self.batteryFullThresholdDefaultsKey) as? NSNumber)?.doubleValue
-        let storedRestoreLimit = (defaults.object(
-            forKey: Self.chargeToFullRestoreLimitDefaultsKey
-        ) as? NSNumber)?.doubleValue
         let storedBatterySymbolScale = (defaults.object(forKey: Self.batterySymbolScaleDefaultsKey) as? NSNumber)?.doubleValue
         let storedOutputDeviceLimit = (defaults.object(forKey: Self.maxVisibleOutputDevicesDefaultsKey) as? NSNumber)?.intValue
         let storedInputDeviceLimit = (defaults.object(forKey: Self.maxVisibleInputDevicesDefaultsKey) as? NSNumber)?.intValue
@@ -3802,25 +3631,11 @@ final class SettingsStore: ObservableObject {
         self.showsBatteryPowerInfoBar = defaults.object(forKey: Self.showsBatteryPowerInfoBarDefaultsKey) as? Bool ?? false
         self.allowLidSleepOnBattery = defaults.object(forKey: Self.allowLidSleepOnBatteryDefaultsKey) as? Bool ?? true
         self.autoDisableLidSleepOnLowBattery = defaults.object(forKey: Self.autoDisableLidSleepOnLowBatteryDefaultsKey) as? Bool ?? true
-        self.turnsOffBuiltinDisplayOnLidClose = defaults.object(
-            forKey: Self.turnsOffBuiltinDisplayOnLidCloseDefaultsKey
-        ) as? Bool ?? true
         self.showsHighEnergyApps = defaults.object(forKey: Self.showsHighEnergyAppsDefaultsKey) as? Bool ?? false
         self.highEnergyAppsRefreshIntervalSeconds = Self.clampedHighEnergyAppsRefreshInterval(
             defaults.object(forKey: Self.highEnergyAppsRefreshIntervalDefaultsKey) as? Double
                 ?? Self.defaultHighEnergyAppsRefreshIntervalSeconds
         )
-        self.showsChargeToFullNowButton = defaults.object(
-            forKey: Self.showsChargeToFullNowButtonDefaultsKey
-        ) as? Bool ?? true
-        self.enablesChargeToFullCancel = defaults.object(
-            forKey: Self.enablesChargeToFullCancelDefaultsKey
-        ) as? Bool ?? false
-        self.showsLegacyChargeToFullButton = defaults.object(
-            forKey: Self.showsLegacyChargeToFullButtonDefaultsKey
-        ) as? Bool ?? false
-        self.legacySleepPolicy = (defaults.string(forKey: Self.legacySleepPolicyDefaultsKey)
-            .flatMap(LegacySleepPolicy.init(rawValue:))) ?? .pauseCharging
         self.showsBatteryPowerModeButtons = defaults.object(
             forKey: Self.showsBatteryPowerModeButtonsDefaultsKey
         ) as? Bool ?? true
@@ -3988,14 +3803,6 @@ final class SettingsStore: ObservableObject {
         self.batteryFullThreshold = Self.clampedBatteryFullThreshold(
             storedFullThreshold ?? Self.defaultBatteryFullThreshold
         )
-        let resolvedRestoreLimit = Self.resolvedChargeToFullRestoreLimit(
-            stored: storedRestoreLimit,
-            system: Self.systemChargeToFullRestoreLimit(read: systemChargeLimit)
-        )
-        self.chargeToFullRestoreLimit = resolvedRestoreLimit
-        // Initialization does not call didSet; keep the initial restore target
-        // even when macOS removes its charge-limit policy during an override.
-        defaults.set(resolvedRestoreLimit, forKey: Self.chargeToFullRestoreLimitDefaultsKey)
         self.showsWiFiIconForEthernet = defaults.object(
             forKey: Self.showsWiFiIconForEthernetDefaultsKey
         ) as? Bool ?? false
@@ -4159,7 +3966,11 @@ final class SettingsStore: ObservableObject {
         // values here and delete the persisted keys afterwards.
         if !isDevelopmentBuild {
             self.simulatesNoBattery = false
-            defaults.removeObject(forKey: Self.simulatesNoBatteryDefaultsKey)
+            // Leave earlier development preferences intact on an in-place upgrade.
+            let preservePreviewPreferences = Bundle.main.bundleIdentifier == "com.lingsmbp.StatusTrio.dev.redmiair"
+            if !preservePreviewPreferences {
+                defaults.removeObject(forKey: Self.simulatesNoBatteryDefaultsKey)
+            }
             self.previewsBluetoothListeningMode = false
             self.bluetoothListeningModePreviewDeviceName = ""
             self.bluetoothListeningModePreviewDeviceCount =
@@ -4170,7 +3981,7 @@ final class SettingsStore: ObservableObject {
                 Self.bluetoothListeningModePreviewDeviceNameDefaultsKey,
                 Self.bluetoothListeningModePreviewDeviceCountDefaultsKey,
                 Self.bluetoothListeningModePreviewLanguageDefaultsKey,
-            ] {
+            ] where !preservePreviewPreferences {
                 defaults.removeObject(forKey: key)
             }
         }
@@ -4757,46 +4568,6 @@ final class SettingsStore: ObservableObject {
             batteryFullThresholdRange.upperBound,
             max(batteryFullThresholdRange.lowerBound, value)
         ).rounded()
-    }
-
-    /// Resolves the stored restore limit into the supported 80...95 range.
-    ///
-    /// An older build allowed 100% ("no limit"). That choice is gone, so a
-    /// stored 100 resolves to the system's current limit, or 95 when none is
-    /// readable, instead of silently installing 95 over a known 80.
-    static func resolvedChargeToFullRestoreLimit(
-        stored: Double?,
-        system: Double
-    ) -> Double {
-        guard let stored, stored.isFinite else {
-            return clampedChargeToFullRestoreLimit(system)
-        }
-        if chargeToFullRestoreLimitRange.contains(stored.rounded()) {
-            return clampedChargeToFullRestoreLimit(stored)
-        }
-        return clampedChargeToFullRestoreLimit(system)
-    }
-
-    static func clampedChargeToFullRestoreLimit(_ value: Double) -> Double {
-        guard value.isFinite else { return defaultChargeToFullRestoreLimit }
-        let clamped = min(
-            chargeToFullRestoreLimitRange.upperBound,
-            max(chargeToFullRestoreLimitRange.lowerBound, value)
-        )
-        // PowerUI only accepts the standard five-percent steps.
-        return (clamped / 5).rounded() * 5
-    }
-
-    /// The first-run default: the limit macOS currently enforces, or 95 when
-    /// the system has no readable 80...95 limit.
-    static func systemChargeToFullRestoreLimit(
-        read: () -> Int? = { SystemChargeLimitReader.chargeLimit() }
-    ) -> Double {
-        guard let limit = read(),
-              chargeToFullRestoreLimitRange.contains(Double(limit)) else {
-            return defaultChargeToFullRestoreLimit
-        }
-        return Double(limit)
     }
 
     static func clampedRefreshInterval(_ value: Double) -> Double {

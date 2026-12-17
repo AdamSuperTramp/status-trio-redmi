@@ -2,7 +2,6 @@ import AppKit
 import Combine
 import Foundation
 import IOKit.pwr_mgt
-import PowerHelperProtocol
 import os
 
 /// Diagnostic log for lid-close sleep failures. The unified log is the channel
@@ -255,28 +254,13 @@ final class SleepControlController: ObservableObject {
     var allowsLidSleepOnBattery = true
     var autoDisablesLidSleepOnLowBattery = true
 
-    /// Independent "turn off the built-in display when the lid closes" option.
-    /// It only takes effect while `isPreventingLidSleep` is true, and it never
-    /// touches the user's "keep the display awake" toggle.
-    var turnsOffBuiltinDisplayOnLidClose = true {
-        didSet {
-            guard oldValue != turnsOffBuiltinDisplayOnLidClose else { return }
-            clamshellDisplay.isEnabled = turnsOffBuiltinDisplayOnLidClose
-        }
-    }
-
     @Published private(set) var isPreventingDisplaySleep = false
     @Published private(set) var displayTimer: SleepTimerDuration = .unlimited
     @Published private(set) var displayExpiry: Date?
     @Published private(set) var isPreventingSystemSleep = false
     @Published private(set) var systemTimer: SleepTimerDuration = .unlimited
     @Published private(set) var systemExpiry: Date?
-    @Published private(set) var isPreventingLidSleep = false {
-        didSet {
-            guard oldValue != isPreventingLidSleep else { return }
-            clamshellDisplay.isLidSleepActive = isPreventingLidSleep
-        }
-    }
+    @Published private(set) var isPreventingLidSleep = false
     @Published private(set) var lidTimer: SleepTimerDuration = .unlimited
     @Published private(set) var lidExpiry: Date?
     @Published private(set) var isApplyingLidSleep = false
@@ -308,7 +292,6 @@ final class SleepControlController: ObservableObject {
     private let client: any DisableSleepClienting
     private let helperReadiness: any HelperReadinessProviding
     private let ownership: any SleepOwnershipStoring
-    private let clamshellDisplay: any ClamshellDisplayCoordinating
     private let now: () -> Date
 
     private var displayOffTask: Task<Void, Never>?
@@ -356,10 +339,9 @@ final class SleepControlController: ObservableObject {
     init(
         assertion: any DisplaySleepAsserting = IOPMDisplaySleepAssertion(),
         systemAssertion: any SystemSleepAsserting = IOPMSystemSleepAssertion(),
-        client: any DisableSleepClienting = XPCPrivilegedHighPowerClient(),
+        client: any DisableSleepClienting = UnavailablePowerControls(),
         helperReadiness: any HelperReadinessProviding = SharedHelperReadiness(),
         ownership: any SleepOwnershipStoring = UserDefaultsSleepOwnershipStore(),
-        clamshellDisplay: (any ClamshellDisplayCoordinating)? = nil,
         now: @escaping () -> Date = Date.init,
         lidDisableRetryDelays: [TimeInterval] = [1, 3, 9],
         lidRecoveryRetryDelay: TimeInterval = 2,
@@ -370,7 +352,6 @@ final class SleepControlController: ObservableObject {
         self.client = client
         self.helperReadiness = helperReadiness
         self.ownership = ownership
-        self.clamshellDisplay = clamshellDisplay ?? ClamshellDisplayCoordinator()
         self.now = now
         self.lidDisableRetryDelays = lidDisableRetryDelays
         self.lidRecoveryRetryDelay = lidRecoveryRetryDelay
@@ -424,9 +405,6 @@ final class SleepControlController: ObservableObject {
             self.probeHelperAndRecover()
         }
         if ownership.ownsDisableSleep, !isHelperReady { lidPendingRecovery = true }
-        clamshellDisplay.isEnabled = turnsOffBuiltinDisplayOnLidClose
-        clamshellDisplay.isLidSleepActive = isPreventingLidSleep
-        clamshellDisplay.start()
         probeHelperAndRecover()
     }
 
@@ -457,7 +435,6 @@ final class SleepControlController: ObservableObject {
             systemAssertion.release()
             isPreventingSystemSleep = false
         }
-        clamshellDisplay.stop()
     }
 
     /// Restores the system default before the app quits. Best effort: a helper
@@ -1022,7 +999,7 @@ final class SleepControlController: ObservableObject {
                 let version = try await self.client.protocolVersion()
                 guard !self.isStopped else { return }
                 self.helperCapability =
-                    version < PowerHelperProtocolVersion.disableSleep ? .needsUpdate : .available
+                    version < 3 ? .needsUpdate : .available
             } catch {
                 guard !self.isStopped else { return }
                 // A helper that answers readiness but cannot name a version is a

@@ -157,24 +157,6 @@
       "title" : "屏幕常亮控制"
     },
     {
-      "description" : "面板中的盒盖不睡眠控件。",
-      "id" : "keepAwake.lidControl",
-      "mutations" : [
-        {
-          "id" : "keepAwake.lidControl",
-          "operation" : "set",
-          "value" : true
-        }
-      ],
-      "preferences" : [
-
-      ],
-      "requires" : [
-
-      ],
-      "title" : "盒盖不睡眠控制"
-    },
-    {
       "description" : "状态面板的输入设备模块。",
       "id" : "panel.audio.input",
       "mutations" : [

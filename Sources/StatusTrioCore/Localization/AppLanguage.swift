@@ -4,16 +4,6 @@ import SwiftUI
 enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
     case english = "en"
     case simplifiedChinese = "zh-Hans"
-    case traditionalChinese = "zh-Hant"
-    case japanese = "ja"
-    case korean = "ko"
-    case spanish = "es"
-    case french = "fr"
-    case german = "de"
-    case italian = "it"
-    case brazilianPortuguese = "pt-BR"
-    case russian = "ru"
-    case arabic = "ar"
 
     var id: String { rawValue }
 
@@ -23,26 +13,6 @@ enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
             "English"
         case .simplifiedChinese:
             "简体中文"
-        case .traditionalChinese:
-            "繁體中文"
-        case .japanese:
-            "日本語"
-        case .korean:
-            "한국어"
-        case .spanish:
-            "Español"
-        case .french:
-            "Français"
-        case .german:
-            "Deutsch"
-        case .italian:
-            "Italiano"
-        case .brazilianPortuguese:
-            "Português (Brasil)"
-        case .russian:
-            "Русский"
-        case .arabic:
-            "العربية"
         }
     }
 
@@ -51,17 +21,11 @@ enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
     }
 
     var layoutDirection: LayoutDirection {
-        self == .arabic ? .rightToLeft : .leftToRight
-    }
-
-    /// Chinese locales keep the extra About links whose labels are short enough
-    /// to stay readable; other locales show a reduced icon set instead.
-    var isChinese: Bool {
-        self == .simplifiedChinese || self == .traditionalChinese
+        .leftToRight
     }
 
     var nsLayoutDirection: NSUserInterfaceLayoutDirection {
-        self == .arabic ? .rightToLeft : .leftToRight
+        .leftToRight
     }
 
     static func resolved(preferredLanguages: [String]) -> AppLanguage {
@@ -78,25 +42,7 @@ enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
             .replacingOccurrences(of: "_", with: "-")
             .lowercased()
 
-        if normalized == "zh"
-            || normalized.hasPrefix("zh-hans")
-            || normalized.hasPrefix("zh-cn")
-            || normalized.hasPrefix("zh-sg")
-            || normalized.hasPrefix("zh-my") {
-            return .simplifiedChinese
-        }
-
-        if normalized.hasPrefix("zh-hant")
-            || normalized.hasPrefix("zh-tw")
-            || normalized.hasPrefix("zh-hk")
-            || normalized.hasPrefix("zh-mo") {
-            return .traditionalChinese
-        }
-
-        if normalized == "pt" || normalized.hasPrefix("pt-br") {
-            return .brazilianPortuguese
-        }
-
+        if normalized == "zh" || normalized.hasPrefix("zh-") { return .simplifiedChinese }
         return allCases.first { language in
             let rawValue = language.rawValue.lowercased()
             return normalized == rawValue || normalized.hasPrefix("\(rawValue)-")

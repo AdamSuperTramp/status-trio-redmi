@@ -30,12 +30,4 @@ if battery != next { battery = next }
 - Values whose meaning is a timestamp (`batteryLevelsUpdatedAt`,
   `nextRefreshAt`) may still publish when re-confirmed. The rule is about values
   a view renders.
-- Reuse the existing measurement scripts rather than inventing a benchmark:
-  `scripts/measure-menu-bar-charging-cpu.sh`,
-  `scripts/measure-dock-charging-cpu.sh`, and `scripts/measure-memory.py`.
-- Record hardware, process provenance, scenario, duration, and baseline. An
-  offline render or test count is not a runtime performance pass.
-
-See `docs/performance/menu-bar-charging-cpu-optimization.md`,
-`docs/performance/dock-charging-cpu-optimization.md`, and
-`docs/performance/memory-audit-2026-10-20.md`.
+- Record the machine, build, scenario, duration and baseline for runtime measurements. A smaller bundle alone does not establish CPU, memory or energy savings.

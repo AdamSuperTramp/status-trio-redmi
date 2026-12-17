@@ -80,31 +80,6 @@ final class BatteryDetailsLayoutTests: XCTestCase {
         }
     }
 
-    func testBatteryDetailsShowChargeToFullAboveTheSettingsActions() async throws {
-        let hidden = try await render(language: .english, available: true, connected: true)
-        let available = try await render(
-            language: .english,
-            available: true,
-            connected: true,
-            chargeToFullNow: .available
-        )
-        let applying = try await render(
-            language: .english,
-            available: true,
-            connected: true,
-            chargeToFullNow: .applying
-        )
-
-        XCTAssertEqual(available.width, 330, accuracy: 0.5)
-        XCTAssertEqual(applying.width, 330, accuracy: 0.5)
-        XCTAssertGreaterThanOrEqual(
-            available.height,
-            hidden.height + 20,
-            "the details page must reserve a row for Charge to Full Now"
-        )
-        XCTAssertEqual(applying.height, available.height, accuracy: 0.5)
-    }
-
     func testBatteryActionGlyphsStayAlignedWithThePowerButtonsShowing() async throws {
         let probe = try await renderSummaryActionProbe(withPowerButtons: true)
         if let directory = ProcessInfo.processInfo.environment["STATUS_TRIO_BATTERY_SNAPSHOTS"] {
@@ -160,7 +135,7 @@ final class BatteryDetailsLayoutTests: XCTestCase {
     }
 
     func testFullPowerFlowAndApplicationListFitLightAndDarkPanels() async throws {
-        for language in [AppLanguage.english, .simplifiedChinese, .german, .arabic] {
+        for language in [AppLanguage.english, .simplifiedChinese] {
             for dark in [false, true] {
                 let size = try await render(language: language, available: true, connected: true,
                     charging: true, allPower: true, dark: dark, energyApps: true)
@@ -275,7 +250,6 @@ final class BatteryDetailsLayoutTests: XCTestCase {
                         collecting: Bool = false, connected: Bool = false,
                         systemAvailable: Bool = true, charging: Bool = false,
                         allPower: Bool = false, dark: Bool = false, energyApps: Bool = false,
-                        chargeToFullNow: ChargeToFullNowPresentation = .hidden,
                         inputWatts: Double? = nil, breakdown: Bool = false) async throws -> NSSize {
         let suite = "StatusTrioCoreTests.BatteryDetails.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -326,8 +300,7 @@ final class BatteryDetailsLayoutTests: XCTestCase {
             onBack: {},
             onOpenBatterySettings: {},
             onCopyValue: { _ in },
-            onAppear: {},
-            chargeToFullNow: chargeToFullNow
+            onAppear: {}
         )
             .padding(14)
             .frame(width: 330)

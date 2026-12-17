@@ -1,56 +1,60 @@
 # Status Trio Redmi
 
-个人维护的 macOS 菜单栏应用。基于 [Status Trio v1.12.0](https://github.com/lingyired/status-trio/tree/v1.12.0)，在原生 Mi Monitor 音频输出上显示 Redmi G Pro 32U 的真实媒体音量。顶部百分比、设备行和菜单栏圆弧共享读数。音量条支持拖动，面板和菜单栏跟随显示器静音状态，其他音频设备沿用上游逻辑。
+在 Mac 菜单栏查看 Wi-Fi、电池和音量，点开同一个面板就能调节 **Redmi G Pro 32U** 的扬声器、硬件背光和屏下灯。适合 MacBook 接外屏办公，尤其是 macOS 将显示器识别为 `Mi Monitor`、系统音量滑块却无法调节的情况。
 
-## 开发入口
+## 日常使用
 
-- [音量状态与事件处理](Sources/StatusTrioCore/Monitoring/VolumeMonitor.swift)负责路由、请求合并、设备切换和休眠时的结果失效。[USB 读取](Sources/StatusTrioCore/Monitoring/RedmiVolumeReader.swift)负责核验配对设备与解析返回值。
-- [音量面板](Sources/StatusTrioCore/Presentation/Panel/AudioPanelMapper.swift)、[图标](Sources/StatusTrioCore/Presentation/Icon/IconPresentationMapper.swift)、[原生界面](Sources/StatusTrioCore/UI/)和 [Redmi 验证](Tests/Redmi/)均在此仓库维护。上游文档见 [README.upstream.md](README.upstream.md)。
-- [mac-control](https://github.com/AdamSuperTramp/mac-control/tree/main/devices/redmi-g-pro-32u/status-trio) 负责 USB 配对、设备控制与 MacBook 快捷键。独立编译不要求检出 mac-control。实机读数仍需已有的配对记录。
+| 想做什么 | 怎么操作 |
+| --- | --- |
+| 看音量、调音量 | 把 Mac 声音输出选为原生 `Mi Monitor`。菜单栏圆弧、面板百分比和设备行共用显示器的媒体音量读数。拖动音量条可直接调节，点扬声器按钮切换静音。 |
+| 分别调整两块屏幕 | 在亮度区分别拖动 MacBook 和 Redmi 的滑块。外屏调节的是硬件背光。切到耳机听歌时，仍然能调外屏亮度。 |
+| 调屏下灯 | 点 Redmi 下方的灯泡开关，展开箭头可选照明、纯色、同色或七彩。照明和纯色支持 15 档亮度。 |
+| 固定显示常用蓝牙设备 | 在「设置 → 蓝牙 → 固定显示设备」选中常用的耳机或音箱。面板会显示设备名，有电量读数时一并显示，断开后标明未连接。 |
+| 查看 iPhone、iPad 电量 | 在蓝牙设置中开启 Apple 设备与电量显示。读数取决于设备信任、连接和授权情况，详见 [Apple 设备电量说明](docs/apple-device-battery.md)。 |
+| 自定义菜单栏 | 在设置中调整图标、面板顺序和快捷操作。还可以使用 Dock 动态图标、系统监控、网络详情及[设置导入导出](docs/settings-transfer.md)。 |
 
-## 本地构建和验证
+配合 [mac-control 的 MacBook 快捷键](https://github.com/AdamSuperTramp/mac-control/tree/main/devices/redmi-g-pro-32u)，按 **F10** 切换静音，**F11 / F12** 调音量，**Control + F1 / F2** 调外屏背光。快捷键由 Hammerspoon 处理，应用收到成功通知后刷新。只安装本应用不会注册这些按键。
 
-在 Apple Silicon Mac 上，使用 Swift 6、Command Line Tools 和本机 macOS 26.5 SDK。在仓库根目录执行以下命令。
+用遥控器调过音量或亮度后，重新展开面板即可刷新。应用按需查询 Redmi，不持续轮询显示器。刚打开时亮度可能先显示上次的配置值，随后以硬件读数为准。屏下灯显示设备返回的配置，实际灯效以灯带为准。
+
+## 连接显示器
+
+1. 使用支持数据传输的 USB 连接，将显示器接到 Mac。仅接 HDMI 或充电线无法使用 USB 控制。
+2. 按 [mac-control 设备说明](https://github.com/AdamSuperTramp/mac-control/tree/main/devices/redmi-g-pro-32u) 完成 USB 调试授权和本机配对。配对摘要仅保存在本机，换电脑需重新核对设备。
+3. 打开面板，查看 Redmi 亮度行。要控制扬声器，再确认声音输出为原生 Mi Monitor。使用耳机或内置扬声器时，音量区跟随当前音频设备。
+
+目前按个人设备环境适配，型号为 `MiTV-MFFU1`，USB 音量接口针对固件 `OS3.0.120.0.UFFMAMN`。应用还会检查设备标识和配对摘要。其他型号、另一台同型号设备或升级后的固件可能需要重新适配。若显示不可用，请先检查 USB、授权和固件。
+
+### 本机依赖
+
+- 音量和静音使用 `/opt/homebrew/bin/adb` 和 `~/Projects/mac-control/.state/redmi-usb.sha256`。
+- 背光及屏下灯使用 `/opt/homebrew/bin/python3`，并调用 `~/Projects/mac-control/devices/redmi-g-pro-32u/` 下的 `usb_brightness.py`、`usb_lamp.py` 及其配套工具。
+- 普通 Mac 状态显示和编译可独立使用。缺少上述依赖时，Redmi 专属控制受限。
+
+## 从源码构建
+
+在 Apple Silicon Mac 上使用 Swift 6 和 macOS 26 或更高版本的 SDK。应用部署目标为 macOS 13。完整测试需要 Xcode。
 
 ```sh
+git clone https://github.com/AdamSuperTramp/status-trio-redmi.git
+cd status-trio-redmi
 bash build.sh
-bash check.sh
 ```
 
-构建只写工程内的缓存和 `dist/Status Trio Redmi.app`，不安装、不启动、不写应用偏好。使用本地签名，保持应用标识 `com.lingsmbp.StatusTrio.dev.redmiair` 和开发标识 Redmi USB Mute，不带正式更新源或高权限电源助手。不要在运行 dist 产物时重新构建。
+生成的应用位于 `dist/Status Trio Redmi.app`，使用本地签名。脚本不会安装、启动或重启应用。首次构建会从签名通过的 Status Trio 1.12.0 应用复用图标和 Apple 移动设备电量组件。本机没有这个版本时，脚本下载并校验固定版本的 DMG。
 
-首次运行按 SHA-256 校验并解压 Sparkle 2.9.6。打包优先从签名通过的同版本官方应用复用图标与移动设备电量组件。官方应用不在或版本不一致时，脚本从固定版本 DMG 只读加载资源。可用 `REDMI_USE_DMG=1 bash build.sh` 验证该路径。编译不需要开发者证书。下载缓存、构建产物和本地偏好不入库。
+升级前退出旧版，将新应用放回原安装位置。应用标识沿用 `com.lingsmbp.StatusTrio.dev.redmiair`。本版本提供简体中文和英文，手动更新，无匿名统计上报、特权电源助手或充电上限写入功能。
 
-检查脚本要求当前输出已是 Mi Monitor，显示器通过 USB 配对并已授权本机 ADB。脚本使用单独的测试通知名，避免让日用应用收到合成按键事件。覆盖显隐、连续请求、模拟休眠、设备切换、真实读数、面板与圆弧，默认不执行实机音量写入。需要验证滑块写入时，执行 `REDMI_VERIFY_WRITE=1 bash check.sh`，会降一格并恢复。上游完整 XCTest 需要完整 Xcode。
+## 验证
 
-## 与 mac-control 的边界
+| 命令 | 检查范围 |
+| --- | --- |
+| `bash scripts/verify-local.sh full` | 非交互测试、构建、签名、语言资源和 Apple 移动设备电量组件 |
+| `bash check.sh` | 模拟按键、休眠与设备切换，再核对 Mi Monitor 实际音量、设备行和圆弧。需先选中该音频输出 |
+| `REDMI_BRIGHTNESS_ONLY=1 bash check.sh` | 在内外屏同时连接时读取两屏亮度，不依赖音频输出 |
 
-1. 只在指定原生输出下读取。校验 USB 型号、VID/PID、唯一序列号和本机 `~/Projects/mac-control/.state/redmi-usb.sha256` 后，使用 `/opt/homebrew/bin/adb` 定向复核型号并读取媒体音量。配对文件由 mac-control 独立维护，切勿入库。未配对时显示不可用。
-2. MacBook 的 Hammerspoon 处理 F10/F11/F12。操作成功后，发送者 `org.hammerspoon.Hammerspoon` 发布无载荷的 `com.lingsmbp.StatusTrio.dev.redmiair.volumeChanged`，应用按需重新读取。通知不能指定目标、传入音量或触发写入。遥控器调节后可重新展开面板校正。
-3. 不增加周期查询。子进程读取预算 1.1 秒，普通面板成功后合并 350 毫秒内的重复请求，失败后冷却 2 秒。按键通知绕过面板冷却，读取起点间隔至少 200 毫秒，最多一个在途请求及一个待处理刷新。
+以上命令默认不改变显示器设置。实机写入测试会短暂改变设备状态，单独由 `REDMI_VERIFY_WRITE`、`REDMI_VERIFY_MUTE` 和 `REDMI_VERIFY_BRIGHTNESS` 控制。
 
-滑块仅在已验证的 OS3.0.120.0.UFFMAMN 固件上启用。读写前核对 USB 配对、型号与固件，使用实机 framework 中确认的音频接口设置媒体音量，随后读回。拖动立即响应，最多一个 USB 操作和一个待处理目标。每次实际写入时请求显示器弹出原生音量浮层。确认的快捷键通知会丢弃未发送的拖动目标并重新读取。无额外轮询或常驻进程。
+## 来源与许可
 
-静音按钮通过同一条已配对的 USB 路径发送一次静音切换，并读回媒体流的 Muted 标志。F10 使用现有快捷键路径，确认执行后发同一个刷新通知。标志读取失败时显示为不可用。可用 `REDMI_VERIFY_MUTE=1 bash check.sh` 验证实机切换和恢复。
-
-## 来源与回退
-
-迁移自 mac-control 的 `945ac89` 与 `cc8fe5d`。上游源包 SHA-256 为 `7596c2468d8657769502e983a84a0c720a5dd50af11dfb2a346299bcce23f7e0`。本仓库直接保存应用源码，已包含 Redmi 音量、资源加载与构建适配。原许可与声明见 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)。上游发布工作流在 docs/upstream/workflows 存档，不会在本仓库自动发布。
-
-日用应用位于 `/Applications/Status Trio Redmi.app`，登录项指向此路径，与本仓库及 dist 产物分开。官方版已卸载，回退时需先恢复官方应用，再退出日用版并切换登录项。应用偏好按不同标识独立保存。不要因迁移工程而变更登录项、重设权限或覆盖现用包。
-
-## 双屏亮度验证
-
-内建屏使用 DisplayServices。Mi Monitor 按 EDID UUID 匹配，通过同级 mac-control 工程的 devices/redmi-g-pro-32u/usb_brightness.py 操作配对 USB 背光，独立于当前音频输出。拖动期间只保留最新待写目标。亮度面板打开时，Ctrl-F1/F2 成功通知会取消待写目标并触发读回。遥控器操作后重新打开面板刷新。
-
-两屏都连接时运行 REDMI_BRIGHTNESS_ONLY=1 bash check.sh 检查面板行及实际读数。加 REDMI_VERIFY_BRIGHTNESS=1 会小幅调整两块屏幕并恢复，验证原生亮度变化和外屏通知。
-
-## 屏下灯
-
-亮度区的笔记本和显示器共用第一行的显示设置入口。Redmi 行下方点灯泡开关，点箭头选择照明、纯色、同色或七彩。照明与纯色可调 15 档，鼠标每格一档，滚动遵循现有面板开关。仅展开可见面板时刷新，拖动本地即时显示，最多一项在途和一个最新待写目标。未确认时点刷新读取设备配置，不能据此证明灯带的光输出。需要同级 mac-control 的 usb_lamp.py 与 lamp/RedmiLamp.jar。无轮询，无常驻灯控服务。
-
-测试使用 `RedmiLampTests`，模拟写入，不会切换设备灯效。
-
-### 面板响应
-
-同时请求亮度与屏下灯时，共用一次已配对 USB 的设置查询，完成后不复用旧请求。两项背光设置都有效且一致时先显示临时读数，约 1.25 秒后面板仍可见才启动一次真实硬件复核。若两项一起滞后，首屏可能短暂显示旧值。冲突时直接取硬件值，键盘和滑块写后仍走原有硬件确认。屏下灯拖动和滚轮合并 90 毫秒内的连续变化，松手、收面板或模式切换会立即提交待写值。在途写操作结束前只保留最新目标。灯效切换仍受设备执行时间影响。
+基于 [lingyired 的 Status Trio v1.12.0](https://github.com/lingyired/status-trio/tree/v1.12.0) 修改。项目使用 Apache 2.0 许可，详见 [LICENSE](LICENSE)、[NOTICE](NOTICE) 和[第三方组件说明](docs/legal/third-party-licenses.md)。

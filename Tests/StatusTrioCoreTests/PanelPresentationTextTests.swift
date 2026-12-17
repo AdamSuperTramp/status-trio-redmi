@@ -155,20 +155,6 @@ final class PresentationTextMapperTests: XCTestCase {
             "Still trickle charging"
         )
     }
-    func testUnpluggedBatteryDoesNotShowChargeToFullPlaceholder() {
-        let localization = makeLocalization(.simplifiedChinese)
-        for action: ChargeToFullNowPresentation in [.applying, .chargingToFull, .cancelling] {
-            XCTAssertEqual(
-                PanelPresentationMapper.batterySubtitle(
-                    makeBattery(isConnectedToPower: false),
-                    localization: localization,
-                    chargeToFullNow: action
-                ),
-                "电池供电"
-            )
-        }
-    }
-
     func testBatteryRuntimeFormattingAndUnknownFallback() {
         let localization = makeLocalization(.simplifiedChinese)
         let cases: [(Int?, String)] = [
@@ -213,16 +199,6 @@ final class PresentationTextMapperTests: XCTestCase {
                 expected
             )
         }
-        // `.applying` on battery (no adapter) must not masquerade as charging;
-        // the real runtime text wins instead.
-        XCTAssertEqual(
-            PanelPresentationMapper.batterySubtitle(
-                makeBattery(timeToEmptyMinutes: 85),
-                localization: localization,
-                chargeToFullNow: .applying
-            ),
-            "约 1小时25分钟可用"
-        )
     }
 
     func testBatteryRuntimeUsesSelectedLanguageAndGrammaticalNumber() {
@@ -244,10 +220,7 @@ final class PresentationTextMapperTests: XCTestCase {
             )
         }
         let localizedHour: [AppLanguage: String] = [
-            .english: "hour", .simplifiedChinese: "小时", .traditionalChinese: "小時",
-            .japanese: "時間", .korean: "시간", .spanish: "hora", .french: "heure",
-            .german: "Stunde", .italian: "ora", .brazilianPortuguese: "hora",
-            .russian: "час", .arabic: "ساعة"
+            .english: "hour", .simplifiedChinese: "小时",
         ]
         for language in AppLanguage.allCases {
             localization.setPreference(.language(language))
@@ -326,8 +299,7 @@ final class PresentationTextMapperTests: XCTestCase {
                 percentage: 82,
                 timeToFullChargeMinutes: 67,
                 chargeLimitPercent: 90
-            ),
-            chargeToFullNow: .hidden
+            )
         )
         XCTAssertEqual(scaled.minutes, 30)
         XCTAssertEqual(scaled.targetPercent, 90)
@@ -339,24 +311,10 @@ final class PresentationTextMapperTests: XCTestCase {
                 percentage: 90,
                 timeToFullChargeMinutes: 67,
                 chargeLimitPercent: 90
-            ),
-            chargeToFullNow: .hidden
+            )
         )
         XCTAssertEqual(alreadyAtLimit.minutes, 67)
         XCTAssertNil(alreadyAtLimit.targetPercent)
-
-        let override = PanelPresentationMapper.chargeTimeEstimate(
-            makeBattery(
-                isCharging: true,
-                isConnectedToPower: true,
-                percentage: 82,
-                timeToFullChargeMinutes: 67,
-                chargeLimitPercent: 90
-            ),
-            chargeToFullNow: .chargingToFull
-        )
-        XCTAssertEqual(override.minutes, 67)
-        XCTAssertNil(override.targetPercent)
 
         let noLimit = PanelPresentationMapper.chargeTimeEstimate(
             makeBattery(
@@ -364,8 +322,7 @@ final class PresentationTextMapperTests: XCTestCase {
                 isConnectedToPower: true,
                 percentage: 50,
                 timeToFullChargeMinutes: 85
-            ),
-            chargeToFullNow: .hidden
+            )
         )
         XCTAssertEqual(noLimit.minutes, 85)
         XCTAssertNil(noLimit.targetPercent)

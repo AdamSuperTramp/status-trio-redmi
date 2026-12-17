@@ -30,8 +30,6 @@ private struct PanelSettingsFingerprint: Equatable {
     let showsLocalIPAddress: Bool
     let returnsToSummaryOnOpen: Bool
     let hiddenBrightnessDisplayIDs: Set<String>
-    let showsChargeToFullNowButton: Bool
-    let showsLegacyChargeToFullButton: Bool
     let showsBluetoothListeningMode: Bool
     let previewsBluetoothListeningMode: Bool
     let previewDeviceName: String
@@ -57,8 +55,6 @@ private struct PanelSettingsFingerprint: Equatable {
         showsLocalIPAddress = settings.showsLocalIPAddress
         returnsToSummaryOnOpen = settings.returnsToSummaryOnOpen
         hiddenBrightnessDisplayIDs = settings.hiddenBrightnessDisplayIDs
-        showsChargeToFullNowButton = settings.showsChargeToFullNowButton
-        showsLegacyChargeToFullButton = settings.showsLegacyChargeToFullButton
         showsBluetoothListeningMode = settings.showsBluetoothListeningMode
         previewsBluetoothListeningMode = settings.previewsBluetoothListeningMode
         previewDeviceName = settings.bluetoothListeningModePreviewDeviceName
@@ -123,11 +119,6 @@ final class StatusPanelViewModel: ObservableObject {
     @Published private(set) var batteryDetails: PanelDetailState
     @Published private(set) var wifiDetails: WiFiPanelState
     @Published private(set) var wiredDetails: PanelDetailState
-    @Published private(set) var chargeToFullNowPresentation: ChargeToFullNowPresentation = .hidden
-    /// The action shown by every panel surface (summary card and battery
-    /// details page). Both honor the Settings toggle; `chargeToFullNowPresentation`
-    /// above keeps the controller state regardless of the toggle.
-    @Published private(set) var displayedChargeToFullNowPresentation: ChargeToFullNowPresentation = .hidden
     @Published private(set) var visiblePopupSections: [PopupSection]
     @Published private(set) var route: StatusPanelRoute = .summary {
         didSet {
@@ -178,7 +169,6 @@ final class StatusPanelViewModel: ObservableObject {
     let layoutSnapshots: PanelListLayoutSnapshotStore
     private let localization: Localization
     private let inputSourceController: InputSourceController
-    private let chargeToFullNow: ChargeToFullNowController?
     private let vpnPower: VPNPowerController
     private let updateScheduler: any PanelPresentationUpdateScheduling
     let actions: StatusPanelActions
@@ -207,7 +197,6 @@ final class StatusPanelViewModel: ObservableObject {
     /// here so turning its setting off hides the row in an already-open panel;
     /// reading `SettingsStore` directly left the row visible until the panel
     /// was recreated.
-    @Published private(set) var showsLegacyChargeToFullButton: Bool
     /// Broadband caps (Mbps) for the network-speed tiles.
     @Published private(set) var hardwareSpeedCapsMbps: [HardwareMonitorMetric: Double]
     /// Which hardware-summary blocks are visible.
@@ -290,7 +279,6 @@ final class StatusPanelViewModel: ObservableObject {
         actions: StatusPanelActions,
         updateScheduler: any PanelPresentationUpdateScheduling = YieldingPanelPresentationUpdateScheduler(),
         inputSourceController: InputSourceController? = nil,
-        chargeToFullNow: ChargeToFullNowController? = nil,
         vpnPower: VPNPowerController? = nil
     ) {
         let resolvedInputSourceController = inputSourceController ?? InputSourceController()
@@ -299,7 +287,6 @@ final class StatusPanelViewModel: ObservableObject {
         self.layoutSnapshots = PanelListLayoutSnapshotStore(defaults: settings.userDefaults)
         self.localization = localization
         self.inputSourceController = resolvedInputSourceController
-        self.chargeToFullNow = chargeToFullNow
         self.vpnPower = vpnPower ?? store.vpnPower
         self.updateScheduler = updateScheduler
         self.actions = actions
@@ -312,7 +299,6 @@ final class StatusPanelViewModel: ObservableObject {
             settings.panelLevelSliderMatchesBrightnessThickness
         statusPanelBoldTextEnabled = settings.statusPanelBoldTextEnabled
         statusPanelMediumTextEnabled = settings.statusPanelMediumTextEnabled
-        showsLegacyChargeToFullButton = settings.showsLegacyChargeToFullButton
         showsHardwareRings = settings.showsHardwareRings
         showsHardwareSummaryRow = settings.showsHardwareSummaryRow
         showsHardwareTopApps = settings.showsHardwareTopApps
@@ -436,7 +422,6 @@ final class StatusPanelViewModel: ObservableObject {
         ]
         if hardwareSpeedCapsMbps != caps { hardwareSpeedCapsMbps = caps }
         subscribeToPopupPresentationSources()
-        subscribeToChargeToFullNow()
         subscribeToEffectivePanelBackgroundStyle()
         reconcileSourceSubscriptions()
         refreshAll()
@@ -461,8 +446,7 @@ final class StatusPanelViewModel: ObservableObject {
                         batteryPower: batteryPower,
                         showsPowerInfoBar: self.settings.showsBatteryPowerInfoBar,
                         powerInfoBarIsLoading: !self.store.powerSampling.hasCompletedFirstRead,
-                        localization: self.localization,
-                        chargeToFullNow: self.displayedChargeToFullNowPresentation
+                        localization: self.localization
                     )
                     if self.battery != next { self.battery = next }
                 }
@@ -762,9 +746,6 @@ final class StatusPanelViewModel: ObservableObject {
         sourceDemandCancellables.removeAll()
         store.mihomoTunnel.deactivate()
         subscribedSourceDemand = nil
-        chargeToFullNow?.clearDemand()
-        chargeToFullNowPresentation = .hidden
-        displayedChargeToFullNowPresentation = .hidden
         store.powerSampling.end(.panel)
         store.powerSampling.end(.powerInfoBar)
         store.hardwareMetrics.end(.panel)
@@ -1163,103 +1144,6 @@ final class StatusPanelViewModel: ObservableObject {
             .store(in: &cancellables)
     }
 
-    private func subscribeToChargeToFullNow() {
-        guard let chargeToFullNow else {
-            chargeToFullNowPresentation = .hidden
-            displayedChargeToFullNowPresentation = .hidden
-            return
-        }
-
-        chargeToFullNow.$presentation
-            .removeDuplicates()
-            .sink { [weak self] presentation in
-                guard let self else { return }
-                // A battery tick drives `updateChargeToFullNowDemand`, which
-                // applies the resolved value with the delivered battery. A
-                // publish from inside that call happens during `@Published`
-                // willSet, so `store.popupSnapshot` is still the previous
-                // value; skip here instead of mapping a stale battery.
-                if isUpdatingChargeDemand { return }
-                applyChargeToFullNowPresentation(
-                    presentation,
-                    battery: nil,
-                    percentage: store.popupSnapshot.battery.percentage
-                )
-            }
-            .store(in: &cancellables)
-
-        // The Settings toggle gates both the summary card and the battery
-        // details page. Refresh immediately on toggle so turning it off/on
-        // updates either surface without waiting for the next battery tick.
-        settings.$showsChargeToFullNowButton
-            .removeDuplicates()
-            .sink { [weak self] enabled in
-                guard let self else { return }
-                // `@Published` emits before the stored property updates, so use
-                // the emitted value rather than re-reading the store here.
-                refreshDisplayedChargeToFullNowPresentation(settingEnabled: enabled)
-                refreshBatterySummary()
-            }
-            .store(in: &cancellables)
-
-        Publishers.CombineLatest3(
-            Publishers.CombineLatest(
-                settings.$enabledPopupSections,
-                settings.$popupSectionOrder
-            )
-                .map { enabled, order in
-                    enabled.contains(.battery) && order.contains(.battery)
-                }
-                .removeDuplicates(),
-            store.$isPopoverVisible.removeDuplicates(),
-            store.$popupSnapshot
-                .map(\.battery)
-                .removeDuplicates()
-        )
-        .sink { [weak self] batterySectionVisible, popoverVisible, battery in
-            self?.updateChargeToFullNowDemand(
-                batterySectionVisible: batterySectionVisible,
-                popoverVisible: popoverVisible,
-                battery: battery
-            )
-        }
-        .store(in: &cancellables)
-    }
-
-    /// Resolve the raw controller presentation against the displayed battery so
-    /// the summary card and the battery detail page both hide the charge-to-full
-    /// row at 100%. The controller keeps its session; only the rendered row is
-    /// affected.
-    private func applyChargeToFullNowPresentation(
-        _ presentation: ChargeToFullNowPresentation,
-        battery deliveredBattery: BatteryStatus?,
-        percentage: Int
-    ) {
-        let resolved = presentation.hidingPanelActionAtFullCharge(percentage: percentage)
-        let changed = resolved != chargeToFullNowPresentation
-        if changed {
-            chargeToFullNowPresentation = resolved
-            refreshDisplayedChargeToFullNowPresentation()
-        }
-        // On a battery tick the delivered status is authoritative; reading
-        // `store.popupSnapshot` here would see the previous value.
-        if let deliveredBattery {
-            refreshBatterySummary(status: deliveredBattery)
-        } else if changed {
-            refreshBatterySummary()
-        }
-    }
-
-    private func refreshDisplayedChargeToFullNowPresentation(
-        settingEnabled: Bool? = nil
-    ) {
-        let enabled = settingEnabled ?? settings.showsChargeToFullNowButton
-        let next = enabled ? chargeToFullNowPresentation : .hidden
-        if displayedChargeToFullNowPresentation != next {
-            displayedChargeToFullNowPresentation = next
-        }
-    }
-
     /// True when the battery page has something to show: a real battery, or a
     /// whole-machine power reading on a Mac that has none.
     private var canOpenBatteryPage: Bool {
@@ -1354,35 +1238,9 @@ final class StatusPanelViewModel: ObservableObject {
             batteryPower: store.powerSampling.batteryPower,
             showsPowerInfoBar: settings.showsBatteryPowerInfoBar,
             powerInfoBarIsLoading: !store.powerSampling.hasCompletedFirstRead,
-            localization: localization,
-            chargeToFullNow: displayedChargeToFullNowPresentation
+            localization: localization
         )
         if battery != next { battery = next }
-    }
-
-    private func updateChargeToFullNowDemand(
-        batterySectionVisible: Bool,
-        popoverVisible: Bool,
-        battery: BatteryStatus
-    ) {
-        guard isStarted, let chargeToFullNow else {
-            chargeToFullNowPresentation = .hidden
-            return
-        }
-        isUpdatingChargeDemand = true
-        defer { isUpdatingChargeDemand = false }
-        chargeToFullNow.update(
-            ChargeToFullNowDemand(
-                popoverVisible: popoverVisible,
-                batterySectionVisible: batterySectionVisible,
-                battery: battery
-            )
-        )
-        applyChargeToFullNowPresentation(
-            chargeToFullNow.presentation,
-            battery: battery,
-            percentage: battery.percentage
-        )
     }
 
     private func reconcileSourceSubscriptions(
@@ -1514,9 +1372,6 @@ final class StatusPanelViewModel: ObservableObject {
     }
 
     private func refreshAll() {
-        if showsLegacyChargeToFullButton != settings.showsLegacyChargeToFullButton {
-            showsLegacyChargeToFullButton = settings.showsLegacyChargeToFullButton
-        }
         applyCurrentSettingsSections()
         reconcileSourceSubscriptions()
         refreshPopupPanels()
@@ -1584,8 +1439,7 @@ final class StatusPanelViewModel: ObservableObject {
                 inputPower: store.powerSampling.inputPower,
                 batteryPower: store.powerSampling.batteryPower,
                 showsPowerInfoBar: settings.showsBatteryPowerInfoBar,
-                localization: localization,
-                chargeToFullNow: displayedChargeToFullNowPresentation
+                localization: localization
             )
             if battery != batteryState { battery = batteryState }
         }

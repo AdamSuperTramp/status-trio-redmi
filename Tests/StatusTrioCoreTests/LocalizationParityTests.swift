@@ -40,18 +40,8 @@ final class LocalizationParityTests: XCTestCase {
 
     func testPreviewDataEditActionIsModeNeutralInEveryLanguage() throws {
         let expectedByLanguage = [
-            "ar": "تعديل بيانات المعاينة…",
-            "de": "Vorschaudaten bearbeiten…",
             "en": "Edit Preview Data…",
-            "es": "Editar datos de vista previa…",
-            "fr": "Modifier les données de l’aperçu…",
-            "it": "Modifica dati di anteprima…",
-            "ja": "プレビューデータを編集…",
-            "ko": "미리보기 데이터 편집…",
-            "pt-BR": "Editar dados da prévia…",
-            "ru": "Изменить данные предпросмотра…",
             "zh-Hans": "编辑预览数据…",
-            "zh-Hant": "編輯預覽資料…"
         ]
         XCTAssertEqual(Set(expectedByLanguage.keys), Set(AppLanguage.allCases.map(\.rawValue)))
         for language in AppLanguage.allCases {
@@ -170,7 +160,6 @@ final class LocalizationParityTests: XCTestCase {
         let expectations: [(AppLanguage, String)] = [
             (.english, "free"),
             (.simplifiedChinese, "免费"),
-            (.traditionalChinese, "免費")
         ]
         for (language, marker) in expectations {
             let values = Dictionary(
@@ -186,51 +175,6 @@ final class LocalizationParityTests: XCTestCase {
                     "\(language.rawValue).lproj: \(key) must mention that the free version is enough"
                 )
             }
-        }
-    }
-
-    func testTelemetryConsentTranslationsArePresentInEveryLanguage() throws {
-        let keys = [
-            "settings.analytics.title",
-            "settings.analytics.description",
-            "settings.analytics.privacyDetails",
-            "onboarding.analytics.title",
-            "onboarding.analytics.description",
-            "onboarding.analytics.toggle"
-        ]
-
-        for language in AppLanguage.allCases {
-            let values = Dictionary(uniqueKeysWithValues: try entries(for: language).map { ($0.key, $0.value) })
-            for key in keys {
-                XCTAssertFalse(
-                    (values[key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                    "\(language.rawValue).lproj: \(key) is missing or empty"
-                )
-            }
-        }
-    }
-
-    func testTelemetryConsentControlAndPrivacyLinkUseTheirOwnCopy() throws {
-        let expected: [String: (toggle: String, privacy: String)] = [
-            "ar": ("مشاركة بيانات الاستخدام المجهولة", "التفاصيل"),
-            "de": ("Anonyme Nutzungsdaten teilen", "Datenschutzhinweise"),
-            "en": ("Share anonymous usage data", "Privacy details"),
-            "es": ("Compartir datos de uso anónimos", "Detalles de privacidad"),
-            "fr": ("Partager des données d’utilisation anonymes", "Détails sur la confidentialité"),
-            "it": ("Condividi dati di utilizzo anonimi", "Dettagli sulla privacy"),
-            "ja": ("匿名の利用状況データを共有", "プライバシーの詳細"),
-            "ko": ("익명 사용 데이터 공유", "개인정보 세부 정보"),
-            "pt-BR": ("Compartilhar dados de uso anônimos", "Detalhes de privacidade"),
-            "ru": ("Делиться анонимными данными об использовании", "Подробнее о конфиденциальности"),
-            "zh-Hans": ("分享匿名使用数据", "隐私详情"),
-            "zh-Hant": ("分享匿名使用資料", "隱私權詳細資料")
-        ]
-
-        for language in AppLanguage.allCases {
-            let values = Dictionary(uniqueKeysWithValues: try entries(for: language).map { ($0.key, $0.value) })
-            let copy = try XCTUnwrap(expected[language.rawValue])
-            XCTAssertEqual(values["onboarding.analytics.toggle"], copy.toggle, "\(language.rawValue) toggle copy")
-            XCTAssertEqual(values["settings.analytics.privacyDetails"], copy.privacy, "\(language.rawValue) privacy link copy")
         }
     }
 

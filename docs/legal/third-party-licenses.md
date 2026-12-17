@@ -16,9 +16,6 @@ verification in [`scripts/verify-mobile-battery-bundle.sh`](../../scripts/verify
 
 - Status Trio source, the `StatusTrio` app, and the Swift targets are
   Apache-2.0.
-- `Sources/PowerUIPrivateAPI` is a first-party wrapper written for Status Trio
-  and is covered by the project's Apache-2.0 license; it is not a separate
-  third-party component.
 - Including or linking a differently-licensed third-party component does not
   change the license of the Status Trio project as a whole.
 
@@ -26,14 +23,11 @@ verification in [`scripts/verify-mobile-battery-bundle.sh`](../../scripts/verify
 
 | Component | License | Where it ships | License text |
 | --- | --- | --- | --- |
-| Mobile battery helper dependencies (see table below) | Apache-2.0 / LGPL-2.1-or-later | `Status Trio.app/Contents/Frameworks/MobileBattery/` (dylibs); `Status Trio.app/Contents/Resources/MobileBatteryLicenses/` (licenses) | [`ThirdPartyNotices/`](../../Support/MobileBatteryHelper/ThirdPartyNotices/) and [`NOTICE.md`](../../Support/MobileBatteryHelper/ThirdPartyNotices/NOTICE.md) |
-| [Sparkle](https://github.com/sparkle-project/Sparkle) | MIT (plus bundled external licenses) | `Status Trio.app/Contents/Frameworks/Sparkle.framework` | Upstream `LICENSE` shipped inside `Sparkle.framework` |
-| [AirPodsAudioContext](https://github.com/lingyired/status-trio) (internal compatibility library, `Copyright (c) 2026 Raul`) | MIT | `Status Trio.app/Contents/Helpers/libAirPodsAudioContext.dylib` | [`Sources/AirPodsAudioContext/LICENSE`](../../Sources/AirPodsAudioContext/LICENSE); copied into the bundle as `Contents/Resources/AirPodsAudioContext-LICENSE` |
+| Mobile battery helper dependencies (see table below) | Apache-2.0 / LGPL-2.1-or-later | `Status Trio Redmi.app/Contents/Frameworks/MobileBattery/` (dylibs); `Status Trio Redmi.app/Contents/Resources/MobileBatteryLicenses/` (licenses) | [`ThirdPartyNotices/`](../../Support/MobileBatteryHelper/ThirdPartyNotices/) and [`NOTICE.md`](../../Support/MobileBatteryHelper/ThirdPartyNotices/NOTICE.md) |
+| [AirPodsAudioContext](https://github.com/lingyired/status-trio) (internal compatibility library, `Copyright (c) 2026 Raul`) | MIT | `Status Trio Redmi.app/Contents/Helpers/libAirPodsAudioContext.dylib` | [`Sources/AirPodsAudioContext/LICENSE`](../../Sources/AirPodsAudioContext/LICENSE); copied into the bundle as `Contents/Resources/AirPodsAudioContext-LICENSE` |
 | [DDCPrivateAPI](https://github.com/waydabber/AppleSiliconDDC)-derived helper | MIT (`Copyright (c) 2021 Istvan T.`) | Compiled into the app binary (source target) | [`Sources/DDCPrivateAPI/LICENSE-AppleSiliconDDC.txt`](../../Sources/DDCPrivateAPI/LICENSE-AppleSiliconDDC.txt) |
 
-The resolved Sparkle version is recorded in
-[`Package.resolved`](../../Package.resolved). The helper dependency versions are
-recorded in
+Mobile battery dependency versions are recorded in
 [`Support/mobile-battery-dependencies.json`](../../Support/mobile-battery-dependencies.json),
 which is the single source of truth for that graph.
 
@@ -72,7 +66,6 @@ per-file license declarations.
   upstream commits above. [`scripts/prepare-mobile-battery-sources.sh`](../../scripts/prepare-mobile-battery-sources.sh)
   checks out each recorded commit, verifies `HEAD` equality, and no source
   patches are applied.
-- **Sparkle** — the upstream release framework, used **unmodified**.
 - **AirPodsAudioContext** — the internal compatibility library shipped as-is,
   under its own MIT license.
 - **DDCPrivateAPI** — a vendored MIT-licensed source component; its original
@@ -90,7 +83,6 @@ LGPL.
   copied into the app at `Contents/Resources/MobileBatteryLicenses/`, together
   with [`NOTICE.md`](../../Support/MobileBatteryHelper/ThirdPartyNotices/NOTICE.md)
   and `dependencies.json`.
-- Sparkle: the `LICENSE` file inside `Sparkle.framework`.
 - AirPodsAudioContext: bundled as `Contents/Resources/AirPodsAudioContext-LICENSE`.
 - DDCPrivateAPI: [`Sources/DDCPrivateAPI/LICENSE-AppleSiliconDDC.txt`](../../Sources/DDCPrivateAPI/LICENSE-AppleSiliconDDC.txt).
 
@@ -100,9 +92,6 @@ LGPL.
   exact commit in the generated table above.
   [`scripts/build-mobile-battery-helper.sh`](../../scripts/build-mobile-battery-helper.sh)
   does this automatically from the manifest.
-- **Sparkle** — clone <https://github.com/sparkle-project/Sparkle> at the version
-  resolved in [`Package.resolved`](../../Package.resolved) (or run
-  `swift package resolve`).
 - **AirPodsAudioContext / DDCPrivateAPI** — the corresponding source is in this
   repository under [`Sources/AirPodsAudioContext`](../../Sources/AirPodsAudioContext)
   and [`Sources/DDCPrivateAPI`](../../Sources/DDCPrivateAPI).

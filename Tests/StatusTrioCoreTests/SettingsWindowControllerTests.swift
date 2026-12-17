@@ -38,8 +38,8 @@ final class SettingsWindowControllerTests: VisibleUITestCase {
         XCTAssertTrue(window.isVisible)
         XCTAssertEqual(activationApplication.policies, [.regular])
 
-        localization.setPreference(.language(.german))
-        XCTAssertEqual(window.title, "Einstellungen")
+        localization.setPreference(.language(.simplifiedChinese))
+        XCTAssertEqual(window.title, "设置")
 
         controller.show()
         XCTAssertTrue(controller.window === window)

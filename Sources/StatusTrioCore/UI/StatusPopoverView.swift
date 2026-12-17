@@ -11,11 +11,6 @@ struct StatusPopoverView: View {
 
     @ObservedObject var panel: StatusPanelViewModel
     /// Legacy charge limit for the battery details page; nil in previews/tests.
-    var legacyChargeLimit: LegacyChargeLimitController? = nil
-    /// Observed so the Low Power Mode control appears the moment the helper is
-    /// approved — reading `.isReady` off the shared manager without observing
-    /// it left the control invisible until the popover was recreated.
-    @ObservedObject private var helper: PrivilegedHelperManager = .shared
     let scrollTargets: PopoverScrollTargets
     /// The panel window's current height budget (#237). The content caps and
     /// scrolls itself at the same number the window uses, so the two never
@@ -123,17 +118,11 @@ struct StatusPopoverView: View {
                     onCopyValue: { copyValue($0) },
                     onAppear: { panel.actions.batteryDetailsAppeared() },
                     lowPowerMode: panel.store.lowPowerMode,
-                    showsLowPowerControl: panel.settings.controlsLowPowerMode
-                        && helper.isReady,
+                    showsLowPowerControl: false,
                     highPowerMode: panel.store.highPowerMode,
-                    showsHighPowerControl: panel.settings.controlsLowPowerMode
-                        && helper.isReady,
+                    showsHighPowerControl: false,
                     isConnectedToPower:
-                        panel.store.popupSnapshot.battery.isConnectedToPower,
-                    chargeToFullNow: panel.displayedChargeToFullNowPresentation,
-                    onChargeToFullNow: { panel.actions.requestChargeToFullNow() },
-                    legacyChargeLimit: legacyChargeLimit,
-                    showsLegacyChargeFullButton: panel.showsLegacyChargeToFullButton
+                        panel.store.popupSnapshot.battery.isConnectedToPower
                 )
             case .bluetooth:
                 BluetoothDetailsView(
@@ -241,11 +230,11 @@ struct StatusPopoverView: View {
             // Drop the whole grid when the user turned every action off, or
             // when the only enabled actions cannot be backed by this Mac.
             return QuickActionTilePresentation.hasVisibleAction(
-                actions: panel.settings.quickActionIDs,
+                actions: panel.settings.quickActionIDs.filter { $0.availableWithoutHelper },
                 control: panel.store.sleepControl,
                 lowPowerMode: panel.store.lowPowerMode,
                 highPowerMode: panel.store.highPowerMode,
-                controlsLowPowerMode: panel.settings.controlsLowPowerMode
+                controlsLowPowerMode: false
             )
         }
     }
@@ -260,16 +249,9 @@ struct StatusPopoverView: View {
                 onOpenBatteryDetails: { panel.showBatteryPage() },
                 onOpenBatterySettings: openBatterySettings,
                 lowPowerMode: panel.store.lowPowerMode,
-                showsLowPowerToggle: panel.settings.controlsLowPowerMode
-                    && panel.settings.showsBatteryPowerModeButtons,
+                showsLowPowerToggle: false,
                 highPowerMode: panel.store.highPowerMode,
-                isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower,
-                chargeToFullNow: panel.displayedChargeToFullNowPresentation,
-                onChargeToFullNow: {
-                    panel.actions.requestChargeToFullNow()
-                },
-                legacyChargeAction: legacyChargeLimit,
-                showsLegacyChargeFullButton: panel.showsLegacyChargeToFullButton
+                isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower
             )
         case .quickActions:
             QuickActionsCardView(
@@ -279,11 +261,11 @@ struct StatusPopoverView: View {
                 appearance: panel.store.appearance,
                 nightShift: panel.store.nightShift,
                 sessionActions: panel.store.sessionActions,
-                actions: panel.settings.quickActionIDs,
+                actions: panel.settings.quickActionIDs.filter { $0.availableWithoutHelper },
                 columns: panel.settings.quickActionColumns,
                 tileHeight: panel.settings.quickActionTileHeight,
-                controlsLowPowerMode: panel.settings.controlsLowPowerMode,
-                helperIsReady: helper.isReady,
+                controlsLowPowerMode: false,
+                helperIsReady: false,
                 isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower
             )
         case .network:

@@ -217,7 +217,7 @@ final class SettingsCopyLayoutTests: XCTestCase {
                 "missing bundle for \(language.rawValue)"
             )
             let layoutDirection: LayoutDirection =
-                language == .arabic ? .rightToLeft : .leftToRight
+                language.layoutDirection
             for (titleKey, descriptionKey) in probes {
                 let title = bundle.localizedString(
                     forKey: titleKey.rawValue,

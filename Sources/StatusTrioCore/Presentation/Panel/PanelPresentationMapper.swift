@@ -10,8 +10,7 @@ enum PanelPresentationMapper {
         showsPowerInfoBar: Bool = false,
         powerInfoBarIsLoading: Bool = false,
         now: Date = Date(),
-        localization: Localization,
-        chargeToFullNow: ChargeToFullNowPresentation = .hidden
+        localization: Localization
     ) -> PanelSummaryState {
         let title = batteryTitle(
             status,
@@ -21,8 +20,7 @@ enum PanelPresentationMapper {
         )
         let subtitle = batterySubtitle(
             status,
-            localization: localization,
-            chargeToFullNow: chargeToFullNow
+            localization: localization
         )
         // A Mac with no battery can still open the page when the runtime shows
         // that it has a usable whole-machine power reading.
@@ -311,16 +309,11 @@ enum PanelPresentationMapper {
     /// IOKit's time-to-full estimate targets 100%. When macOS holds the battery
     /// at a lower charge limit, the system's own estimate targets that limit, so
     /// scale the remaining energy to the remaining percentage up to the limit.
-    /// Charge to Full Now overrides the limit, so it keeps the 100% target.
     static func chargeTimeEstimate(
-        _ battery: BatteryStatus,
-        chargeToFullNow: ChargeToFullNowPresentation
+        _ battery: BatteryStatus
     ) -> (minutes: Int?, targetPercent: Int?) {
         let raw = battery.timeToFullChargeMinutes
         guard let raw, raw > 0 else { return (raw, nil) }
-        if chargeToFullNow.isChargingToFull || chargeToFullNow.isApplying {
-            return (raw, nil)
-        }
         guard let limit = battery.chargeLimitPercent,
               (1..<100).contains(limit) else { return (raw, nil) }
         let current = battery.rawPercentage.map { min(100, max(0, $0)) }
@@ -356,8 +349,7 @@ enum PanelPresentationMapper {
 
     static func batterySubtitle(
         _ battery: BatteryStatus,
-        localization: Localization,
-        chargeToFullNow: ChargeToFullNowPresentation = .hidden
+        localization: Localization
     ) -> String {
         if !battery.isPresent {
             return localization.string(.batteryStateNotPresent)
@@ -380,34 +372,13 @@ enum PanelPresentationMapper {
             // A known estimate always wins, including while Charge to Full Now
             // is running; the click only supplies a placeholder until then.
             let estimate = chargeTimeEstimate(
-                battery,
-                chargeToFullNow: chargeToFullNow
+                battery
             )
             return batteryTimeToFullText(
                 minutes: estimate.minutes,
                 targetPercent: estimate.targetPercent,
                 localization: localization
             )
-        }
-        // The system can report "connected" for a while after the click because
-        // its charging flag trails the actual charge pulse. Show the time-to-full
-        // placeholder immediately instead of leaving the row on "Connected to
-        // power"; once a real estimate arrives the branch above takes over.
-        // The charge placeholder only makes sense while the Mac is actually on
-        // power. A session can outlive the adapter (the user unplugs mid-charge),
-        // so never let it keep claiming a charging state on battery.
-        if battery.isConnectedToPower {
-            switch chargeToFullNow {
-            case .applying, .chargingToFull, .chargingToFullWithoutCancel,
-                 .cancelling:
-                return localization.string(.batteryStateCalculatingTimeToFull)
-            case .hidden,
-                 .available,
-                 .failed,
-                 .unavailable,
-                 .cancelFailed:
-                break
-            }
         }
         let runtime = batteryRuntimeText(battery, localization: localization)
         if battery.isLowPowerMode {

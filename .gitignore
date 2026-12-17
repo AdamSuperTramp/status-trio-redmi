@@ -26,17 +26,14 @@ dist-dev/
 artifacts/
 ISSUE30-WORK-LEDGER.md
 
-# Per-worktree development test profile (local, not committed). See
-# .dev-profile.example.json and .agents/skills/status-trio-settings/.
+# Historical local development preferences.
 .dev-profile.json
 
 # Harness-specific skill symlinks
 .claude/
 
 # Local Redmi builds: never publish SDK binaries, personal prefs or pairings.
-/Vendor/Sparkle/*
-!/Vendor/Sparkle/Package.swift
-!/Vendor/Sparkle/LICENSE
+/Vendor/
 /.state/
 /.local/
 .env

@@ -4,13 +4,11 @@ import XCTest
 final class MenuBarRightClickRouterTests: XCTestCase {
     private func availability(
         lowPowerMode: Bool = true,
-        chargeToFullNow: Bool = true,
         mute: Bool = true,
         wifi: Bool = true
     ) -> MenuBarQuickActionAvailability {
         MenuBarQuickActionAvailability(
             lowPowerMode: lowPowerMode,
-            chargeToFullNow: chargeToFullNow,
             mute: mute,
             wifi: wifi
         )
@@ -19,16 +17,13 @@ final class MenuBarRightClickRouterTests: XCTestCase {
     private var allAvailability: [MenuBarQuickActionAvailability] {
         var result: [MenuBarQuickActionAvailability] = []
         for lowPower in [false, true] {
-            for charge in [false, true] {
-                for mute in [false, true] {
-                    for wifi in [false, true] {
-                        result.append(availability(
-                            lowPowerMode: lowPower,
-                            chargeToFullNow: charge,
-                            mute: mute,
-                            wifi: wifi
-                        ))
-                    }
+            for mute in [false, true] {
+                for wifi in [false, true] {
+                    result.append(availability(
+                        lowPowerMode: lowPower,
+                        mute: mute,
+                        wifi: wifi
+                    ))
                 }
             }
         }
@@ -38,7 +33,6 @@ final class MenuBarRightClickRouterTests: XCTestCase {
     /// The capability-gated actions and the outcome each maps to when available.
     private let capabilityActions: [(MenuBarRightClickAction, MenuBarRightClickOutcome)] = [
         (.toggleLowPowerMode, .toggleLowPowerMode),
-        (.chargeToFullNow, .toggleChargeToFullNow),
         (.toggleMute, .toggleMute),
         (.toggleWiFi, .toggleWiFi)
     ]
@@ -75,7 +69,6 @@ final class MenuBarRightClickRouterTests: XCTestCase {
     func testCapabilityActionsFallBackToContextMenuWhenUnavailable() {
         let unavailable = availability(
             lowPowerMode: false,
-            chargeToFullNow: false,
             mute: false,
             wifi: false
         )
@@ -91,7 +84,6 @@ final class MenuBarRightClickRouterTests: XCTestCase {
     func testAlwaysAvailableActionsNeverFallBack() {
         let unavailable = availability(
             lowPowerMode: false,
-            chargeToFullNow: false,
             mute: false,
             wifi: false
         )
@@ -107,7 +99,6 @@ final class MenuBarRightClickRouterTests: XCTestCase {
     func testOneUnavailableCapabilityOnlyGatesItsOwnAction() {
         let availability = availability(
             lowPowerMode: false,
-            chargeToFullNow: true,
             mute: true,
             wifi: true
         )
@@ -135,7 +126,6 @@ final class MenuBarRightClickRouterTests: XCTestCase {
             [
                 "contextMenu",
                 "toggleLowPowerMode",
-                "chargeToFullNow",
                 "toggleMute",
                 "toggleWiFi",
                 "refreshStatus",

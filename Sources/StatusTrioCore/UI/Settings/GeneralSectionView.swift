@@ -8,7 +8,6 @@ struct GeneralSectionView: View {
     /// Used only to report which quick actions are available right now. Optional
     /// so previews/tests can render the pane without the full app graph.
     var statusStore: SystemStatusStore? = nil
-    var chargeToFullNow: ChargeToFullNowController? = nil
     /// The Settings root supplies its stable session. Standalone panes own a local fallback.
     @StateObject private var transferSession: SettingsTransferSession
     /// Development-only window-size reset, supplied by the Settings window.
@@ -19,7 +18,6 @@ struct GeneralSectionView: View {
         localization: Localization,
         globalShortcutController: GlobalShortcutController? = nil,
         statusStore: SystemStatusStore? = nil,
-        chargeToFullNow: ChargeToFullNowController? = nil,
         transferSession: SettingsTransferSession? = nil,
         onResetWindowSize: @escaping () -> Void = {}
     ) {
@@ -27,7 +25,6 @@ struct GeneralSectionView: View {
         self.localization = localization
         self.globalShortcutController = globalShortcutController
         self.statusStore = statusStore
-        self.chargeToFullNow = chargeToFullNow
         self.onResetWindowSize = onResetWindowSize
         _transferSession = StateObject(wrappedValue: transferSession ?? SettingsTransferSession(
             store: store, localization: localization
@@ -35,8 +32,6 @@ struct GeneralSectionView: View {
     }
 
     @ObservedObject private var launchAtLogin: LaunchAtLoginManager = .shared
-    @ObservedObject private var updaterManager: UpdaterManager = .shared
-    @ObservedObject private var helper: PrivilegedHelperManager = .shared
     /// Quick-action availability only. The page used to inherit these updates
     /// from the Settings root's whole-store observation; now it subscribes to
     /// exactly the two values the picker reads.
@@ -54,10 +49,6 @@ struct GeneralSectionView: View {
                 session: transferSession,
                 localization: localization
             )
-            analyticsGroup
-            if updaterManager.canCheckForUpdates {
-                updatesGroup
-            }
         }
         .onAppear {
             launchAtLogin.refresh()
@@ -196,8 +187,7 @@ struct GeneralSectionView: View {
 
     private var rightClickActionAvailability: MenuBarQuickActionAvailability {
         MenuBarQuickActionAvailability(
-            lowPowerMode: store.controlsLowPowerMode && helper.isReady,
-            chargeToFullNow: chargeToFullNow?.isSettingAvailable ?? false,
+            lowPowerMode: false,
             mute: canMute,
             wifi: wifiAvailable
         )
@@ -216,9 +206,12 @@ struct GeneralSectionView: View {
             ) {
                 Picker(
                     localization.string(.menuBarRightClickAction),
-                    selection: $store.menuBarRightClickAction
+                    selection: Binding(
+                        get: { store.menuBarRightClickAction == .toggleLowPowerMode ? .contextMenu : store.menuBarRightClickAction },
+                        set: { store.menuBarRightClickAction = $0 }
+                    )
                 ) {
-                    ForEach(MenuBarRightClickAction.allCases) { action in
+                    ForEach(MenuBarRightClickAction.allCases.filter { $0 != .toggleLowPowerMode }) { action in
                         Text(localization.string(action.titleKey)).tag(action)
                     }
                 }
@@ -232,39 +225,4 @@ struct GeneralSectionView: View {
         }
     }
 
-    private var updatesGroup: some View {
-        SettingsGroup(localization.string(.settingsUpdatesTitle)) {
-            SettingsToggleRow(
-                symbol: "arrow.triangle.2.circlepath",
-                tint: .green,
-                title: localization.string(.settingsUpdatesAutomatic),
-                isOn: updaterManager.automaticallyChecksForUpdatesBinding
-            )
-        }
-    }
-
-    private var analyticsGroup: some View {
-        SettingsGroup(localization.string(.settingsAnalyticsTitle)) {
-            SettingsToggleRow(
-                symbol: "chart.bar.xaxis",
-                tint: .purple,
-                title: localization.string(.onboardingAnalyticsToggle),
-                subtitle: localization.string(.settingsAnalyticsDescription),
-                isOn: Binding(
-                    get: { store.sharesAnonymousAnalytics },
-                    set: { store.setSharesAnonymousAnalytics($0) }
-                )
-            )
-
-            SettingsDivider()
-
-            Link(
-                localization.string(.settingsAnalyticsPrivacyDetails),
-                destination: URL(string: "https://github.com/lingyired/status-trio/blob/main/docs/privacy-telemetry.md")!
-            )
-            .font(.system(size: 11))
-            .padding(.horizontal, SettingsMetrics.rowPaddingH)
-            .padding(.vertical, 9)
-        }
-    }
 }

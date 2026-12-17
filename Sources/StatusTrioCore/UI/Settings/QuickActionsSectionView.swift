@@ -1,20 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// One helper state vocabulary for both Settings surfaces. The battery page
-/// already reports an unusable helper as "无法连接或尚未验证"; the quick-actions
-/// page must not keep showing a healthy lock and an install hint in that case.
-enum KeepAwakeHelperStatus {
-    static func textKey(isAvailable: Bool, isReady: Bool) -> LocalizationKey {
-        guard isAvailable else { return .lowPowerModeHelperUnavailable }
-        return isReady ? .settingsKeepAwakeHelperReady : .settingsKeepAwakeHelperHint
-    }
-
-    static func symbolName(isAvailable: Bool) -> String {
-        isAvailable ? "lock.shield" : "exclamationmark.triangle.fill"
-    }
-}
-
 /// Settings → 快捷操作 (#395).
 ///
 /// The page is the single management surface for the status panel's grid: the
@@ -24,7 +10,6 @@ enum KeepAwakeHelperStatus {
 /// arrangement.
 struct QuickActionsSectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject private var helper: PrivilegedHelperManager = .shared
     @EnvironmentObject private var localization: Localization
 
     private var sectionEnabled: Bool {
@@ -35,9 +20,7 @@ struct QuickActionsSectionView: View {
         SettingsPage {
             panelGroup
             actionsGroup
-            lidOptionsGroup
         }
-        .onAppear { helper.refreshForApprovalSettings() }
     }
 
     // MARK: - Panel section
@@ -108,11 +91,15 @@ struct QuickActionsSectionView: View {
         ) {
             SettingsCustomRow {
                 List {
-                    ForEach(store.quickActionOrder) { action in
+                    ForEach(visibleOrder) { action in
                         actionRow(action)
                     }
                     .onMove { source, destination in
-                        store.moveQuickActions(fromOffsets: source, toOffset: destination)
+                        let order = store.quickActionOrder
+                        let indices = order.indices.filter { order[$0].availableWithoutHelper }
+                        let offsets = IndexSet(source.map { indices[$0] })
+                        let target = destination == indices.count ? order.count : indices[destination]
+                        store.moveQuickActions(fromOffsets: offsets, toOffset: target)
                     }
                 }
                 .listStyle(.inset)
@@ -155,73 +142,12 @@ struct QuickActionsSectionView: View {
         .padding(.vertical, 3)
     }
 
+    private var visibleOrder: [QuickActionID] {
+        store.quickActionOrder.filter { $0.availableWithoutHelper }
+    }
+
     private var actionListHeight: CGFloat {
-        min(max(CGFloat(store.quickActionOrder.count) * 32 + 12, 48), 280)
+        min(max(CGFloat(visibleOrder.count) * 32 + 12, 48), 280)
     }
 
-    // MARK: - Lid-sleep options and helper
-
-    private var lidOptionsGroup: some View {
-        SettingsGroup(
-            localization.string(.quickActionsLidSleep),
-            footnote: localization.string(.settingsKeepAwakeOnlyLid)
-        ) {
-            SettingsToggleRow(
-                symbol: "powerplug",
-                tint: .green,
-                title: localization.string(.settingsKeepAwakeAllowBattery),
-                isOn: $store.allowLidSleepOnBattery
-            )
-            SettingsToggleRow(
-                symbol: "laptopcomputer",
-                tint: .blue,
-                title: localization.string(.settingsKeepAwakeTurnOffBuiltinDisplay),
-                subtitle: localization.string(.settingsKeepAwakeTurnOffBuiltinDisplayDescription),
-                isOn: $store.turnsOffBuiltinDisplayOnLidClose
-            )
-            SettingsToggleRow(
-                symbol: "battery.25",
-                tint: .orange,
-                title: localization.string(.settingsKeepAwakeAutoOff),
-                subtitle: localization.string(.settingsKeepAwakeAutoOffDescription),
-                isOn: $store.autoDisableLidSleepOnLowBattery
-            )
-            SettingsDivider()
-            helperStatus
-        }
-    }
-
-    @ViewBuilder
-    private var helperStatus: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Image(systemName: KeepAwakeHelperStatus.symbolName(isAvailable: helper.isAvailable))
-                    .foregroundStyle(helper.isAvailable ? Color.green : Color.orange)
-                Text(localization.string(.settingsKeepAwakeHelper))
-                    .font(.callout)
-            }
-            Text(localization.string(
-                KeepAwakeHelperStatus.textKey(isAvailable: helper.isAvailable, isReady: helper.isReady)
-            ))
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            if helper.requiresApproval {
-                Button {
-                    helper.openLoginItemsSettings()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                        Text(localization.string(.lowPowerModeRequiresApproval))
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, SettingsMetrics.rowPaddingH)
-        .padding(.vertical, 10)
-    }
 }

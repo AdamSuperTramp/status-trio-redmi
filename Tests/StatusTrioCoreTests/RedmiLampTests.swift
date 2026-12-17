@@ -65,6 +65,12 @@ extension RedmiLampTests {
         for value in 6...13 { model.edit(coalesce: true) { $0.level = value } }
         #expect(model.state?.level == 13)
         model.flush()
+        // Wait for the asynchronous request to reach the log, then watch
+        // beyond the debounce interval for an accidental second write.
+        let deadline = ContinuousClock.now + .seconds(2)
+        while await log.levels.isEmpty, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         try await Task.sleep(for: .milliseconds(150))
         let levels = await log.levels
         #expect(levels == [13])

@@ -240,3 +240,9 @@ enum QuickActionConfiguration {
         return order
     }
 }
+
+extension QuickActionID {
+    var availableWithoutHelper: Bool {
+        self != .lidSleepOff && self != .lowPowerMode && self != .highPowerMode
+    }
+}

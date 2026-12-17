@@ -1,5 +1,4 @@
 import Foundation
-import PowerHelperProtocol
 
 /// Read-only High Power Mode state from `pmset`. The details page only needs
 /// the system's answer; the privileged helper stays responsible for writes.

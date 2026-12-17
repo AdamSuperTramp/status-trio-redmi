@@ -20,7 +20,6 @@ public func runStatusTrioApplication() {
 public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var environment: AppEnvironment?
     private var singleInstanceGuard: SingleInstanceGuard?
-    private let updaterManager = UpdaterManager.shared
 
     public override init() {
         super.init()
@@ -54,7 +53,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let environment = AppEnvironment.live(backgroundUITesting: backgroundUITesting)
         self.environment = environment
         environment.start()
-        updaterManager.start(activationPolicy: environment.activationPolicy)
         if !backgroundUITesting.isEnabled {
             // Warm the summary panel's first SwiftUI layout while the user is
             // not looking, so the first click is not the one paying for it.

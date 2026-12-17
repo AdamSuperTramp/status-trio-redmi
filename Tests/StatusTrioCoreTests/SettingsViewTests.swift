@@ -6,19 +6,6 @@ import XCTest
 
 @MainActor
 final class SettingsViewTests: XCTestCase {
-    func testKeepAwakeHelperStatusMatchesBatteryWhenHelperUnavailable() {
-        XCTAssertEqual(KeepAwakeHelperStatus.textKey(isAvailable: false, isReady: false),
-                       .lowPowerModeHelperUnavailable)
-        XCTAssertEqual(KeepAwakeHelperStatus.textKey(isAvailable: false, isReady: true),
-                       .lowPowerModeHelperUnavailable)
-        XCTAssertEqual(KeepAwakeHelperStatus.textKey(isAvailable: true, isReady: true),
-                       .settingsKeepAwakeHelperReady)
-        XCTAssertEqual(KeepAwakeHelperStatus.textKey(isAvailable: true, isReady: false),
-                       .settingsKeepAwakeHelperHint)
-        XCTAssertEqual(KeepAwakeHelperStatus.symbolName(isAvailable: false), "exclamationmark.triangle.fill")
-        XCTAssertEqual(KeepAwakeHelperStatus.symbolName(isAvailable: true), "lock.shield")
-    }
-
     func testPanelDetailCopyMatchesTheSideBySideBehaviour() throws {
         let suite = "SettingsViewTests.panelDetailCopy.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -931,45 +918,6 @@ final class SettingsViewTests: XCTestCase {
 
     /// Every hidden reason must reach a real translated sentence, not the raw
     /// key, so the settings hint never shows `settings.battery…` to a user.
-    func testChargeToFullNowHiddenReasonTextIsLocalizedForEveryReason() {
-        let suite = makeSuite()
-        defer { clear(suite) }
-        let localization = Localization(
-            defaults: suite.defaults,
-            preferredLanguages: ["zh-Hans"]
-        )
-
-        let reasons: [ChargeToFullNowHiddenReason] = [
-            .unsupportedSystem,
-            .unsupportedArchitecture,
-            .frameworkUnavailable,
-            .apiUnavailable,
-            .mclUnsupported,
-            .noBattery,
-            .batterySectionHidden,
-            .disconnectedFromPower,
-            .fullyCharged,
-            .stateReadFailed,
-            .noActiveChargeLimit,
-            .unrecognizedChargeLimitState
-        ]
-
-        for reason in reasons {
-            let text = ChargeToFullNowHiddenReasonText.text(
-                for: reason,
-                localization: localization
-            )
-            XCTAssertFalse(text.isEmpty, "\(reason) produced empty text")
-            XCTAssertFalse(
-                text.hasPrefix("settings.battery"),
-                "\(reason) fell back to its raw key"
-            )
-            XCTAssertTrue(
-                text.hasPrefix("按钮未显示："),
-                "\(reason) lost the Chinese prefix"
-            )
-        }
-    }
 }
 
 @MainActor

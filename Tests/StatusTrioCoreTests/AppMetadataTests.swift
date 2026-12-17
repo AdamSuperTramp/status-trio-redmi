@@ -99,12 +99,9 @@ final class AppMetadataTests: XCTestCase {
 
     func testProjectHomepageURL() {
         XCTAssertEqual(
-            AppMetadata.projectHomepageURL.absoluteString,
-            "https://statustrio.lingai.net/"
+            AppMetadata.repositoryURL.absoluteString,
+            "https://github.com/AdamSuperTramp/status-trio-redmi"
         )
     }
 
-    func testGitHubMarkLoadsFromResourceBundle() {
-        XCTAssertNotNil(AboutIcon.githubMark)
-    }
 }

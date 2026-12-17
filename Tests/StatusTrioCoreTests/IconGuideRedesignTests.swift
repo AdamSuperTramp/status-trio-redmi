@@ -444,27 +444,6 @@ final class IconGuideRedesignTests: XCTestCase {
             )
         }
 
-        // Consent already recorded: neither page renders the card, so both
-        // pages settle to the same height in every language.
-        let consentedName = "IconGuideRedesignTests.consent.\(UUID().uuidString)"
-        let consentedDefaults = UserDefaults(suiteName: consentedName)!
-        defer { consentedDefaults.removeTestSuite(named: consentedName) }
-        let consented = SettingsStore(defaults: consentedDefaults)
-        consented.completeTelemetryConsent(sharesAnalytics: false)
-        for language in AppLanguage.allCases {
-            let anatomy = preferredHeight(
-                of: .anatomy,
-                language: language,
-                settings: consented,
-                defaults: consentedDefaults
-            )
-            let states = preferredHeight(
-                of: .states,
-                language: language,
-                settings: consented,
-                defaults: consentedDefaults
-            )
-        }
     }
 
     func testFooterPrimaryActionStaysAnchoredToContentBottom() throws {

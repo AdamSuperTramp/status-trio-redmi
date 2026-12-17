@@ -2,7 +2,6 @@ import AppKit
 import SwiftUI
 
 struct AboutSectionView: View {
-    @ObservedObject private var updaterManager: UpdaterManager = .shared
     @EnvironmentObject private var localization: Localization
 
     var body: some View {
@@ -63,100 +62,11 @@ struct AboutSectionView: View {
 
                     SettingsDivider(inset: 0)
 
-                    AboutActionsView(
-                        canCheckForUpdates: updaterManager.canCheckForUpdates,
-                        onCheckForUpdates: { updaterManager.checkForUpdates(preference: .githubFirst) },
-                        onCheckViaGitee: { updaterManager.checkForUpdates(preference: .giteeFirst) }
-                    )
+                    Link(localization.string(.settingsAboutRepository), destination: AppMetadata.repositoryURL)
                 }
                 .padding(.horizontal, SettingsMetrics.rowPaddingH)
                 .padding(.vertical, 14)
             }
-
-            SettingsGroup(localization.string(.settingsAboutSocialTitle)) {
-                AboutSocialLinksView()
-                    .padding(.horizontal, SettingsMetrics.rowPaddingH)
-                    .padding(.vertical, 12)
-            }
-
-            if localization.resolvedLanguage.isChinese {
-                SettingsGroup(localization.string(.settingsAboutDonateTitle)) {
-                    AboutDonateView()
-                        .padding(.horizontal, SettingsMetrics.rowPaddingH)
-                        .padding(.vertical, 12)
-                }
-            }
-
-            if localization.resolvedLanguage.isChinese {
-                SettingsGroup(localization.string(.settingsAboutCommunityTitle)) {
-                    AboutCommunityView()
-                }
-            }
-
-            SettingsGroup(localization.string(.settingsAboutMoreAppsTitle)) {
-                AboutMoreAppsView()
-            }
         }
-    }
-}
-
-struct AboutActionsView: View {
-    @EnvironmentObject private var localization: Localization
-
-    let canCheckForUpdates: Bool
-    let onCheckForUpdates: () -> Void
-    var onCheckViaGitee: () -> Void = {}
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            WrappingHStack(spacing: 8, rowSpacing: 8) {
-                Link(destination: AppMetadata.repositoryURL) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "star.fill")
-                            .foregroundStyle(.yellow)
-                        Text(localization.string(.settingsAboutStarOnGitHub))
-                    }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-
-                Link(destination: AppMetadata.projectHomepageURL) {
-                    Label(localization.string(.settingsAboutProject), systemImage: "globe")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-
-                Link(destination: AppMetadata.repositoryURL) {
-                    Label(localization.string(.settingsAboutRepository), systemImage: "link")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-
-                Link(destination: AppMetadata.authorURL) {
-                    Label(AppMetadata.authorName, systemImage: "person.crop.circle")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            if canCheckForUpdates {
-                HStack(spacing: 8) {
-                    Button(localization.string(.settingsUpdatesCheck)) {
-                        onCheckForUpdates()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-
-                    Button(localization.string(.settingsUpdatesCheckViaGitee)) {
-                        onCheckViaGitee()
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
-                .frame(height: 22)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

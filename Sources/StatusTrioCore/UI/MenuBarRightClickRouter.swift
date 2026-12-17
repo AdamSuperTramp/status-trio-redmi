@@ -6,7 +6,6 @@ import Foundation
 enum MenuBarRightClickOutcome: Equatable {
     case showContextMenu
     case toggleLowPowerMode
-    case toggleChargeToFullNow
     case toggleMute
     case toggleWiFi
     case refreshStatus
@@ -21,7 +20,6 @@ enum MenuBarRightClickOutcome: Equatable {
 /// Each flag is resolved by the caller from the owning subsystem so the router
 /// itself stays free of AppKit/state dependencies:
 /// - `lowPowerMode`: privileged helper ready and the feature opted in.
-/// - `chargeToFullNow`: the charge-to-full capability is supported on this Mac.
 /// - `mute`: the current output device can be muted.
 /// - `wifi`: a Wi-Fi interface exists (the radio can be toggled).
 ///
@@ -29,7 +27,6 @@ enum MenuBarRightClickOutcome: Equatable {
 /// available; they have no runtime precondition to check.
 struct MenuBarQuickActionAvailability: Equatable {
     var lowPowerMode: Bool
-    var chargeToFullNow: Bool
     var mute: Bool
     var wifi: Bool
 
@@ -40,7 +37,6 @@ struct MenuBarQuickActionAvailability: Equatable {
              .openBatterySettings, .openSoundSettings:
             true
         case .toggleLowPowerMode: lowPowerMode
-        case .chargeToFullNow: chargeToFullNow
         case .toggleMute: mute
         case .toggleWiFi: wifi
         }
@@ -61,7 +57,6 @@ enum MenuBarRightClickRouter {
         switch action {
         case .contextMenu: return .showContextMenu
         case .toggleLowPowerMode: return .toggleLowPowerMode
-        case .chargeToFullNow: return .toggleChargeToFullNow
         case .toggleMute: return .toggleMute
         case .toggleWiFi: return .toggleWiFi
         case .refreshStatus: return .refreshStatus

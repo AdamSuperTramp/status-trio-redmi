@@ -114,8 +114,6 @@ final class StatusBarController: NSObject {
     private let panelActions: StatusPanelActions
     /// Retained so the right-click quick action can reuse the same
     /// charge-to-full start/cancel path the panel button uses.
-    private let chargeToFullNow: ChargeToFullNowController?
-    private let legacyChargeLimit: LegacyChargeLimitController?
     private let panelViewModel: StatusPanelViewModel
     private let iconPresentation: IconPresentationViewModel
     private let localization: Localization
@@ -146,7 +144,6 @@ final class StatusBarController: NSObject {
     private var reduceTransparencyCancellable: AnyCancellable?
     /// Issue #406: forces the user's appearance on the two panel windows only.
     private var appAppearance: AppWindowAppearance?
-    private var lidPolicyCancellables: Set<AnyCancellable> = []
     private var hoverPreferenceCancellable: AnyCancellable?
     /// Issue #355: whether hover-to-show is active. Off unless the user opts in.
     private var isHoverPresentationEnabled = false
@@ -357,22 +354,17 @@ final class StatusBarController: NSObject {
             )
         },
         inputSourceController: InputSourceController? = nil,
-        chargeToFullNow: ChargeToFullNowController? = nil,
-        legacyChargeLimit: LegacyChargeLimitController? = nil,
         appearanceProvider: (@MainActor () -> NSAppearance)? = nil
     ) {
         self.appearanceProvider = appearanceProvider
         self.store = store
         self.settings = settings
-        self.chargeToFullNow = chargeToFullNow
-        self.legacyChargeLimit = legacyChargeLimit
         let resolvedInputSourceController = inputSourceController ?? InputSourceController()
         self.inputSourceController = resolvedInputSourceController
         let panelActions = StatusPanelActions(
             store: store,
             settings: settings,
-            inputSourceController: resolvedInputSourceController,
-            chargeToFullNow: chargeToFullNow
+            inputSourceController: resolvedInputSourceController
         )
         self.panelActions = panelActions
         let resolvedPanelUpdateScheduler: any PanelPresentationUpdateScheduling
@@ -387,8 +379,7 @@ final class StatusBarController: NSObject {
             localization: localization,
             actions: panelActions,
             updateScheduler: resolvedPanelUpdateScheduler,
-            inputSourceController: resolvedInputSourceController,
-            chargeToFullNow: chargeToFullNow
+            inputSourceController: resolvedInputSourceController
         )
         self.iconPresentation = iconPresentation
         self.localization = localization
@@ -547,31 +538,6 @@ final class StatusBarController: NSObject {
                 self?.detailPanel.refreshBackgroundForAccessibilityChange()
             }
 
-        // Drive the lid-sleep battery policy from Settings.
-        store.sleepControl.allowsLidSleepOnBattery = settings.allowLidSleepOnBattery
-        store.sleepControl.autoDisablesLidSleepOnLowBattery = settings.autoDisableLidSleepOnLowBattery
-        store.sleepControl.turnsOffBuiltinDisplayOnLidClose =
-            settings.turnsOffBuiltinDisplayOnLidClose
-        settings.$allowLidSleepOnBattery
-            .sink { [weak self] value in
-                guard let self else { return }
-                self.store.sleepControl.allowsLidSleepOnBattery = value
-                self.store.sleepControl.applyLidPowerPolicy()
-            }
-            .store(in: &lidPolicyCancellables)
-        settings.$autoDisableLidSleepOnLowBattery
-            .sink { [weak self] value in
-                guard let self else { return }
-                self.store.sleepControl.autoDisablesLidSleepOnLowBattery = value
-                self.store.sleepControl.applyLidPowerPolicy()
-            }
-            .store(in: &lidPolicyCancellables)
-        settings.$turnsOffBuiltinDisplayOnLidClose
-            .sink { [weak self] value in
-                self?.store.sleepControl.turnsOffBuiltinDisplayOnLidClose = value
-            }
-            .store(in: &lidPolicyCancellables)
-
         screenParametersCancellable = NotificationCenter.default.publisher(
             for: NSApplication.didChangeScreenParametersNotification,
             object: NSApp
@@ -706,8 +672,7 @@ final class StatusBarController: NSObject {
     /// anything unavailable so the right-click never silently does nothing.
     private var quickActionAvailability: MenuBarQuickActionAvailability {
         MenuBarQuickActionAvailability(
-            lowPowerMode: settings.controlsLowPowerMode && PrivilegedHelperManager.shared.isReady,
-            chargeToFullNow: chargeToFullNow?.isSettingAvailable ?? false,
+            lowPowerMode: false,
             mute: store.liveVolume.canMute,
             wifi: store.snapshot.wifi.state != .unavailable
         )
@@ -725,10 +690,6 @@ final class StatusBarController: NSObject {
             showMenu()
         case .toggleLowPowerMode:
             store.lowPowerMode.setLowPowerMode(!store.lowPowerMode.isLowPowerMode)
-        case .toggleChargeToFullNow:
-            if chargeToFullNow?.performQuickToggle(battery: store.snapshot.battery) != true {
-                showMenu()
-            }
         case .toggleMute:
             store.toggleMute()
         case .toggleWiFi:
@@ -1303,7 +1264,6 @@ final class StatusBarController: NSObject {
         return LocalizedRootView(localization: localization) {
             StatusPopoverView(
                 panel: panelViewModel,
-                legacyChargeLimit: legacyChargeLimit,
                 scrollTargets: popoverScrollTargets,
                 layoutMetrics: metrics,
                 requestWiFiNameAccess: { self.handleRequestWiFiNameAccess() },
@@ -2845,11 +2805,6 @@ final class StatusBarController: NSObject {
         openSettings()
     }
 
-    @objc private func handleCheckForUpdates() {
-        popover.performClose(nil)
-        UpdaterManager.shared.checkForUpdates()
-    }
-
     @objc private func handleRequestWiFiNameAccess() {
         popover.performClose(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -3059,9 +3014,7 @@ final class StatusBarController: NSObject {
             version: Self.appVersion,
             settingsTarget: self,
             settingsAction: #selector(handleOpenSettings),
-            localization: localization,
-            updateTarget: self,
-            updateAction: #selector(handleCheckForUpdates)
+            localization: localization
         )
         guard let anchor else { return }
         // Anchor the menu's top-left just below the status item in screen

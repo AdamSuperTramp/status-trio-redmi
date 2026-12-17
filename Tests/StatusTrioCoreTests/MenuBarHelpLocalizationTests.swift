@@ -40,9 +40,6 @@ final class MenuBarHelpLocalizationTests: XCTestCase {
         for language in [
             AppLanguage.english,
             .simplifiedChinese,
-            .traditionalChinese,
-            .german,
-            .arabic
         ] {
             let (defaults, suiteName) = makeDefaults()
             defer { defaults.removePersistentDomain(forName: suiteName) }

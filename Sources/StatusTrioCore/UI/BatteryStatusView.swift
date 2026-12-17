@@ -18,13 +18,6 @@ struct BatteryStatusView: View {
     var highPowerMode: HighPowerModeController?
     /// High Power Mode only takes effect on a power adapter.
     var isConnectedToPower: Bool = true
-    var chargeToFullNow: ChargeToFullNowPresentation = .hidden
-    var onChargeToFullNow: () -> Void = {}
-    /// Legacy macOS 13-15 systems get the same one-tap full charge/cancel on
-    /// the card. Only the action is shown here, never the charge ceiling.
-    var legacyChargeAction: LegacyChargeLimitController? = nil
-    /// Low versions: whether the panel should surface the legacy full-charge button.
-    var showsLegacyChargeFullButton = false
 
     private var hasDetails: Bool { state.intent == .batteryDetails }
 
@@ -34,19 +27,6 @@ struct BatteryStatusView: View {
 
             if let infoBar = state.powerInfoBar, !infoBar.isEmpty {
                 PowerInfoBarView(state: infoBar)
-            }
-
-            if (showsLegacyChargeFullButton || LegacyChargeLimitController.isDemoPreviewForced),
-               isConnectedToPower,
-               (!chargeToFullNow.showsActionArea || LegacyChargeLimitController.isDemoPreviewForced),
-               hasDetails, let legacyChargeAction {
-                LegacyChargeLimitPanelRow(controller: legacyChargeAction, style: .actionOnly)
-            }
-            if chargeToFullNow.showsActionArea {
-                ChargeToFullNowActionView(
-                    presentation: chargeToFullNow,
-                    onAction: onChargeToFullNow
-                )
             }
         }
     }

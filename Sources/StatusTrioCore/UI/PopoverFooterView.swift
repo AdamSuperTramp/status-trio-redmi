@@ -25,11 +25,10 @@ enum PopoverFooterPresentation {
 
 struct PopoverFooterView: View {
     @EnvironmentObject private var localization: Localization
-    @ObservedObject private var updaterManager: UpdaterManager = .shared
     let openSettings: () -> Void
     let quit: () -> Void
     /// Closes the status panel before an action opens another window. The panel
-    /// sits above normal windows, so About / updates / System Settings must not
+    /// sits above normal windows, so About / System Settings must not
     /// be left behind it.
     var dismissPanel: () -> Void = {}
 
@@ -47,15 +46,6 @@ struct PopoverFooterView: View {
                     Label(settingsTitle, systemImage: "gearshape")
                         .lineLimit(1)
                         .truncationMode(.tail)
-
-                    if let developmentCodename = AppMetadata.developmentCodename {
-                        Text(developmentCodename)
-                            .font(.caption2)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .layoutPriority(1)
-                    }
 
                     Spacer(minLength: 0)
                 }
@@ -75,21 +65,6 @@ struct PopoverFooterView: View {
                 .fixedSize()
 
             Menu {
-                Button(localization.string(.menuCheckForUpdates)) {
-                    dismissPanel()
-                    updaterManager.checkForUpdates(preference: .githubFirst)
-                }
-                // Sparkle reports `canCheckForUpdates == false` while a check is
-                // in flight, which is exactly the disabled window the footer
-                // wants; while idle it enables itself again.
-                .disabled(!updaterManager.canCheckForUpdates)
-
-                Button(localization.string(.menuCheckViaGitee)) {
-                    dismissPanel()
-                    updaterManager.checkForUpdates(preference: .giteeFirst)
-                }
-                .disabled(!updaterManager.canCheckForUpdates)
-
                 Button(localization.format(.menuAbout, AppMetadata.name)) {
                     dismissPanel()
                     NSApplication.shared.orderFrontStandardAboutPanel(nil)

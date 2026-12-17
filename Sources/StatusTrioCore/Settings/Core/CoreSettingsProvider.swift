@@ -25,31 +25,20 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "audio.volumeDisplayStyle",
         "battery.appleBattery.refreshIntervalMinutes",
         "battery.appleDevicesAndBattery.enabled",
-        "battery.automation.autoLowPower",
-        "battery.automation.autoLowPowerDisable",
-        "battery.automation.controlsLowPowerMode",
-        "battery.automation.lowPowerDisableThreshold",
-        "battery.automation.lowPowerThreshold",
         "battery.bluetoothPowerControl.enabled",
         "battery.bottomIndicatorStyle",
-        "battery.chargeToFullButton.enabled",
-        "battery.chargeToFullCancel.enabled",
-        "battery.chargeToFullRestoreLimit",
         "battery.charging.boltHeartbeat",
         "battery.charging.dockEffect",
         "battery.charging.menuBarEffect",
         "battery.confirmWiFiPowerOff",
         "battery.highEnergyApps.enabled",
         "battery.highEnergyApps.refreshIntervalSeconds",
-        "battery.legacyChargeLimit.panelButton",
-        "battery.legacyChargeLimit.sleepPolicy",
         "battery.marker.charging",
         "battery.marker.connected",
         "battery.marker.noBattery",
         "battery.marker.onBattery",
         "battery.powerFlow.enabled",
         "battery.powerInfoBar.enabled",
-        "battery.powerModeButtons.enabled",
         "battery.refreshInterval.onBattery",
         "battery.refreshInterval.onPower",
         "battery.simulateNoBattery",
@@ -146,11 +135,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "icon.outerRing.source",
         "icon.ring.monochromeCharging",
         "icon.ringStrokeStyle",
-        "keepAwake.allowLidSleepOnBattery",
-        "keepAwake.autoDisableOnLowBattery",
         "keepAwake.displayControl",
-        "keepAwake.lidControl",
-        "keepAwake.turnOffBuiltinDisplayOnLidClose",
         "network.chart.fixedScale",
         "network.prioritizeErrors",
         "network.showLocalIPAddress",
@@ -313,32 +298,14 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .number(store.batteryCriticalThreshold)
         case "battery.thresholds.full":
             return .number(store.batteryFullThreshold)
-        case "battery.automation.autoLowPower":
-            return .bool(store.autoEnablesLowPowerMode)
-        case "battery.automation.lowPowerThreshold":
-            return .number(store.autoLowPowerThreshold)
-        case "battery.automation.autoLowPowerDisable":
-            return .bool(store.autoDisablesLowPowerModeAtThreshold)
-        case "battery.automation.lowPowerDisableThreshold":
-            return .number(store.lowPowerAutoDisableThreshold)
         case "battery.powerFlow.enabled":
             return .bool(store.showsBatteryPowerFlow)
         case "battery.powerInfoBar.enabled":
             return .bool(store.showsBatteryPowerInfoBar)
-        case "battery.powerModeButtons.enabled":
-            return .bool(store.showsBatteryPowerModeButtons)
         case "battery.highEnergyApps.enabled":
             return .bool(store.showsHighEnergyApps)
         case "keepAwake.displayControl":
             return .bool(store.showsKeepScreenButton)
-        case "keepAwake.lidControl":
-            return .bool(store.showsLidSleepButton)
-        case "keepAwake.allowLidSleepOnBattery":
-            return .bool(store.allowLidSleepOnBattery)
-        case "keepAwake.autoDisableOnLowBattery":
-            return .bool(store.autoDisableLidSleepOnLowBattery)
-        case "keepAwake.turnOffBuiltinDisplayOnLidClose":
-            return .bool(store.turnsOffBuiltinDisplayOnLidClose)
         case "bluetooth.deviceList.enabled":
             return .bool(store.showsBluetoothDeviceList)
         case "bluetooth.batteryLevels.enabled":
@@ -375,10 +342,6 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .string(store.volumeDisplayStyle.rawValue)
         case "battery.bottomIndicatorStyle":
             return .string(store.batteryBottomIndicatorStyle.rawValue)
-        case "battery.legacyChargeLimit.panelButton":
-            return .bool(store.showsLegacyChargeToFullButton)
-        case "battery.legacyChargeLimit.sleepPolicy":
-            return .string(store.legacySleepPolicy.rawValue)
         case "hardware.metricBottomIndicatorStyle":
             return .string(store.metricBottomIndicatorStyle.rawValue)
         case "network.wifiBottomIndicatorStyle":
@@ -411,12 +374,6 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.showsAppleDevicesAndBattery)
         case "battery.bluetoothPowerControl.enabled":
             return .bool(store.showsBluetoothPowerControl)
-        case "battery.chargeToFullButton.enabled":
-            return .bool(store.showsChargeToFullNowButton)
-        case "battery.chargeToFullCancel.enabled":
-            return .bool(store.enablesChargeToFullCancel)
-        case "battery.chargeToFullRestoreLimit":
-            return .number(store.chargeToFullRestoreLimit)
         case "battery.charging.boltHeartbeat":
             return .bool(store.showsChargingBoltHeartbeat)
         case "battery.charging.dockEffect":
@@ -449,8 +406,6 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .number(store.batterySymbolScale)
         case "battery.wifiPowerControl.enabled":
             return .bool(store.showsWiFiPowerControl)
-        case "battery.automation.controlsLowPowerMode":
-            return .bool(store.controlsLowPowerMode)
         case "bluetooth.conversationAwarenessControls.enabled":
             return .bool(store.showsConversationAwarenessControls)
         case "bluetooth.listeningMode.enabled":
@@ -674,32 +629,14 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if let number = Self.number(value) { store.batteryCriticalThreshold = number }
         case "battery.thresholds.full":
             if let number = Self.number(value) { store.batteryFullThreshold = number }
-        case "battery.automation.autoLowPower":
-            if case .bool(let flag) = value { store.autoEnablesLowPowerMode = flag }
-        case "battery.automation.lowPowerThreshold":
-            if let number = Self.number(value) { store.autoLowPowerThreshold = number }
-        case "battery.automation.autoLowPowerDisable":
-            if case .bool(let flag) = value { store.autoDisablesLowPowerModeAtThreshold = flag }
-        case "battery.automation.lowPowerDisableThreshold":
-            if let number = Self.number(value) { store.lowPowerAutoDisableThreshold = number }
         case "battery.powerFlow.enabled":
             if case .bool(let flag) = value { store.showsBatteryPowerFlow = flag }
         case "battery.powerInfoBar.enabled":
             if case .bool(let flag) = value { store.showsBatteryPowerInfoBar = flag }
-        case "battery.powerModeButtons.enabled":
-            if case .bool(let flag) = value { store.showsBatteryPowerModeButtons = flag }
         case "battery.highEnergyApps.enabled":
             if case .bool(let flag) = value { store.showsHighEnergyApps = flag }
         case "keepAwake.displayControl":
             if case .bool(let flag) = value { store.showsKeepScreenButton = flag }
-        case "keepAwake.lidControl":
-            if case .bool(let flag) = value { store.showsLidSleepButton = flag }
-        case "keepAwake.allowLidSleepOnBattery":
-            if case .bool(let flag) = value { store.allowLidSleepOnBattery = flag }
-        case "keepAwake.autoDisableOnLowBattery":
-            if case .bool(let flag) = value { store.autoDisableLidSleepOnLowBattery = flag }
-        case "keepAwake.turnOffBuiltinDisplayOnLidClose":
-            if case .bool(let flag) = value { store.turnsOffBuiltinDisplayOnLidClose = flag }
         case "bluetooth.deviceList.enabled":
             if case .bool(let flag) = value { store.showsBluetoothDeviceList = flag }
         case "bluetooth.batteryLevels.enabled":
@@ -736,12 +673,6 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .string(let raw) = value, let parsed = VolumeDisplayStyle(rawValue: raw) { store.volumeDisplayStyle = parsed }
         case "battery.bottomIndicatorStyle":
             if case .string(let raw) = value, let parsed = VolumeDisplayStyle(rawValue: raw) { store.batteryBottomIndicatorStyle = parsed }
-        case "battery.legacyChargeLimit.panelButton":
-            if case .bool(let flag) = value { store.showsLegacyChargeToFullButton = flag }
-        case "battery.legacyChargeLimit.sleepPolicy":
-            if case .string(let raw) = value, let parsed = LegacySleepPolicy(rawValue: raw) {
-                store.legacySleepPolicy = parsed
-            }
         case "hardware.metricBottomIndicatorStyle":
             if case .string(let raw) = value, let parsed = VolumeDisplayStyle(rawValue: raw) { store.metricBottomIndicatorStyle = parsed }
         case "network.wifiBottomIndicatorStyle":
@@ -778,12 +709,6 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.showsAppleDevicesAndBattery = flag }
         case "battery.bluetoothPowerControl.enabled":
             if case .bool(let flag) = value { store.showsBluetoothPowerControl = flag }
-        case "battery.chargeToFullButton.enabled":
-            if case .bool(let flag) = value { store.showsChargeToFullNowButton = flag }
-        case "battery.chargeToFullCancel.enabled":
-            if case .bool(let flag) = value { store.enablesChargeToFullCancel = flag }
-        case "battery.chargeToFullRestoreLimit":
-            if let number = Self.number(value) { store.chargeToFullRestoreLimit = number }
         case "battery.charging.boltHeartbeat":
             if case .bool(let flag) = value { store.showsChargingBoltHeartbeat = flag }
         case "battery.charging.dockEffect":
@@ -816,8 +741,6 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if let number = Self.number(value) { store.batterySymbolScale = number }
         case "battery.wifiPowerControl.enabled":
             if case .bool(let flag) = value { store.showsWiFiPowerControl = flag }
-        case "battery.automation.controlsLowPowerMode":
-            if case .bool(let flag) = value { store.controlsLowPowerMode = flag }
         case "bluetooth.conversationAwarenessControls.enabled":
             if case .bool(let flag) = value { store.showsConversationAwarenessControls = flag }
         case "bluetooth.listeningMode.enabled":

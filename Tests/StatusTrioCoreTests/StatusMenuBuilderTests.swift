@@ -32,35 +32,6 @@ final class StatusMenuBuilderTests: XCTestCase {
         XCTAssertEqual(menu.userInterfaceLayoutDirection, .leftToRight)
     }
 
-    func testGermanMenuUsesSelectedLanguage() {
-        let localization = makeLocalization(.german)
-        let menu = StatusMenuBuilder.makeMenu(
-            version: "1.0.0",
-            settingsTarget: nil,
-            settingsAction: nil,
-            localization: localization
-        )
-
-        XCTAssertEqual(menu.items.map(\.title), [
-            "Status Trio 1.0.0",
-            "Einstellungen…",
-            "",
-            "Status Trio beenden"
-        ])
-    }
-
-    func testArabicMenuUsesRightToLeftLayout() {
-        let localization = makeLocalization(.arabic)
-        let menu = StatusMenuBuilder.makeMenu(
-            version: "1.0.0",
-            settingsTarget: nil,
-            settingsAction: nil,
-            localization: localization
-        )
-
-        XCTAssertEqual(menu.userInterfaceLayoutDirection, .rightToLeft)
-    }
-
     func testSettingsItemUsesProvidedTargetAndAction() {
         let target = SettingsTarget()
         let menu = StatusMenuBuilder.makeMenu(

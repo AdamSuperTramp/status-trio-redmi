@@ -10,10 +10,6 @@ let package = Package(
         .library(name: "AirPodsAudioContext", type: .dynamic, targets: ["AirPodsAudioContext"]),
         .executable(name: "StatusTrio", targets: ["StatusTrio"]),
         .library(name: "StatusTrioCore", type: .dynamic, targets: ["StatusTrioCore"]),
-        .executable(name: "StatusTrioPowerHelper", targets: ["StatusTrioPowerHelper"])
-    ],
-    dependencies: [
-        .package(path: "Vendor/Sparkle")
     ],
     targets: [
         .executableTarget(name: "StatusTrioAirPodsHelper", linkerSettings: [.linkedFramework("Foundation"), .linkedFramework("CoreAudio"), .linkedFramework("Security")]),
@@ -21,10 +17,7 @@ let package = Package(
         .target(
             name: "StatusTrioCore",
             dependencies: [
-                .product(name: "Sparkle", package: "Sparkle"),
-                "DDCPrivateAPI",
-                "PowerUIPrivateAPI",
-                "PowerHelperProtocol"
+                "DDCPrivateAPI"
             ],
             path: "Sources/StatusTrioCore",
             resources: [.process("Resources")],
@@ -47,39 +40,9 @@ let package = Package(
                 .linkedLibrary("IOReport")
             ]
         ),
-        // Shared between the app and the privileged daemon so the daemon does
-        // not link AppKit, SwiftUI, or Sparkle just to name the XPC protocol.
-        .target(
-            name: "PowerHelperProtocol",
-            path: "Sources/PowerHelperProtocol"
-        ),
-        // Minimal AppleSMC access for the legacy charge limiter. Linked only
-        // into the root helper; the write allowlist lives inside the bridge.
-        .target(
-            name: "SMCPrivateAPI",
-            path: "Sources/SMCPrivateAPI",
-            publicHeadersPath: "include",
-            linkerSettings: [
-                .linkedFramework("IOKit")
-            ]
-        ),
-        .executableTarget(
-            name: "StatusTrioPowerHelper",
-            dependencies: ["PowerHelperProtocol", "SMCPrivateAPI"],
-            path: "Sources/StatusTrioPowerHelper",
-            linkerSettings: [
-                .linkedFramework("Security"),
-                .linkedFramework("IOKit")
-            ]
-        ),
         .target(
             name: "DDCPrivateAPI",
             path: "Sources/DDCPrivateAPI",
-            publicHeadersPath: "include"
-        ),
-        .target(
-            name: "PowerUIPrivateAPI",
-            path: "Sources/PowerUIPrivateAPI",
             publicHeadersPath: "include"
         ),
         .executableTarget(
@@ -89,16 +52,8 @@ let package = Package(
         ),
         .testTarget(
             name: "StatusTrioCoreTests",
-            dependencies: ["StatusTrioCore", "PowerHelperProtocol"],
+            dependencies: ["StatusTrioCore"],
             path: "Tests/StatusTrioCoreTests"
         ),
-        // The daemon owns its own lifetime, so its idle policy is exercised
-        // directly: the executable target is linked into this bundle, and the
-        // top-level code in main.swift never runs here.
-        .testTarget(
-            name: "StatusTrioPowerHelperTests",
-            dependencies: ["StatusTrioPowerHelper", "SMCPrivateAPI"],
-            path: "Tests/StatusTrioPowerHelperTests"
-        )
     ]
 )

@@ -926,26 +926,6 @@ final class StatusPanelViewModelTests: XCTestCase {
 
     /// The legacy "立即充满电" row reads a mirrored panel property; reading the
     /// settings store directly left it visible in an already-open details page.
-    func testLegacyChargeToFullPanelButtonChangeRemapsAnOpenPanel() async {
-        let fixture = PanelStoreFixture()
-        let panel = fixture.makePanel()
-        panel.start()
-        defer { panel.stop(); fixture.store.stop() }
-
-        XCTAssertFalse(panel.showsLegacyChargeToFullButton)
-        fixture.settings.showsLegacyChargeToFullButton = true
-
-        let queued = await waitForYields { fixture.updateScheduler.pendingCount == 1 }
-        XCTAssertTrue(queued, "turning the legacy panel button on must queue a remap")
-        fixture.updateScheduler.runScheduled()
-        XCTAssertTrue(panel.showsLegacyChargeToFullButton)
-
-        fixture.settings.showsLegacyChargeToFullButton = false
-        let queuedOff = await waitForYields { fixture.updateScheduler.pendingCount == 1 }
-        XCTAssertTrue(queuedOff, "turning the legacy panel button off must queue a remap")
-        fixture.updateScheduler.runScheduled()
-        XCTAssertFalse(panel.showsLegacyChargeToFullButton)
-    }
 
     func testBrightnessSectionIsDroppedOnlyWhenEveryDisplayIsHidden() {
         let visible: [PopupSection] = [.battery, .volume, .brightness, .inputSource]
@@ -1424,8 +1404,7 @@ final class PanelStoreFixture {
 
     func makePanel(
         actions: StatusPanelActions? = nil,
-        inputSourceController: InputSourceController? = nil,
-        chargeToFullNow: ChargeToFullNowController? = nil
+        inputSourceController: InputSourceController? = nil
     ) -> StatusPanelViewModel {
         StatusPanelViewModel(
             store: store,
@@ -1433,8 +1412,7 @@ final class PanelStoreFixture {
             localization: localization,
             actions: actions ?? StatusPanelActions(),
             updateScheduler: updateScheduler,
-            inputSourceController: inputSourceController,
-            chargeToFullNow: chargeToFullNow
+            inputSourceController: inputSourceController
         )
     }
 }

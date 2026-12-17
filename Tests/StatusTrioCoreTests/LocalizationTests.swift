@@ -15,9 +15,9 @@ final class LocalizationTests: XCTestCase {
         }
         defer { cancellable.cancel() }
 
-        localization.setPreference(.language(.german))
+        localization.setPreference(.language(.simplifiedChinese))
 
-        XCTAssertEqual(observedLanguages.last, .german)
+        XCTAssertEqual(observedLanguages.last, .simplifiedChinese)
     }
 
     func testManualLanguagePersistsAndResolves() {
@@ -25,12 +25,12 @@ final class LocalizationTests: XCTestCase {
         defer { clear(suite) }
 
         let localization = Localization(defaults: suite.defaults, preferredLanguages: ["en"])
-        localization.setPreference(.language(.german))
+        localization.setPreference(.language(.simplifiedChinese))
 
-        XCTAssertEqual(localization.resolvedLanguage, .german)
+        XCTAssertEqual(localization.resolvedLanguage, .simplifiedChinese)
         XCTAssertEqual(
             Localization(defaults: suite.defaults, preferredLanguages: ["en"]).resolvedLanguage,
-            .german
+            .simplifiedChinese
         )
     }
 
@@ -44,7 +44,7 @@ final class LocalizationTests: XCTestCase {
         )
 
         XCTAssertEqual(localization.preference, .system)
-        XCTAssertEqual(localization.resolvedLanguage, .traditionalChinese)
+        XCTAssertEqual(localization.resolvedLanguage, .simplifiedChinese)
     }
 
     func testInvalidStoredLanguageFallsBackToSystem() {
@@ -55,7 +55,7 @@ final class LocalizationTests: XCTestCase {
         let localization = Localization(defaults: suite.defaults, preferredLanguages: ["ja-JP"])
 
         XCTAssertEqual(localization.preference, .system)
-        XCTAssertEqual(localization.resolvedLanguage, .japanese)
+        XCTAssertEqual(localization.resolvedLanguage, .english)
     }
 
     func testEveryLanguageHasEveryNonEmptyKey() throws {
@@ -117,16 +117,6 @@ final class LocalizationTests: XCTestCase {
         let previewTerms: [AppLanguage: (preview: String, huawei: String)] = [
             .english: ("preview", "HUAWEI"),
             .simplifiedChinese: ("预览", "华为"),
-            .traditionalChinese: ("預覽", "華為"),
-            .japanese: ("プレビュー", "HUAWEI"),
-            .korean: ("미리보기", "HUAWEI"),
-            .spanish: ("vista previa", "HUAWEI"),
-            .french: ("aperçu", "HUAWEI"),
-            .german: ("Vorschau", "HUAWEI"),
-            .italian: ("anteprima", "HUAWEI"),
-            .brazilianPortuguese: ("pré-visualização", "HUAWEI"),
-            .russian: ("Предпросмотр", "HUAWEI"),
-            .arabic: ("المعاينة", "HUAWEI"),
         ]
         XCTAssertEqual(previewTerms.count, AppLanguage.allCases.count, "每语言都要有预览语义断言")
         for language in AppLanguage.allCases {
@@ -221,16 +211,6 @@ final class LocalizationTests: XCTestCase {
         let requiredGuidance: [AppLanguage: (scope: String, remedy: String)] = [
             .english: ("after turning this on", "exception/ignore list"),
             .simplifiedChinese: ("如果开启后", "例外/忽略列表"),
-            .traditionalChinese: ("如果開啟後", "例外/忽略清單"),
-            .japanese: ("オンにした後も", "例外/無視リスト"),
-            .korean: ("이 옵션을 켠 후에도", "예외/무시 목록"),
-            .spanish: ("tras activar esta opción", "lista de excepciones/omisiones"),
-            .french: ("après avoir activé cette option", "liste d’exceptions/d’ignorés"),
-            .german: ("nach dem Aktivieren dieser Option", "Ausnahme-/Ignorierliste"),
-            .italian: ("dopo aver attivato questa opzione", "elenco di eccezioni/ignorati"),
-            .brazilianPortuguese: ("depois de ativar esta opção", "lista de exceções/ignorados"),
-            .russian: ("после включения этой опции", "список исключений/игнорирования"),
-            .arabic: ("بعد تشغيل هذا الخيار", "قائمة استثناءات/تجاهل")
         ]
 
         for language in AppLanguage.allCases {
@@ -365,47 +345,13 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(lookupCount, 1)
     }
 
-    func testGermanResourceOverridesEnglish() {
+    func testChineseResourceOverridesEnglish() {
         let suite = makeSuite()
         defer { clear(suite) }
         let localization = Localization(defaults: suite.defaults, preferredLanguages: ["en"])
-        localization.setPreference(.language(.german))
+        localization.setPreference(.language(.simplifiedChinese))
 
-        XCTAssertEqual(localization.string(.menuSettings), "Einstellungen…")
-    }
-
-    func testOnlyChineseLanguagesUseTheExtendedAboutLinks() {
-        let detected = Set(AppLanguage.allCases.filter(\.isChinese))
-
-        XCTAssertEqual(detected, [.simplifiedChinese, .traditionalChinese])
-    }
-
-    func testAboutLinkLabelsStayCompact() throws {
-        for language in AppLanguage.allCases {
-            let bundle = try XCTUnwrap(Localization.resourceBundle(for: language))
-
-            let repository = bundle.localizedString(
-                forKey: LocalizationKey.settingsAboutRepository.rawValue,
-                value: nil,
-                table: nil
-            )
-            XCTAssertEqual(
-                repository,
-                "GitHub",
-                "\(language.rawValue) repository label should stay short"
-            )
-
-            let project = bundle.localizedString(
-                forKey: LocalizationKey.settingsAboutProject.rawValue,
-                value: nil,
-                table: nil
-            )
-            XCTAssertLessThanOrEqual(
-                project.count,
-                10,
-                "\(language.rawValue) project label is too long: \(project)"
-            )
-        }
+        XCTAssertEqual(localization.string(.menuSettings), "设置…")
     }
 
     func testAppIconPlacementLabelsStayCompact() throws {

@@ -60,7 +60,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "batteryChargingMarker", "batteryConnectedMarker", "batteryNoBatteryMarker",
                 "showsBatteryPowerFlow", "showsBatteryPowerInfoBar", "showsHighEnergyApps",
                 "showsPanelDetailsAlongside", "showsPanelOnHover", "panelOpenAnimation",
-                "highEnergyAppsRefreshIntervalSeconds", "showsChargeToFullNowButton",
+                "highEnergyAppsRefreshIntervalSeconds",
                 "showsBatteryPowerModeButtons",
                 "showsMenuBarChargingEffect", "showsDockChargingEffect", "showsChargingBoltHeartbeat",
                 "iconSlotBindings", "bottomIndicatorMetric", "wifiBottomIndicatorStyle",
@@ -85,7 +85,6 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "enabledPopupSections", "useBetterDisplayCombinedBrightness",
                 "popupPanelScrollAdjustsVolume", "returnsToSummaryOnOpen",
                 "popupVolumeNaturalScrolling", "popupVolumeScrollFeedbackOverride", "popupScrollWheelStepPercent", "menuBarInstances",
-                "showsLegacyChargeToFullButton", "legacySleepPolicy"
             ]
             XCTAssertEqual(Set(snapshot.keys), expected)
         }
@@ -265,14 +264,12 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         withStore { store, _ in
             store.iconSize = 33
             store.showsDockChargingEffect = false
-            store.setSharesAnonymousAnalytics(true)
             store.hasCompletedIconGuideOnboarding = true
             let before = SettingsPreferenceCatalog.snapshot(store)
             SettingsPreferenceCatalog.apply(["showsMenuBarChargingEffect": .bool(false)], to: store)
             var expected = before
             expected["showsMenuBarChargingEffect"] = .bool(false)
             XCTAssertEqual(SettingsPreferenceCatalog.snapshot(store), expected)
-            XCTAssertTrue(store.sharesAnonymousAnalytics)
             XCTAssertTrue(store.hasCompletedIconGuideOnboarding)
         }
     }
@@ -306,8 +303,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             "bluetoothNetworkIconDeviceAddress", "bluetoothNetworkIconSymbolName",
             "showsNearbyBluetoothBatteryDevices", "showsMobileDeviceBatteryLevels",
             "refreshIntervalSeconds", "bluetoothSymbolScale", "showsChargingEffect",
-            "popupVolumeScrollDirection", "chargeToFullRestoreLimit",
-            "enablesChargeToFullCancel",
+            "popupVolumeScrollDirection",
             "showsBatteryPercentage", "showsChargingIndicator", "batteryConnectedIndicator"
         ]
         let prepared = SettingsPreferenceCatalog.prepare(Dictionary(uniqueKeysWithValues: excluded.map { ($0, .bool(true)) }))
@@ -315,7 +311,6 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         XCTAssertEqual(prepared.warnings.count, excluded.count)
         withStore { store, _ in
             SettingsPreferenceCatalog.apply(prepared.values, to: store)
-            XCTAssertFalse(store.sharesAnonymousAnalytics)
             XCTAssertTrue(store.outputDeviceOrder.isEmpty)
             XCTAssertTrue(store.trustedAppleDeviceMetadata.isEmpty)
         }

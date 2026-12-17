@@ -194,19 +194,6 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(second.batterySymbolScale, 0.95, accuracy: 0.001)
     }
 
-    func testChargeToFullNowDefaultsOnAndPersists() {
-        let suite = makeSuite()
-        defer { clear(suite) }
-
-        let first = SettingsStore(defaults: suite.defaults)
-        XCTAssertTrue(first.showsChargeToFullNowButton)
-
-        first.showsChargeToFullNowButton = false
-        XCTAssertFalse(SettingsStore(defaults: suite.defaults).showsChargeToFullNowButton)
-
-        first.showsChargeToFullNowButton = true
-        XCTAssertTrue(SettingsStore(defaults: suite.defaults).showsChargeToFullNowButton)
-    }
 
     func testAppleBackgroundRefreshDefaultsOffAndIntervalDefaultsToOneMinute() {
         let store = SettingsStore(defaults: makeSuite().defaults)
@@ -709,136 +696,6 @@ final class SettingsStoreTests: XCTestCase {
         store.batteryFullThreshold = 80
 
         XCTAssertEqual(store.batteryIconOptions.fullThreshold, 80)
-    }
-
-    func testChargeToFullCancelIsOptInAndPersists() {
-        let suite = makeSuite()
-        defer { clear(suite) }
-        let store = SettingsStore(defaults: suite.defaults)
-        XCTAssertFalse(store.enablesChargeToFullCancel)
-
-        store.enablesChargeToFullCancel = true
-
-        let reopened = SettingsStore(defaults: suite.defaults)
-        XCTAssertTrue(reopened.enablesChargeToFullCancel)
-    }
-
-    func testChargeToFullRestoreLimitDefaultsToTheSystemLimit() {
-        let store = SettingsStore(
-            defaults: makeSuite().defaults,
-            systemChargeLimit: { 90 }
-        )
-
-        XCTAssertEqual(store.chargeToFullRestoreLimit, 90, accuracy: 0.001)
-    }
-
-    func testChargeToFullRestoreLimitDefaultsToNinetyFiveWithoutASystemLimit() {
-        let store = SettingsStore(
-            defaults: makeSuite().defaults,
-            systemChargeLimit: { nil }
-        )
-
-        XCTAssertEqual(store.chargeToFullRestoreLimit, 95, accuracy: 0.001)
-    }
-
-    func testInitialRestoreLimitSurvivesMissingSystemPolicy() {
-        let suite = makeSuite()
-        defer { clear(suite) }
-        let first = SettingsStore(defaults: suite.defaults, systemChargeLimit: { 80 })
-        XCTAssertEqual(first.chargeToFullRestoreLimit, 80, accuracy: 0.001)
-
-        let second = SettingsStore(defaults: suite.defaults, systemChargeLimit: { nil })
-
-        XCTAssertEqual(second.chargeToFullRestoreLimit, 80, accuracy: 0.001)
-    }
-
-    func testLegacyUnlimitedRestoreLimitMigratesToTheSystemLimit() {
-        let suite = makeSuite()
-        defer { clear(suite) }
-        suite.defaults.set(
-            100,
-            forKey: SettingsStore.chargeToFullRestoreLimitDefaultsKey
-        )
-
-        let migrated = SettingsStore(
-            defaults: suite.defaults,
-            systemChargeLimit: { 80 }
-        )
-
-        XCTAssertEqual(migrated.chargeToFullRestoreLimit, 80, accuracy: 0.001)
-        XCTAssertEqual(
-            suite.defaults.double(
-                forKey: SettingsStore.chargeToFullRestoreLimitDefaultsKey
-            ),
-            80,
-            accuracy: 0.001
-        )
-    }
-
-    func testStoredChargeToFullRestoreLimitWinsOverTheSystemValue() {
-        let suite = makeSuite()
-        defer { clear(suite) }
-        suite.defaults.set(
-            85,
-            forKey: SettingsStore.chargeToFullRestoreLimitDefaultsKey
-        )
-
-        let store = SettingsStore(
-            defaults: suite.defaults,
-            systemChargeLimit: { 80 }
-        )
-
-        XCTAssertEqual(store.chargeToFullRestoreLimit, 85, accuracy: 0.001)
-    }
-
-    func testChargeToFullRestoreLimitIsClampedSnappedAndPersisted() {
-        let suite = makeSuite()
-        defer { clear(suite) }
-        let store = SettingsStore(
-            defaults: suite.defaults,
-            systemChargeLimit: { nil }
-        )
-
-        store.chargeToFullRestoreLimit = 140
-        XCTAssertEqual(store.chargeToFullRestoreLimit, 95, accuracy: 0.001)
-
-        store.chargeToFullRestoreLimit = 10
-        XCTAssertEqual(store.chargeToFullRestoreLimit, 80, accuracy: 0.001)
-
-        store.chargeToFullRestoreLimit = 87
-        XCTAssertEqual(store.chargeToFullRestoreLimit, 85, accuracy: 0.001)
-        XCTAssertEqual(
-            suite.defaults.double(
-                forKey: SettingsStore.chargeToFullRestoreLimitDefaultsKey
-            ),
-            85,
-            accuracy: 0.001
-        )
-    }
-
-    func testApplySystemChargeToFullRestoreLimitFillsTheSliderOnce() throws {
-        let suite = makeSuite()
-        defer { clear(suite) }
-        let url = try makeChargeLimitPlist(limit: 85)
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let store = SettingsStore(
-            defaults: suite.defaults,
-            systemChargeLimit: { nil }
-        )
-        store.chargeLimitURLForTesting = url
-
-        store.applySystemChargeToFullRestoreLimit()
-        XCTAssertEqual(store.chargeToFullRestoreLimit, 85, accuracy: 0.001)
-
-        store.chargeToFullRestoreLimit = 95
-        XCTAssertEqual(
-            suite.defaults.double(
-                forKey: SettingsStore.chargeToFullRestoreLimitDefaultsKey
-            ),
-            95,
-            accuracy: 0.001
-        )
     }
 
     func testStoredBatteryFullThresholdIsClampedOnLoadAndPersisted() {
@@ -2000,10 +1857,10 @@ final class SettingsStoreTests: XCTestCase {
         let cancellable = store.$menuBarRightClickAction.dropFirst().sink { published.append($0) }
         defer { cancellable.cancel() }
 
-        store.menuBarRightClickAction = .chargeToFullNow
+        store.menuBarRightClickAction = .toggleMute
         store.menuBarRightClickAction = .toggleLowPowerMode
 
-        XCTAssertEqual(published, [.chargeToFullNow, .toggleLowPowerMode])
+        XCTAssertEqual(published, [.toggleMute, .toggleLowPowerMode])
     }
 
     func testDockIconBackgroundPreferenceDefaultsToSystem() {
@@ -2301,19 +2158,6 @@ final class SettingsStoreTests: XCTestCase {
         }
 
         XCTAssertEqual(persisted, 1.05)
-    }
-
-    func testLidCloseDisplaySleepDefaultsOnAndPersists() {
-        let suite = makeSuite()
-        defer { clear(suite) }
-
-        let first = SettingsStore(defaults: suite.defaults)
-        XCTAssertTrue(first.turnsOffBuiltinDisplayOnLidClose)
-
-        first.turnsOffBuiltinDisplayOnLidClose = false
-
-        let second = SettingsStore(defaults: suite.defaults)
-        XCTAssertFalse(second.turnsOffBuiltinDisplayOnLidClose)
     }
 
     private func makeSuite() -> (defaults: UserDefaults, name: String) {

@@ -296,7 +296,7 @@ struct HardwareMonitorCardLayoutTests {
         let fixture = HardwareMonitorTestFixture()
         defer { fixture.cleanup() }
         let outputDirectory = ProcessInfo.processInfo.environment["STATUS_TRIO_HARDWARE_SNAPSHOTS"]
-        for language in [AppLanguage.english, .simplifiedChinese, .german, .arabic] {
+        for language in [AppLanguage.english, .simplifiedChinese] {
             fixture.localization.setPreference(.language(language))
             for dark in [false, true] {
                 for availability in [HardwareMetricAvailability.measured, .collecting, .unsupported,
