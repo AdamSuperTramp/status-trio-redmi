@@ -17,3 +17,8 @@
 - 实机验证见 README。默认不执行音量、静音、亮度或灯效写入。设备配对、快捷键和亮度、灯控脚本在 mac-control 维护。
 - 保持菜单栏与 Dock 图标一致，界面文案同步英语和简体中文。修改设置时检查导入导出范围和设置目录，用 SettingsSchemaExporter 更新 .agents/skills/status-trio-settings/references 并验证一致性。
 - 保留原作者声明、第三方许可与 Apple 设备电量组件。发布脚本和上游自动更新不属于本项目。
+
+## 日用更新
+
+- 用户要求更新 Mac看板时，统一执行 `python3 scripts/update-local.py`，包含全量验证、签名核验、备份、原位更新、重启与检查。仅构建或测试时仍不安装。仅限已配置签名且用户要求更新的主机。
+- 签名身份由本机钥匙串和忽略的 `.local/signing-id` 固定。不能静默更换证书、回退临时签名或重置隐私授权。仅首次从临时签名迁移时加 `--migrate-adhoc`。退出码 2 若伴随 Installed 表示已安装但有待核对项，先检查报告，勿重复安装。

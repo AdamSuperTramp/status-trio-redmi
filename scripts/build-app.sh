@@ -245,7 +245,11 @@ bash "$ROOT/scripts/verify-platform-version.sh" "$CONTENTS/Helpers/libAirPodsAud
 SIGNING_IDENTITY="${CODE_SIGN_IDENTITY:--}"
 SIGNING_ARGS=(--force --deep --sign "$SIGNING_IDENTITY")
 if [[ "$SIGNING_IDENTITY" != "-" ]]; then
-    SIGNING_ARGS+=(--options runtime --timestamp)
+    if [[ "${STATUS_TRIO_LOCAL_SIGNING:-0}" == 1 ]]; then
+        SIGNING_ARGS+=(--timestamp=none)
+    else
+        SIGNING_ARGS+=(--options runtime --timestamp)
+    fi
     if [[ -n "${KEYCHAIN_PATH:-}" ]]; then
         SIGNING_ARGS+=(--keychain "$KEYCHAIN_PATH")
     fi

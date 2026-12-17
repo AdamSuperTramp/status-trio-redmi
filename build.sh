@@ -1,6 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
+if [[ -e .local/signing-id ]]; then
+    pinned="$(cat .local/signing-id)"
+    if [[ ! "$pinned" =~ ^[0-9A-Fa-f]{40}$ || "${CODE_SIGN_IDENTITY:-$pinned}" != "$pinned" ]]; then
+        echo "Invalid or conflicting local signing identity" >&2
+        exit 1
+    fi
+    export CODE_SIGN_IDENTITY="$pinned" STATUS_TRIO_LOCAL_SIGNING=1
+fi
 source scripts/redmi-deps.sh
 redmi_assets
 export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"

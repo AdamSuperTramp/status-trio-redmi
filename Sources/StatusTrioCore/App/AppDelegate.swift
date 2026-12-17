@@ -53,6 +53,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let environment = AppEnvironment.live(backgroundUITesting: backgroundUITesting)
         self.environment = environment
         environment.start()
+        UpdateCheck.scheduleIfRequested()
         if !backgroundUITesting.isEnabled {
             // Warm the summary panel's first SwiftUI layout while the user is
             // not looking, so the first click is not the one paying for it.
