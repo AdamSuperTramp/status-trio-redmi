@@ -31,6 +31,10 @@
 - 背光及屏下灯使用 `/opt/homebrew/bin/python3`，并调用 `~/Projects/mac-control/devices/redmi-g-pro-32u/` 下的 `usb_brightness.py`、`usb_lamp.py` 及其配套工具。
 - 普通 Mac 状态显示和编译可独立使用。缺少上述依赖时，Redmi 专属控制受限。
 
+## 固定工作站的 HDMI 适配
+
+默认保持 USB 配对。若本机已单独核实 HDMI 音频 UID 与外屏 EDID UUID 一致，可以在 mac-control 的本地 .state/redmi-lan-uid 记录该 UUID，并使用同目录 redmi-lan.sha256 记录已核验设备的序列号摘要。仅在本机保存，重启应用生效。此模式需要匹配版本的 lan_panel.py、背光和灯控脚本以及已授权的局域网 ADB。网络、型号、固件或配对不匹配时停止操作。移走本机 LAN 配置并重启应用可恢复默认模式。两种连接方式不会自动互相回退。
+
 ## 从源码构建
 
 在 Apple Silicon Mac 上使用 Swift 6 和 macOS 26 或更高版本的 SDK。应用部署目标为 macOS 13。完整测试需要 Xcode。

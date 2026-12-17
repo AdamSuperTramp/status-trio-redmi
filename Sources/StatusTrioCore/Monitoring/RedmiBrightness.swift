@@ -110,7 +110,7 @@ final class RedmiBrightness {
         let helper = NSHomeDirectory() + "/Projects/mac-control/devices/redmi-g-pro-32u/usb_brightness.py"
         guard !Task.isCancelled, case .exited(let output) = await BoundedProcessInvocation.run(
             executableURL: URL(fileURLWithPath: "/opt/homebrew/bin/python3"),
-            arguments: [helper] + (fast ? ["--write"] : []) + (target.map { [String($0)] } ?? []),
+            arguments: [helper] + RedmiVolumeReader.transportArguments + (fast ? ["--write"] : []) + (target.map { [String($0)] } ?? []),
             timeout: .seconds(6), outputLimit: 4096
         ), let level = Int(String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)),
            (0...100).contains(level) else { return nil }

@@ -153,7 +153,7 @@ final class RedmiLampModel: ObservableObject {
         let path = NSHomeDirectory() + "/Projects/mac-control/devices/redmi-g-pro-32u/usb_lamp.py"
         guard case .exited(let output) = await BoundedProcessInvocation.run(
             executableURL: URL(fileURLWithPath: "/opt/homebrew/bin/python3"),
-            arguments: ["-B", path] + target.values.map(String.init),
+            arguments: ["-B", path] + RedmiVolumeReader.transportArguments + target.values.map(String.init),
             timeout: .seconds(6), outputLimit: 256
         ) else { return nil }
         let fields = String(decoding: output, as: UTF8.self).split(whereSeparator: { $0.isWhitespace })

@@ -2,7 +2,17 @@ import Foundation
 import CryptoKit
 
 enum RedmiVolumeReader {
-    static let uid = "61A90A30-0000-0000-1B24-0104B5462778"
+    // A locally provisioned HDMI endpoint opts into the LAN transport.
+    // Never fall back to LAN on USB pairing errors.
+    static let lanUID: String? = {
+        let path = NSHomeDirectory() + "/Projects/mac-control/.state/redmi-lan-uid"
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8),
+              let id = UUID(uuidString: text.trimmingCharacters(in: .whitespacesAndNewlines))
+        else { return nil }
+        return id.uuidString
+    }()
+    static let transportArguments = lanUID == nil ? [] : ["--lan"]
+    static let uid = lanUID ?? "61A90A30-0000-0000-1B24-0104B5462778"
     struct Reading: Sendable {
         let scalar: Double
         let muted: Bool
@@ -30,7 +40,7 @@ enum RedmiVolumeReader {
     }
 
     private static func pairedQuery(_ command: String) async -> String? {
-        let deadline = ContinuousClock.now.advanced(by: .milliseconds(1100))
+        let deadline = ContinuousClock.now.advanced(by: lanUID == nil ? .milliseconds(1100) : .seconds(4))
         func run(_ path: String, _ args: [String]) async -> Data? {
             let left = ContinuousClock.now.duration(to: deadline)
             guard !Task.isCancelled, left > .zero,
@@ -38,6 +48,11 @@ enum RedmiVolumeReader {
                     executableURL: URL(fileURLWithPath: path), arguments: args,
                     timeout: left, outputLimit: 65536) else { return nil }
             return data
+        }
+        if lanUID != nil {
+            let helper = NSHomeDirectory() + "/Projects/mac-control/devices/redmi-g-pro-32u/lan_panel.py"
+            guard let output = await run("/opt/homebrew/bin/python3", ["-B", helper, command]) else { return nil }
+            return String(decoding: output, as: UTF8.self)
         }
         guard let usb = await run("/usr/sbin/ioreg", ["-a","-p","IOUSB","-n","MiTV-MFFU1","-r","-d","1"]),
               let list = try? PropertyListSerialization.propertyList(from: usb, format: nil) as? [[String:Any]],
