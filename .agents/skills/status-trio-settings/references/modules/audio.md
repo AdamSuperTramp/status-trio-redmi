@@ -12,6 +12,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `audio.output.maxVisibleDevices` | 输出设备最大显示数量 | `integer` | — | maxVisibleOutputDevices |
 | `audio.output.showAllDevices` | 显示全部输出设备 | `boolean` | — | alwaysShowsAllOutputDevices |
 | `audio.outputDeviceAliases` | 输出设备自定义名称 | `map` | — | outputDeviceAliases |
+| `audio.panelRoleColors` | 面板角色颜色 | `object` | — | panelAudioRoleColors |
 | `audio.popup.naturalScrolling` | 自然滚动方向 | `boolean` | — | popupVolumeNaturalScrolling |
 | `audio.popup.scrollAdjustsVolume` | 滚轮调整音量 | `boolean` | — | popupPanelScrollAdjustsVolume |
 | `audio.spatialControls.enabled` | 显示空间音频控件 | `boolean` | — | showsSpatialAudioControls |

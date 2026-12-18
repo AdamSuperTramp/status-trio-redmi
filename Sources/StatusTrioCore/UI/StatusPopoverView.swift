@@ -18,6 +18,8 @@ struct StatusPopoverView: View {
     /// disagree about how tall the panel may get.
     @ObservedObject var layoutMetrics: StatusPanelLayoutMetrics
     @EnvironmentObject private var localization: Localization
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     let requestWiFiNameAccess: () -> Void
     let requestBluetoothAuthorization: () -> Void
     let openBatterySettings: () -> Void
@@ -38,16 +40,14 @@ struct StatusPopoverView: View {
     var contentMeasurementID: UUID? = nil
     var host: Host = .primary
 
-    /// Fill colour of the panel's level sliders, from General settings (#359).
-    /// `.automatic` follows the label colour (white on a dark panel, black on a
-    /// light one) instead of pinning a fixed value.
-    private var levelSliderFillColor: Color {
-        switch panel.panelLevelSliderColor {
-        case .automatic:
-            return .primary
-        case let .custom(color):
-            return IconAppearanceColorConversion.color(from: color)
-        }
+    /// Bluetooth, output and input carry separate role colours. The badge and
+    /// its slider read the same resolved fill, including a custom colour.
+    private var audioRoleColors: PanelAudioRoleResolvedColors {
+        .resolve(
+            panel.panelAudioRoleColors,
+            dark: colorScheme == .dark,
+            increasedContrast: colorSchemeContrast == .increased
+        )
     }
 
     var body: some View {
@@ -383,7 +383,8 @@ struct StatusPopoverView: View {
                     panel.actions.setBluetoothPower(enabled)
                 },
                 onOpenDetails: { panel.showBluetoothPage() },
-                layoutSnapshots: panel.layoutSnapshots
+                layoutSnapshots: panel.layoutSnapshots,
+                connectedBadgeStyle: audioRoleColors.bluetooth
             )
             .defaultAppStorage(panel.settings.defaults)
         case .volume:
@@ -392,8 +393,9 @@ struct StatusPopoverView: View {
                 actions: panel.actions,
                 scrollTargets: scrollTargets,
                 onOpenSoundSettings: openSoundSettings,
-                fillColor: levelSliderFillColor,
-                matchesBrightnessThickness: panel.panelLevelSliderMatchesBrightnessThickness
+                fillColor: audioRoleColors.output.fill,
+                matchesBrightnessThickness: panel.panelLevelSliderMatchesBrightnessThickness,
+                selectionStyle: audioRoleColors.output
             )
         case .brightness:
             BrightnessControlsView(
@@ -408,8 +410,9 @@ struct StatusPopoverView: View {
                 actions: panel.actions,
                 scrollTargets: scrollTargets,
                 onOpenSoundSettings: openSoundInputSettings,
-                fillColor: levelSliderFillColor,
-                matchesBrightnessThickness: panel.panelLevelSliderMatchesBrightnessThickness
+                fillColor: audioRoleColors.input.fill,
+                matchesBrightnessThickness: panel.panelLevelSliderMatchesBrightnessThickness,
+                selectionStyle: audioRoleColors.input
             )
         case .inputSource:
             InputSourceStatusView(

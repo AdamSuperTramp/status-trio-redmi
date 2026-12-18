@@ -7,6 +7,7 @@ struct OutputDeviceRow: View {
     let onSelect: () -> Void
     let onSelectListeningMode: (BluetoothListeningMode) -> Void
     var controlsFactory: ((PanelAudioDeviceRow) -> AirPodsSystemControlsModel)? = nil
+    var selectionStyle: PanelAudioRoleColorStyle = .accent
 
     @Environment(\.airPodsConversationCache) private var conversationCache
     @Environment(\.statusPanelVisibility) private var panelVisibility
@@ -354,18 +355,13 @@ struct OutputDeviceRow: View {
         Button(action: onSelect) {
             HStack(spacing: 10) {
                 ZStack {
-                    Circle().fill(state.selected ? Color.accentColor : Color.secondary.opacity(0.14))
-                    Group {
-                        if AudioCenterGlyph.automaticArtwork(for: state.name) == .flip6 {
-                            Image(nsImage: AudioArtwork.flip6).resizable().frame(width: 19, height: 19)
-                        } else if case .symbol(name: "headphones", variableValue: _, fallback: _) = state.symbol,
-                           let icon = FreeClipIcon(matches: BluetoothDevice.matchesFreeClip2(state.name)) {
-                            icon
-                        } else {
-                            AudioOutputDeviceIconView(source: state.symbol)
-                        }
-                    }
-                    .foregroundStyle(state.selected ? Color.white : Color.secondary)
+                    Circle().fill(
+                        state.selected ? selectionStyle.fill : Color.secondary.opacity(0.14)
+                    )
+                    AudioOutputDeviceIconView(source: state.symbol)
+                        .foregroundStyle(
+                            state.selected ? selectionStyle.foreground : Color.secondary
+                        )
                 }
                 .frame(width: 24, height: 24)
 

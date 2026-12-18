@@ -72,6 +72,7 @@ struct BluetoothStatusView: View {
     var onOpenDetails: (() -> Void)? = nil
     @AppStorage(BluetoothPinnedDevice.preference) private var pinnedDeviceRaw = ""
     var layoutSnapshots: PanelListLayoutSnapshotStore = PanelListLayoutSnapshotStore()
+    var connectedBadgeStyle: PanelAudioRoleColorStyle? = nil
 
     @State private var visibleTrustedAppleIDs = Set<AppleDeviceID>()
     @State private var visibleNearbyBLEIDs = Set<UUID>()
@@ -362,7 +363,8 @@ struct BluetoothStatusView: View {
                         onCancelDisconnect: { controller.cancelDisconnectConfirmation() },
                         layoutSnapshots: layoutSnapshots,
                         recordsLayoutSnapshot: controller.hasLoadedDevices,
-                        batteryPlaceholderAddresses: batteryPlaceholderAddresses
+                        batteryPlaceholderAddresses: batteryPlaceholderAddresses,
+                        connectedBadgeStyle: connectedBadgeStyle
                     )
 
                     if controller.batteryLevelsReadFailed {

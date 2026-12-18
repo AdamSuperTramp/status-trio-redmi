@@ -436,7 +436,7 @@ enum AudioPanelMapper {
                 key: PanelAudioDeviceID(id: device.id, uid: device.uid),
                 name: name,
                 alias: alias,
-                symbol: .symbol(name: selected ? "mic.fill" : "mic", variableValue: nil, fallback: nil),
+                symbol: iconSource(for: device),
                 selected: selected,
                 enabled: !isBusy,
                 accessibilityLabel: label,
@@ -475,12 +475,11 @@ enum AudioPanelMapper {
     }
 
     static func iconSource(for device: AudioOutputDevice) -> IconSymbolSource {
-        switch AudioOutputDeviceIcon.source(for: device) {
-        case .image(let url):
-            .image(url: url, fallbackSymbol: AudioOutputDeviceIcon.symbolName(for: device))
-        case .symbol(let name):
-            .symbol(name: name, variableValue: nil, fallback: nil)
-        }
+        AudioDeviceIconSourceResolver.source(for: device)
+    }
+
+    static func iconSource(for device: AudioInputDevice) -> IconSymbolSource {
+        AudioDeviceIconSourceResolver.source(for: device)
     }
 
     private static func percentage(_ scalar: Double?, locale: Locale) -> String {

@@ -13,6 +13,7 @@ struct OutputDeviceList: View {
     /// An equal-height placeholder to draw while the real rows are still being
     /// re-read after the panel reopens. Only used when there are no rows yet.
     var skeleton: PanelListLayoutSnapshot? = nil
+    var selectionStyle: PanelAudioRoleColorStyle = .accent
 
     @State private var isExpanded = false
 
@@ -79,7 +80,8 @@ struct OutputDeviceList: View {
             onSelectListeningMode: { mode in
                 guard let address = row.listeningModeAddress else { return }
                 onSelectListeningMode(address, mode)
-            }
+            },
+            selectionStyle: selectionStyle
         )
     }
 }

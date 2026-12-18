@@ -218,18 +218,6 @@ struct PopoverSectionView: View {
     /// background and the displayed items, so it sits below them.
     private var levelSliderGroup: some View {
         SettingsGroup(localization.string(.settingsPanelLevelSliderGroup)) {
-            SettingsRow(
-                "slider.horizontal.3",
-                tint: .teal,
-                title: localization.string(.settingsPanelLevelSliderColor),
-                subtitle: localization.string(.settingsPanelLevelSliderColorDescription)
-            ) {
-                PanelLevelSliderColorRow(
-                    store: store,
-                    localization: localization
-                )
-            }
-            SettingsDivider()
             SettingsToggleRow(
                 symbol: "rectangle.portrait.arrowtriangle.2.outward",
                 tint: .teal,

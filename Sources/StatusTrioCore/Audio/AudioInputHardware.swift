@@ -12,6 +12,9 @@ protocol AudioInputPropertyClient: Sendable {
   func inputChannels(_ id: AudioDeviceID) -> Int
   func name(_ id: AudioDeviceID) -> String?
   func uid(_ id: AudioDeviceID) -> String?
+  func transport(_ id: AudioDeviceID) -> AudioOutputTransport?
+  func modelUID(_ id: AudioDeviceID) -> String?
+  func iconURL(_ id: AudioDeviceID) -> URL?
   func hasProperty(
     _ id: AudioDeviceID,
     _ selector: AudioObjectPropertySelector,
@@ -36,6 +39,14 @@ protocol AudioInputPropertyClient: Sendable {
     element: AudioObjectPropertyElement
   ) throws
   func writeDefaultInput(_ id: AudioDeviceID) throws
+}
+
+extension AudioInputPropertyClient {
+  /// Optional identity metadata. Test doubles and third-party clients that do
+  /// not implement it fall back to the device's name-based icon classification.
+  func transport(_ id: AudioDeviceID) -> AudioOutputTransport? { nil }
+  func modelUID(_ id: AudioDeviceID) -> String? { nil }
+  func iconURL(_ id: AudioDeviceID) -> URL? { nil }
 }
 
 protocol AudioInputPropertyListenerClient: Sendable {

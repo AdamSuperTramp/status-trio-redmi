@@ -13,6 +13,7 @@ struct VolumeControlsSection: View {
     let onOpenSoundSettings: () -> Void
     var fillColor: Color = .primary
     var matchesBrightnessThickness: Bool = false
+    var selectionStyle: PanelAudioRoleColorStyle = .accent
 
     var body: some View {
         VolumeControlsView(
@@ -21,7 +22,8 @@ struct VolumeControlsSection: View {
             scrollTargets: scrollTargets,
             onOpenSoundSettings: onOpenSoundSettings,
             fillColor: fillColor,
-            matchesBrightnessThickness: matchesBrightnessThickness
+            matchesBrightnessThickness: matchesBrightnessThickness,
+            selectionStyle: selectionStyle
         )
     }
 }
@@ -41,6 +43,7 @@ struct VolumeControlsView: View {
     let onOpenSoundSettings: () -> Void
     var fillColor: Color = .primary
     var matchesBrightnessThickness: Bool = false
+    var selectionStyle: PanelAudioRoleColorStyle = .accent
 
     @State private var interaction: VolumeControlInteraction
 
@@ -50,7 +53,8 @@ struct VolumeControlsView: View {
         scrollTargets: PopoverScrollTargets,
         onOpenSoundSettings: @escaping () -> Void,
         fillColor: Color = .primary,
-        matchesBrightnessThickness: Bool = false
+        matchesBrightnessThickness: Bool = false,
+        selectionStyle: PanelAudioRoleColorStyle = .accent
     ) {
         self.state = state
         self.actions = actions
@@ -58,6 +62,7 @@ struct VolumeControlsView: View {
         self.onOpenSoundSettings = onOpenSoundSettings
         self.fillColor = fillColor
         self.matchesBrightnessThickness = matchesBrightnessThickness
+        self.selectionStyle = selectionStyle
         _interaction = State(
             initialValue: VolumeControlInteraction(
                 setVolume: { actions.setVolume($0) },
@@ -139,7 +144,8 @@ struct VolumeControlsView: View {
                     previewLanguageCode: state.previewLanguageCode,
                     onSelect: { actions.selectOutput($0) },
                     onSelectListeningMode: { actions.setListeningMode(address: $0, mode: $1) },
-                    skeleton: state.deviceListPlaceholder
+                    skeleton: state.deviceListPlaceholder,
+                    selectionStyle: selectionStyle
                 )
             }
         }

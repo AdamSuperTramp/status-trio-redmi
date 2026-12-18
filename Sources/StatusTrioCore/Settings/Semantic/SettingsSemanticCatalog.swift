@@ -1183,6 +1183,9 @@ enum SettingsSemanticCatalog {
         pref("audio.inputDeviceAliases", "输入设备自定义名称", "audio", .map, "按设备 UID 保存的音频输入设备显示名称（设备标识属敏感信息）。") { d in
             d.uiPath = "设置 › 音频 › 输入设备顺序"; d.storageKey = "inputDeviceAliases"; d.accessPolicy = sensitiveDescribed
         },
+        pref("audio.panelRoleColors", "面板角色颜色", "audio", .object, "状态面板蓝牙、音频输出和音频输入三种功能角色的独立颜色。") { d in
+            d.uiPath = "设置 › 音频 › 面板配色"; d.storageKey = "panelAudioRoleColors"; d.accessPolicy = describedNotWritable
+        },
         pref("brightness.hiddenDisplays", "隐藏的显示器", "brightness", .set, "按显示器 ID 隐藏的亮度设备（设备标识属敏感信息）。") { d in
             d.uiPath = "设置 › 亮度与灯光 › 已连接的显示器"; d.storageKey = "hiddenBrightnessDisplayIDs"; d.accessPolicy = sensitiveDescribed
         },
@@ -1223,9 +1226,6 @@ enum SettingsSemanticCatalog {
         },
         pref("icon.slotBindings", "图标槽位绑定", "icon", .object, "图标各槽位的绑定配置（IconSlotBindingsV1 编码）。") { d in
             d.uiPath = "设置 › 图标 › 槽位绑定"; d.accessPolicy = describedNotWritable
-        },
-        pref("panel.levelSliderColor", "面板滑块颜色", "panel", .taggedUnion, "面板音量/亮度滑块的颜色（自动或自定义）。") { d in
-            d.uiPath = "设置 › 状态面板 › 滑块颜色"; d.storageKey = "panelLevelSliderColor"; d.accessPolicy = describedNotWritable
         },
         pref("panel.columns", "面板双列布局", "panel", .string, "并排显示的模块及左列宽度百分比。") { d in
             d.uiPath = "设置 › 状态面板 › 模块布局"; d.storageKey = "panelColumns"; d.accessPolicy = describedNotWritable

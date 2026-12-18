@@ -127,6 +127,7 @@ struct AudioSectionView: View {
     @ViewBuilder
     private var fullAudioContent: some View {
         panelVisibilityGroup
+        audioRoleColorsGroup
         volumeFeedbackGroup
         volumeScrollGroup
         displayRulesGroup
@@ -172,6 +173,10 @@ struct AudioSectionView: View {
                 )
             )
         }
+    }
+
+    private var audioRoleColorsGroup: some View {
+        PanelAudioRoleColorSettings(store: store)
     }
 
     private var volumeScrollGroup: some View {
@@ -367,7 +372,9 @@ struct AudioSectionView: View {
                                 },
                                 editAlias: aliasTarget.map { target in { editingAlias = target } }
                             ) {
-                                Image(systemName: isCurrent ? "mic.fill" : "mic")
+                                AudioOutputDeviceIconView(
+                                    source: AudioPanelMapper.iconSource(for: device)
+                                )
                                     .foregroundStyle(isCurrent ? Color.accentColor : Color.secondary)
                             }
                         }

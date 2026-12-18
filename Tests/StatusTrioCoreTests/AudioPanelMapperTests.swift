@@ -44,6 +44,57 @@ final class AudioPanelMapperTests: XCTestCase {
         XCTAssertFalse(state.rows[1].selected)
     }
 
+    func testInputRowsUseDeviceIconsRatherThanDirectionalMicrophones() {
+        let localization = makeLocalization(.english)
+        let builtInInput = AudioInputDevice(
+            id: AudioDeviceID(1),
+            uid: "built-in",
+            name: "MacBook Pro Microphone",
+            transport: .builtIn
+        )
+        let clipInput = AudioInputDevice(
+            id: AudioDeviceID(2),
+            uid: "clip",
+            name: "HUAWEI FreeClip 2",
+            transport: .bluetooth
+        )
+        let status = makeInputStatus(
+            devices: [clipInput, builtInInput],
+            defaultDeviceID: builtInInput.id
+        )
+
+        let state = AudioPanelMapper.input(status, localization: localization)
+        let builtInOutput = AudioOutputDevice(
+            id: AudioDeviceID(11),
+            name: "MacBook Pro Speakers",
+            uid: "built-in",
+            isCurrent: true,
+            transport: .builtIn,
+            dataSource: .internalSpeaker
+        )
+        let clipOutput = AudioOutputDevice(
+            id: AudioDeviceID(12),
+            name: "HUAWEI FreeClip 2",
+            uid: "clip",
+            isCurrent: false,
+            transport: .bluetooth
+        )
+        let builtInRow = state.rows.first { $0.key.uid == "built-in" }
+        let clipRow = state.rows.first { $0.key.uid == "clip" }
+
+        XCTAssertEqual(builtInRow?.symbol, AudioPanelMapper.iconSource(for: builtInOutput))
+        XCTAssertEqual(clipRow?.symbol, AudioPanelMapper.iconSource(for: clipOutput))
+        XCTAssertEqual(clipRow?.symbol, .primitive(.earClip))
+        XCTAssertNotEqual(
+            builtInRow?.symbol,
+            .symbol(name: "mic.fill", variableValue: nil, fallback: nil)
+        )
+        XCTAssertNotEqual(
+            clipRow?.symbol,
+            .symbol(name: "mic", variableValue: nil, fallback: nil)
+        )
+    }
+
     func testOutputAliasChangesVisibleNamesWithoutReplacingTheSystemName() throws {
         let localization = makeLocalization(.english)
         let airPods = AudioOutputDevice(

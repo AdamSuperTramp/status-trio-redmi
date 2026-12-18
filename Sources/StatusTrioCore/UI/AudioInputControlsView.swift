@@ -88,6 +88,7 @@ struct AudioInputControlsView: View {
     let onOpenSoundSettings: () -> Void
     var fillColor: Color = .primary
     var matchesBrightnessThickness: Bool = false
+    var selectionStyle: PanelAudioRoleColorStyle = .accent
 
     @State private var volumeDraft = AudioInputVolumeDraft()
     @State private var isDeviceListExpanded = false
@@ -280,9 +281,17 @@ struct AudioInputControlsView: View {
                         HStack(spacing: 10) {
                             ZStack {
                                 Circle()
-                                    .fill(row.selected ? Color.accentColor : Color.secondary.opacity(0.14))
-                                Image(systemName: row.selected ? "mic.fill" : "mic")
-                                    .foregroundStyle(row.selected ? Color.white : Color.secondary)
+                                    .fill(
+                                        row.selected
+                                            ? selectionStyle.fill
+                                            : Color.secondary.opacity(0.14)
+                                    )
+                                AudioOutputDeviceIconView(source: row.symbol)
+                                    .foregroundStyle(
+                                        row.selected
+                                            ? selectionStyle.foreground
+                                            : Color.secondary
+                                    )
                             }
                             .frame(width: 24, height: 24)
                             .accessibilityHidden(true)

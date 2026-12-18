@@ -293,10 +293,10 @@ final class SettingsCopyLayoutTests: XCTestCase {
         return titleHeight + 2 + descriptionHeight + SettingsMetrics.rowPaddingV * 2
     }
 
-    /// The panel's Appearance card now owns the slider colour/thickness rows
-    /// that used to sit on the General page. Lock the split at the source so a
-    /// later merge cannot reintroduce a duplicate control on General.
-    func testSliderAppearanceLivesOnThePanelPage() throws {
+    /// Slider thickness stays with panel appearance. Functional role colours
+    /// live on the Audio page, and the retired global slider colour is gone
+    /// from both pages.
+    func testSliderThicknessStaysOnPanelPageAndRoleColorsLiveOnAudioPage() throws {
         let settingsDirectory = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -311,11 +311,15 @@ final class SettingsCopyLayoutTests: XCTestCase {
             contentsOf: settingsDirectory.appendingPathComponent("GeneralSectionView.swift"),
             encoding: .utf8
         )
+        let audio = try String(
+            contentsOf: settingsDirectory.appendingPathComponent("AudioSectionView.swift"),
+            encoding: .utf8
+        )
 
-        XCTAssertTrue(panel.contains("settingsPanelLevelSliderColor"))
         XCTAssertTrue(panel.contains("settingsPanelLevelSliderThickness"))
-        XCTAssertFalse(general.contains("settingsPanelLevelSliderColor"))
+        XCTAssertFalse(panel.contains("PanelLevelSliderColorRow"))
         XCTAssertFalse(general.contains("settingsPanelLevelSliderThickness"))
+        XCTAssertTrue(audio.contains("PanelAudioRoleColorSettings"))
     }
 
     // MARK: - Helpers

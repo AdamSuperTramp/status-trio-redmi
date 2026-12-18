@@ -51,6 +51,9 @@ struct BluetoothDeviceRow: View {
     let onPerformAction: () -> Void
     let onRequestDisconnect: () -> Void
     let onCancelDisconnect: () -> Void
+    /// Nil keeps the existing connection-state green used outside the main
+    /// status panel (for example the Bluetooth details page).
+    var connectedBadgeStyle: PanelAudioRoleColorStyle? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             deviceRow
@@ -210,23 +213,21 @@ struct BluetoothDeviceRow: View {
     /// read as low-contrast whenever the accent was dark or pale.
     private var badge: some View {
         let highlighted = actionState?.pendingConnection ?? device.isConnected
+        let style = connectedBadgeStyle ?? PanelAudioRoleColorStyle(
+            fill: WiFiConnectedMarkerPalette.resolved(dark: panelScheme == .dark).color,
+            foreground: .white
+        )
         return ZStack {
             Circle()
                 .fill(
                     highlighted
-                        ? WiFiConnectedMarkerPalette.resolved(dark: panelScheme == .dark).color
+                        ? style.fill
                         : Color.secondary.opacity(0.14)
                 )
-            Group {
-                if AudioCenterGlyph.automaticArtwork(for: device.name) == .flip6 {
-                    Image(nsImage: AudioArtwork.flip6).resizable().frame(width: 19, height: 19)
-                } else if let icon = FreeClipIcon(matches: device.isFreeClip2) {
-                    icon
-                } else {
-                    Image(systemName: BluetoothDeviceRowIcon.symbolName(for: device))
-                }
-            }
-            .foregroundStyle(highlighted ? Color.white : Color.secondary)
+            AudioOutputDeviceIconView(
+                source: AudioDeviceIconSourceResolver.source(for: device)
+            )
+                .foregroundStyle(highlighted ? style.foreground : Color.secondary)
         }
         .frame(
             width: BluetoothPanelMetrics.iconColumnWidth,

@@ -53,7 +53,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             let expected: Set<String> = [
                 "appIconPlacement", "dockIconBackgroundPreference", "panelBackgroundStyle",
                 "statusTrioAppearance",
-                "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
+                "panelAudioRoleColors", "panelLevelSliderMatchesBrightnessThickness",
                 "batteryDetailLayout", "showsRedmiLamp", "redmiLampWheelStep",
                 "popupPanelScrollWheelAdjustsSliders",
                 "quickActionColumns", "quickActionTileHeight",
@@ -102,7 +102,11 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             source.batteryStatusColors.discharging = .preset(.amber)
             source.batteryStatusColors.charging = .custom(.init(hue: 0.2, saturation: 0.6, brightness: 0.8))
             source.bluetoothIconColor = .custom(.init(hue: 0.1, saturation: 0.4, brightness: 0.9))
-            source.panelLevelSliderColor = .custom(IconRGBA(red: 0.2, green: 0.45, blue: 0.8, alpha: 1))
+            source.panelAudioRoleColors = PanelAudioRoleColors(
+                bluetooth: .opaqueCustom(IconRGBA(red: 0.2, green: 0.45, blue: 0.8, alpha: 1)),
+                output: .roleDefault,
+                input: .opaqueCustom(IconRGBA(red: 0.7, green: 0.3, blue: 0.6, alpha: 1))
+            )
             source.panelLevelSliderMatchesBrightnessThickness = true
             source.bluetoothAudioIconChoice = .airpods
             source.setPopupSection(.brightness, enabled: true)
@@ -169,19 +173,39 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
 
 
 
-    func testPanelLevelSliderColorRejectsInvalidValues() {
+    func testPanelAudioRoleColorsRejectsInvalidValuesAndRetiresTheOldSliderColor() {
+        let defaultRoles: SettingsTransferValue = .object([
+            "bluetooth": .string("default"),
+            "output": .string("default"),
+            "input": .string("default")
+        ])
         withStore { _, _ in
             let invalid: [SettingsTransferValue] = [
                 .string("custom:2,0.5,0.5,1"),
-                .string("custom:0.5,0.5,0.5"),
-                .string("white"),
+                .object([
+                    "bluetooth": .string("custom:0.5,0.5,0.5"),
+                    "output": .string("default"),
+                    "input": .string("default")
+                ]),
+                .object([
+                    "bluetooth": .string("default"),
+                    "output": .string("default")
+                ]),
                 .number(1)
             ]
             for value in invalid {
-                let prepared = SettingsPreferenceCatalog.prepare(["panelLevelSliderColor": value])
-                XCTAssertEqual(prepared.values["panelLevelSliderColor"], .string("automatic"))
+                let prepared = SettingsPreferenceCatalog.prepare([
+                    "panelAudioRoleColors": value
+                ])
+                XCTAssertEqual(prepared.values["panelAudioRoleColors"], defaultRoles)
                 XCTAssertFalse(prepared.warnings.isEmpty)
             }
+
+            let legacy = SettingsPreferenceCatalog.prepare([
+                "panelLevelSliderColor": .string("custom:0.1,0.2,0.3,1")
+            ])
+            XCTAssertNil(legacy.values["panelLevelSliderColor"])
+            XCTAssertTrue(legacy.warnings.contains { $0.contains("panelLevelSliderColor") })
         }
     }
 

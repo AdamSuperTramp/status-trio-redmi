@@ -139,6 +139,12 @@ font only where a changing number would otherwise shift layout.
 - Status colors (battery, Bluetooth, network, memory, etc.) are product
   semantics and keep their existing definitions; the generic card chrome does
   not gain per-status tinting.
+- The status panel's Bluetooth-connected badge, selected audio output and
+  selected audio input use three independent role colours (`PanelAudioRolePalette`).
+  Role defaults are fixed product colours, not the system accent; users can
+  override and reset each role in Audio settings. A role fill also colours its
+  matching volume bar, while device-identity glyphs and other status colours
+  keep their own meaning.
 - Approved exception: the menu-bar instance editor's row-style and spacing
   rows use per-function icon tints (indigo, orange, teal, purple, blue, cyan,
   green, brown, pink) so the long editor is scannable by color. This is limited

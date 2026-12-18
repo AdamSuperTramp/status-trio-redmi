@@ -191,7 +191,7 @@ final class StatusPanelViewModel: ObservableObject {
     /// `hardwareMonitorMetricColors`; it still comes from settings so the panel
     /// and the settings colour row stay in sync.
     @Published private(set) var hardwareDiskRingColor: IconRGBA
-    @Published private(set) var panelLevelSliderColor: PanelLevelSliderColorSelection
+    @Published private(set) var panelAudioRoleColors: PanelAudioRoleColors
     @Published private(set) var batteryLayout = BatteryDetailLayout()
     @Published private(set) var panelLevelSliderMatchesBrightnessThickness: Bool
     @Published private(set) var statusPanelBoldTextEnabled: Bool
@@ -297,7 +297,7 @@ final class StatusPanelViewModel: ObservableObject {
         hardwareMonitorMetrics = settings.visibleHardwareMetrics
         hardwareMonitorMetricColors = settings.hardwareMonitorMetricColors
         hardwareDiskRingColor = settings.hardwareDiskRingColor
-        panelLevelSliderColor = settings.panelLevelSliderColor
+        panelAudioRoleColors = settings.panelAudioRoleColors
         panelLevelSliderMatchesBrightnessThickness =
             settings.panelLevelSliderMatchesBrightnessThickness
         statusPanelBoldTextEnabled = settings.statusPanelBoldTextEnabled
@@ -654,11 +654,11 @@ final class StatusPanelViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
-        settings.$panelLevelSliderColor
+        settings.$panelAudioRoleColors
             .removeDuplicates()
-            .sink { [weak self] color in
-                guard let self, self.panelLevelSliderColor != color else { return }
-                self.panelLevelSliderColor = color
+            .sink { [weak self] colors in
+                guard let self, self.panelAudioRoleColors != colors else { return }
+                self.panelAudioRoleColors = colors
             }
             .store(in: &cancellables)
 

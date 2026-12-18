@@ -168,6 +168,25 @@
     {
       "accessPolicy" : {
         "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "audio",
+      "description" : "状态面板蓝牙、音频输出和音频输入三种功能角色的独立颜色。",
+      "id" : "audio.panelRoleColors",
+      "storageKey" : "panelAudioRoleColors",
+      "title" : "面板角色颜色",
+      "type" : "object",
+      "uiPath" : "设置 › 音频 › 面板配色"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
         "developmentProfile" : true,
         "externalRead" : true,
         "externalWrite" : false,
@@ -4275,25 +4294,6 @@
       "title" : "面板双列布局",
       "type" : "string",
       "uiPath" : "设置 › 状态面板 › 模块布局"
-    },
-    {
-      "accessPolicy" : {
-        "containsSensitiveInfo" : false,
-        "developmentProfile" : false,
-        "externalRead" : true,
-        "externalWrite" : false,
-        "requiresConfirmation" : false,
-        "systemSideEffect" : false,
-        "transferable" : false,
-        "uiAccessible" : true
-      },
-      "category" : "panel",
-      "description" : "面板音量/亮度滑块的颜色（自动或自定义）。",
-      "id" : "panel.levelSliderColor",
-      "storageKey" : "panelLevelSliderColor",
-      "title" : "面板滑块颜色",
-      "type" : "taggedUnion",
-      "uiPath" : "设置 › 状态面板 › 滑块颜色"
     },
     {
       "accessPolicy" : {

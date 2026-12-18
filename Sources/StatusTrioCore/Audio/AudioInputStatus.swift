@@ -6,6 +6,28 @@ struct AudioInputDevice: Identifiable, Equatable, Sendable {
   let id: AudioDeviceID
   let uid: String?
   let name: String?
+  /// Hardware identity used only to choose the same device icon as the output
+  /// list. Input rows are not interchangeable speakers just because they carry
+  /// an input scope.
+  let transport: AudioOutputTransport?
+  let modelUID: String?
+  let iconURL: URL?
+
+  init(
+    id: AudioDeviceID,
+    uid: String?,
+    name: String?,
+    transport: AudioOutputTransport? = nil,
+    modelUID: String? = nil,
+    iconURL: URL? = nil
+  ) {
+    self.id = id
+    self.uid = uid
+    self.name = name
+    self.transport = transport
+    self.modelUID = modelUID
+    self.iconURL = iconURL
+  }
 }
 
 enum AudioInputMuteState: Equatable, Sendable {

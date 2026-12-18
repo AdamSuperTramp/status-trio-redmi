@@ -959,7 +959,7 @@ final class StatusPanelViewModelTests: XCTestCase {
         return condition()
     }
 
-    func testSliderColorOnlyChangeInvalidatesTheOpenPanel() {
+    func testAudioRoleColorOnlyChangeInvalidatesTheOpenPanel() {
         let fixture = PanelStoreFixture()
         let panel = fixture.makePanel()
         panel.start()
@@ -968,16 +968,20 @@ final class StatusPanelViewModelTests: XCTestCase {
         var panelChanges = 0
         let observation = panel.objectWillChange.sink { panelChanges += 1 }
         defer { observation.cancel() }
-        let custom = PanelLevelSliderColorSelection.custom(.white)
+        let custom = PanelAudioRoleColors(
+            bluetooth: .opaqueCustom(IconRGBA(red: 0.2, green: 0.4, blue: 0.8, alpha: 1))
+        )
 
-        fixture.settings.panelLevelSliderColor = custom
-        XCTAssertEqual(panelChanges, 1, "a new slider color must update the panel immediately")
+        fixture.settings.panelAudioRoleColors = custom
+        XCTAssertEqual(panelChanges, 1, "new role colors must update the panel immediately")
+        XCTAssertEqual(panel.panelAudioRoleColors, custom)
 
-        fixture.settings.panelLevelSliderColor = custom
+        fixture.settings.panelAudioRoleColors = custom
         XCTAssertEqual(panelChanges, 1, "an unchanged color must not invalidate the panel again")
 
-        fixture.settings.panelLevelSliderColor = .automatic
-        XCTAssertEqual(panelChanges, 2, "resetting the color must also update the panel immediately")
+        fixture.settings.panelAudioRoleColors = .default
+        XCTAssertEqual(panelChanges, 2, "resetting the colors must also update the panel immediately")
+        XCTAssertEqual(panel.panelAudioRoleColors, .default)
     }
 
     func testSliderThicknessSettingMirrorsIntoPanelModel() {

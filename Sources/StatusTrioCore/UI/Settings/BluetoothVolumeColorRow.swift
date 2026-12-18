@@ -21,7 +21,7 @@ struct BluetoothVolumeColorRow: View {
                 id: "automatic",
                 selection: .automatic,
                 fill: .primary,
-                label: .settingsPanelLevelSliderColorAutomatic
+                label: .settingsColorAutomatic
             )
         ]
         // Our blue sits second (after automatic), per the volume-colour spec.

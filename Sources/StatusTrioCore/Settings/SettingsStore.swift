@@ -244,10 +244,10 @@ final class SettingsStore: ObservableObject {
     /// Raw value of `PanelOpenAnimation`. Missing or unknown values fall back
     /// to the historical short fade.
     static let panelOpenAnimationDefaultsKey = "panelOpenAnimation"
-    /// Colour selection for the status panel's level sliders (volume,
-    /// brightness, microphone). Defaults to `.automatic` (label colour: white on
-    /// a dark panel, black on a light one); stored as a hand-parseable string (#359).
-    static let panelLevelSliderColorDefaultsKey = "panelLevelSliderColor"
+    /// The Bluetooth, audio-output and audio-input role colours used by the
+    /// status panel. Each role stores its own hand-parseable string inside this
+    /// dictionary; the retired `panelLevelSliderColor` key is never read.
+    static let panelAudioRoleColorsDefaultsKey = "panelAudioRoleColors"
     /// When true, the volume and microphone rows draw their capsules with the
     /// taller brightness-style geometry instead of the slim compact track (#368).
     static let panelLevelSliderMatchesBrightnessThicknessDefaultsKey =
@@ -624,15 +624,15 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    /// Colour of the status panel's level sliders (volume, brightness,
-    /// microphone). Defaults to `.automatic` (label colour). Persisted as a
-    /// hand-parseable string so a corrupted value falls back to automatic.
-    @Published var panelLevelSliderColor: PanelLevelSliderColorSelection = .default {
+    /// Role colours for the status panel's connected Bluetooth badge, selected
+    /// output and selected input. Roles are independent; a corrupted value for
+    /// any role falls back to that role's default.
+    @Published var panelAudioRoleColors = PanelAudioRoleColors.default {
         didSet {
-            guard panelLevelSliderColor != oldValue else { return }
+            guard panelAudioRoleColors != oldValue else { return }
             defaults.set(
-                panelLevelSliderColor.storageValue,
-                forKey: Self.panelLevelSliderColorDefaultsKey
+                panelAudioRoleColors.storageValues,
+                forKey: Self.panelAudioRoleColorsDefaultsKey
             )
         }
     }
@@ -3771,12 +3771,12 @@ final class SettingsStore: ObservableObject {
         self.panelOpenAnimation = defaults.string(
             forKey: Self.panelOpenAnimationDefaultsKey
         ).flatMap(PanelOpenAnimation.init(rawValue:)) ?? .fade
-        let storedPanelLevelSliderColor = defaults.string(
-            forKey: Self.panelLevelSliderColorDefaultsKey
+        let storedAudioRoleColorValues = defaults.dictionary(
+            forKey: Self.panelAudioRoleColorsDefaultsKey
+        )?.compactMapValues { $0 as? String } ?? [:]
+        self.panelAudioRoleColors = PanelAudioRoleColors(
+            storageValues: storedAudioRoleColorValues
         )
-        self.panelLevelSliderColor = storedPanelLevelSliderColor
-            .map(PanelLevelSliderColorSelection.init(storageValue:))
-            ?? .default
         self.batteryLayout = BatteryDetailLayout(defaults.string(forKey: "batteryDetailLayout") ?? "") ?? BatteryDetailLayout()
         self.showsRedmiLamp = defaults.object(forKey: "showsRedmiLamp") as? Bool ?? true
         self.redmiLampWheelStep = min(5, max(1, defaults.integer(forKey: "redmiLampWheelStep")))

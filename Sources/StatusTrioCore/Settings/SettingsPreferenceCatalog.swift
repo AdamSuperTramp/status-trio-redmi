@@ -124,7 +124,6 @@ enum SettingsPreferenceCatalog {
             enumeration("dockIconBackgroundPreference", \.dockIconBackgroundPreference, default: .system),
             enumeration("panelBackgroundStyle", \.panelBackgroundStyle, default: PanelBackgroundStyle.systemDefault),
             enumeration("statusTrioAppearance", \.statusTrioAppearance, default: .system),
-            panelLevelSliderColorPreference,
             boolean(
                 "panelLevelSliderMatchesBrightnessThickness",
                 \.panelLevelSliderMatchesBrightnessThickness,
@@ -230,7 +229,8 @@ enum SettingsPreferenceCatalog {
             boolean("alwaysShowsAllOutputDevices", \.alwaysShowsAllOutputDevices, default: false),
             integer("maxVisibleInputDevices", \.maxVisibleInputDevices,
                     default: SettingsStore.defaultMaxVisibleInputDevices, range: SettingsStore.inputDeviceLimitRange),
-            boolean("alwaysShowsAllInputDevices", \.alwaysShowsAllInputDevices, default: false)
+            boolean("alwaysShowsAllInputDevices", \.alwaysShowsAllInputDevices, default: false),
+            panelAudioRoleColorsPreference
         ]
     }
 
@@ -558,23 +558,35 @@ enum SettingsPreferenceCatalog {
         }, encode: { .string($0.storageValue) })
     }
 
-    private static var panelLevelSliderColorPreference: Preference {
-        func decode(_ value: Value) -> PanelLevelSliderColorSelection? {
-            guard case let .string(raw) = value,
-                  raw == "automatic" || validSliderColor(raw) else { return nil }
-            return PanelLevelSliderColorSelection(storageValue: raw)
+    private static var panelAudioRoleColorsPreference: Preference {
+        func encode(_ colors: PanelAudioRoleColors) -> Value {
+            .object(Dictionary(uniqueKeysWithValues: PanelAudioRole.allCases.map { role in
+                (role.rawValue, Value.string(colors[role].storageValue))
+            }))
         }
-        func encode(_ selection: PanelLevelSliderColorSelection) -> Value {
-            .string(selection.storageValue)
+        func decode(_ value: Value) -> PanelAudioRoleColors? {
+            guard case let .object(fields) = value,
+                  Set(fields.keys) == Set(PanelAudioRole.allCases.map(\.rawValue)) else {
+                return nil
+            }
+            var storageValues: [String: String] = [:]
+            for role in PanelAudioRole.allCases {
+                guard case let .string(raw)? = fields[role.rawValue],
+                      PanelAudioRoleColorSelection.parse(storageValue: raw) != nil else {
+                    return nil
+                }
+                storageValues[role.rawValue] = raw
+            }
+            return PanelAudioRoleColors(storageValues: storageValues)
         }
         return Preference(
-            key: "panelLevelSliderColor",
+            key: "panelAudioRoleColors",
             defaultValue: encode(.default),
-            read: { encode($0.panelLevelSliderColor) },
+            read: { encode($0.panelAudioRoleColors) },
             isValid: { decode($0) != nil },
             write: { value, store in
-                guard let selection = decode(value) else { return }
-                store.panelLevelSliderColor = selection
+                guard let colors = decode(value) else { return }
+                store.panelAudioRoleColors = colors
             }
         )
     }
@@ -649,17 +661,6 @@ enum SettingsPreferenceCatalog {
         guard raw.hasPrefix("custom:") else { return false }
         let parts = raw.dropFirst("custom:".count).split(separator: ",", omittingEmptySubsequences: false)
         return parts.count == 3 && parts.allSatisfy { part in
-            guard let value = Double(part), value.isFinite else { return false }
-            return (0...1).contains(value)
-        }
-    }
-
-    /// Slider fill colour: `automatic` or `custom:r,g,b,a` with every component
-    /// in 0...1.
-    private static func validSliderColor(_ raw: String) -> Bool {
-        guard raw.hasPrefix("custom:") else { return false }
-        let parts = raw.dropFirst("custom:".count).split(separator: ",", omittingEmptySubsequences: false)
-        return parts.count == 4 && parts.allSatisfy { part in
             guard let value = Double(part), value.isFinite else { return false }
             return (0...1).contains(value)
         }

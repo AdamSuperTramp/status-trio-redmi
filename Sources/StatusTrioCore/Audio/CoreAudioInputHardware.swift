@@ -127,7 +127,10 @@ struct CoreAudioInputHardware: AudioInputHardware {
         AudioInputDevice(
           id: id,
           uid: normalized(client.uid(id)),
-          name: normalized(client.name(id))
+          name: normalized(client.name(id)),
+          transport: client.transport(id),
+          modelUID: normalized(client.modelUID(id)),
+          iconURL: client.iconURL(id)
         )
       }
       : nil
@@ -689,6 +692,34 @@ private struct CoreAudioInputPropertyClient: AudioInputPropertyClient, AudioInpu
 
   func uid(_ id: AudioDeviceID) -> String? {
     readString(objectID: id, selector: kAudioDevicePropertyDeviceUID)
+  }
+
+  func transport(_ id: AudioDeviceID) -> AudioOutputTransport? {
+    readValue(
+      objectID: id,
+      selector: kAudioDevicePropertyTransportType
+    ).map { AudioOutputTransport(coreAudioValue: $0) }
+  }
+
+  func modelUID(_ id: AudioDeviceID) -> String? {
+    readString(objectID: id, selector: kAudioDevicePropertyModelUID)
+  }
+
+  func iconURL(_ id: AudioDeviceID) -> URL? {
+    var address = propertyAddress(selector: kAudioDevicePropertyIcon)
+    guard AudioObjectHasProperty(id, &address) else { return nil }
+    var icon: Unmanaged<CFURL>?
+    var dataSize = UInt32(MemoryLayout<Unmanaged<CFURL>?>.size)
+    let status = AudioObjectGetPropertyData(
+      id,
+      &address,
+      0,
+      nil,
+      &dataSize,
+      &icon
+    )
+    guard status == noErr, let icon else { return nil }
+    return icon.takeRetainedValue() as URL
   }
 
   func hasProperty(

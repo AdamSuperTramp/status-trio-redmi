@@ -236,6 +236,15 @@ struct AudioDeviceIdentity: Equatable, Sendable {
         )
     }
 
+    init(_ device: AudioInputDevice) {
+        self.init(
+            coreAudio: device.name,
+            transport: device.transport,
+            dataSource: nil,
+            modelUID: device.modelUID
+        )
+    }
+
     init(
         coreAudio name: String?,
         transport: AudioOutputTransport?,
@@ -272,6 +281,10 @@ enum AudioOutputDeviceIcon {
         symbolName(for: AudioDeviceIdentity(device), host: HostMacKind(deviceName: device.name))
     }
 
+    static func symbolName(for device: AudioInputDevice) -> String {
+        symbolName(for: AudioDeviceIdentity(device), host: HostMacKind(deviceName: device.name))
+    }
+
     static func symbolName(for identity: AudioDeviceIdentity, host: HostMacKind = .current) -> String {
         symbolName(for: kind(for: identity), host: host)
     }
@@ -283,13 +296,39 @@ enum AudioOutputDeviceIcon {
         for device: AudioOutputDevice,
         host: HostMacKind = .current
     ) -> AudioOutputDeviceIconSource {
-        if let iconURL = device.iconURL,
+        source(
+            for: AudioDeviceIdentity(device),
+            iconURL: device.iconURL,
+            host: host
+        )
+    }
+
+    static func source(
+        for device: AudioInputDevice,
+        host: HostMacKind = .current
+    ) -> AudioOutputDeviceIconSource {
+        source(
+            for: AudioDeviceIdentity(device),
+            iconURL: device.iconURL,
+            host: host
+        )
+    }
+
+    static func source(
+        for identity: AudioDeviceIdentity,
+        iconURL: URL?,
+        host: HostMacKind = .current
+    ) -> AudioOutputDeviceIconSource {
+        if let iconURL,
            FileManager.default.fileExists(atPath: iconURL.path) {
             return .image(iconURL)
         }
-        let deviceKind = kind(for: device)
+        let deviceKind = kind(for: identity)
         return .symbol(
-            symbolName(for: deviceKind, host: HostMacKind(deviceName: device.name, host: host))
+            symbolName(
+                for: deviceKind,
+                host: HostMacKind(deviceName: identity.name, host: host)
+            )
         )
     }
 

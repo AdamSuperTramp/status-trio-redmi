@@ -45,6 +45,7 @@ struct BluetoothDeviceList: View {
     /// Addresses of cached, connected AirPods rows that should reserve a battery
     /// line while their level is being read.
     var batteryPlaceholderAddresses: Set<String> = []
+    var connectedBadgeStyle: PanelAudioRoleColorStyle? = nil
 
     @State private var actionOrder = BluetoothActionOrder()
     @State private var isExpanded = false
@@ -297,7 +298,8 @@ struct BluetoothDeviceList: View {
                         onPerformAction(device)
                     },
                     onRequestDisconnect: { onRequestDisconnect(device) },
-                    onCancelDisconnect: onCancelDisconnect
+                    onCancelDisconnect: onCancelDisconnect,
+                    connectedBadgeStyle: connectedBadgeStyle
                 )
                 .background {
                     if device.isReadOverTheAir {
