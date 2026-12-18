@@ -42,6 +42,8 @@ struct TerminalDevice: Codable, Identifiable, Equatable {
     var icon = "power"
     var tint = DeviceTint.teal
     var enabled = false
+    /// Legacy persisted flag kept so an older build can still decode the file
+    /// after a rollback. Terminal switching never asks for confirmation.
     var confirm = true
     var available = true
     var port: String { outlet.rawValue.uppercased() }
@@ -178,8 +180,7 @@ final class TerminalStore: ObservableObject {
         save((order + Outlet.stripPorts.dropFirst(2)).map { port in
             let (key, icon, tint) = port.preset
             return TerminalDevice(did: did, outlet: port, alias: l.string(key), icon: icon, tint: tint,
-                                  enabled: order.contains(port) && !hidden.contains(port.rawValue),
-                                  confirm: !order.contains(port))
+                                  enabled: order.contains(port) && !hidden.contains(port.rawValue))
         })
     }
 
@@ -222,11 +223,9 @@ final class TerminalStore: ObservableObject {
         var next = items
         if let other = items.firstIndex(where: { $0.did == item.did && $0.outlet == port }) {
             next[other].outlet = item.outlet
-            next[other].confirm = true
         }
         next[index] = item
         next[index].outlet = port
-        next[index].confirm = true
         return next
     }
 
@@ -351,9 +350,8 @@ final class TerminalStore: ObservableObject {
         }
     }
 
-    func switchPower(_ item: TerminalDevice, to desired: Bool, confirmed: Bool = false) async {
-        guard !busy(item.did), visible.contains(item), item.available, states[item.id] == !desired,
-              !item.confirm || confirmed else { return }
+    func switchPower(_ item: TerminalDevice, to desired: Bool) async {
+        guard !busy(item.did), visible.contains(item), item.available, states[item.id] == !desired else { return }
         writing[item.did] = item.id
         defer {
             writing[item.did] = nil

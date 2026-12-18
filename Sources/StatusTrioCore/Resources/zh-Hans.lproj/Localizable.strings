@@ -1832,14 +1832,11 @@
 "terminal.add" = "添加设备";
 "terminal.remove" = "从列表移除";
 "terminal.save" = "保存";
-"terminal.confirm" = "操作前确认";
 "terminal.alias" = "自定义名称（留空跟随设备名）";
 "terminal.unsupported" = "暂不支持";
 "terminal.offline" = "不可用";
 "terminal.failed" = "操作失败，请检查连接或本地配置。";
 "terminal.edit" = "编辑设备";
-"terminal.on" = "确认开启";
-"terminal.off" = "确认关闭";
 "terminal.port" = "请核对插孔和负载。USB 同时控制两缸补水。";
 "terminal.icon" = "图标";
 "terminal.color" = "颜色";
@@ -1848,7 +1845,6 @@
 "terminal.strip" = "排插";
 "terminal.outlet" = "插孔";
 "terminal.swap" = "保存后交换插孔";
-"terminal.rewire" = "更换插孔后自动开启操作确认。";
 "terminal.plug" = "单路插座";
 "terminal.check" = "请确认插座所接设备。";
 "terminal.showIgnored" = "显示已忽略设备";

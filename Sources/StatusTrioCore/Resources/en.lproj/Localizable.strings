@@ -1831,14 +1831,11 @@
 "terminal.add" = "Add device";
 "terminal.remove" = "Remove from list";
 "terminal.save" = "Save";
-"terminal.confirm" = "Confirm before switching";
 "terminal.alias" = "Custom name (blank uses device name)";
 "terminal.unsupported" = "Unsupported";
 "terminal.offline" = "Unavailable";
 "terminal.failed" = "Check connection or local configuration.";
 "terminal.edit" = "Edit device";
-"terminal.on" = "Turn on";
-"terminal.off" = "Turn off";
 "terminal.port" = "Verify the outlet and load. USB controls both refill pumps.";
 "terminal.icon" = "Icon";
 "terminal.color" = "Color";
@@ -1847,7 +1844,6 @@
 "terminal.strip" = "Power strip";
 "terminal.outlet" = "Outlet";
 "terminal.swap" = "Saving swaps outlets";
-"terminal.rewire" = "Moved devices will require confirmation.";
 "terminal.plug" = "Smart plug";
 "terminal.check" = "Verify the connected load.";
 "terminal.showIgnored" = "Show ignored devices";

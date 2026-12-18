@@ -72,7 +72,7 @@ struct TerminalDevicesTests {
         let store = TerminalStore(directory: dir, defaults: defaults, run: { await fake.run($0) })
         #expect(store.items.count == 7)
         #expect(store.visible.map(\.outlet) == [.s2])
-        #expect(store.items.dropFirst(2).allSatisfy { $0.confirm && !$0.enabled })
+        #expect(store.items.dropFirst(2).allSatisfy { !$0.enabled })
         var pump = store.items[4]
         pump.enabled = true
         pump.alias = "Filter"
@@ -85,17 +85,13 @@ struct TerminalDevicesTests {
         #expect(store.states.count == 2)
         #expect(store.states[pump.id] == true)
         await store.switchPower(pump, to: false)
-        #expect(await fake.calls == [["list"], ["status", "42"]])
-        await store.switchPower(pump, to: false, confirmed: true)
         #expect(store.uncertain.contains(pump.id))
-        await store.switchPower(pump, to: false, confirmed: true)
         let calls = await fake.calls
-        #expect(Array(calls.suffix(2)) == [["status", "42"], ["checked-set", "42", "s5", "off"]])
-        #expect(calls.count == 3)
+        #expect(calls == [["list"], ["status", "42"], ["checked-set", "42", "s5", "off"]])
         let saved = await store.commit(pump, original: pump, destination: .s2)
         #expect(saved)
         #expect(store.items.first?.outlet == .s5)
-        #expect(store.items.first?.confirm == true)
+        #expect(store.items[4].alias == "Filter")
         #expect(store.items[4].outlet == .s2)
         #expect(store.states.isEmpty)
         store.save(Array(store.items.dropFirst()))
@@ -119,9 +115,9 @@ extension TerminalDevicesTests {
             }
             return await fake.run(args)
         })
-        let first = TerminalDevice(did: "42", outlet: .s1, enabled: true, confirm: false)
-        let sibling = TerminalDevice(did: "42", outlet: .s2, enabled: true, confirm: false)
-        let other = TerminalDevice(did: "43", outlet: .s1, enabled: true, confirm: false)
+        let first = TerminalDevice(did: "42", outlet: .s1, enabled: true)
+        let sibling = TerminalDevice(did: "42", outlet: .s2, enabled: true)
+        let other = TerminalDevice(did: "43", outlet: .s1, enabled: true)
         store.save([first, sibling, other])
         await store.refresh()
         let task = Task { await store.switchPower(first, to: false) }
@@ -145,7 +141,7 @@ extension TerminalDevicesTests {
         var instant = ContinuousClock.now
         let fake = FakeStrip()
         let store = TerminalStore(directory: dir, now: { instant }) { await fake.run($0) }
-        let item = TerminalDevice(did: "42", outlet: .s1, enabled: true, confirm: false)
+        let item = TerminalDevice(did: "42", outlet: .s1, enabled: true)
         store.save([item])
         await store.refresh(reuseRecent: true)
         instant = instant.advanced(by: .seconds(4))

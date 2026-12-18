@@ -14,7 +14,7 @@ struct DeviceTile: ActionTileContent, Equatable {
     var accessibilityValue: String { subtitle }
 }
 
-// The action captures the device, including its confirmation policy.
+// The action captures the device whose power state the tile shows.
 private struct TerminalButton: View, Equatable {
     let item: TerminalDevice
     let tile: DeviceTile
@@ -38,8 +38,6 @@ struct TerminalCard: View {
     @AppStorage("reefHeight") private var height = QuickActionTileHeight.standard
     @Environment(\.statusPanelVisibility) private var visibility
     @State private var presented = false
-    @State private var pending: TerminalDevice?
-    @State private var desired = false
 
     private func status(_ item: TerminalDevice) -> LocalizationKey {
         if !item.available { return .terminalOffline }
@@ -56,12 +54,7 @@ struct TerminalCard: View {
             Task { await devices.refresh(only: item.did) }
             return
         }
-        if item.confirm {
-            desired = !on
-            pending = item
-        } else {
-            Task { await devices.switchPower(item, to: !on) }
-        }
+        Task { await devices.switchPower(item, to: !on) }
     }
 
     var body: some View {
@@ -80,17 +73,7 @@ struct TerminalCard: View {
             guard presented != visible else { return }
             presented = visible
             if visible { Task { await devices.refresh(reuseRecent: true) } }
-            else { pending = nil }
         }
         .onDisappear { presented = false }
-        .alert(item: $pending) { item in
-            let label = l.string(desired ? .terminalOn : .terminalOff)
-            let target = desired
-            return Alert(title: Text(label + " · " + item.name(l)),
-                         message: Text(item.detail + "\n" + l.string(item.outlet == .plug ? .terminalCheck : .terminalPort)),
-                         primaryButton: .destructive(Text(label)) {
-                             Task { await devices.switchPower(item, to: target, confirmed: true) }
-                         }, secondaryButton: .cancel(Text(l.string(.commonCancel))))
-        }
     }
 }

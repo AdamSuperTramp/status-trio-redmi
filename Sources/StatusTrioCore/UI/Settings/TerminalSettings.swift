@@ -153,15 +153,11 @@ private struct DeviceEditor: View {
                         Text(l.string(.terminalSwap) + " · " + other.name(l) + " → " + item.port)
                             .foregroundStyle(.orange)
                     }
-                    Text(l.string(.terminalRewire)).font(.caption)
                 }
             }
             TextField(l.string(.terminalAlias), text: $item.alias)
             DeviceAppearancePicker(icon: $item.icon, tint: $item.tint, symbols: symbols)
             Toggle(l.string(.hardwareMonitorSettingsShowInPanel), isOn: $item.enabled)
-            if destination == nil || destination == item.outlet {
-                Toggle(l.string(.terminalConfirm), isOn: $item.confirm)
-            }
             if saveFailed { Text(l.string(.terminalSyncError)).foregroundStyle(.orange) }
             Text(l.string(item.outlet == .plug ? .terminalCheck : .terminalPort)).font(.caption).foregroundStyle(.secondary)
             HStack {
