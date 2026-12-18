@@ -274,14 +274,15 @@ struct BluetoothStatusView: View {
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: PanelSummaryActionMetrics.actionSpacing) {
-                titleBlock
-
                 let powerPresentation = BluetoothRadioPowerPresentation.make(
                     power: radioPower.power,
                     isChanging: radioPower.isChanging,
                     failure: radioPower.failure,
                     localization: localization
                 )
+                let inlineArrow = onOpenDetails != nil && summaryPresentation.rowAction == nil
+                    && !(resolvesRadioPowerControl && powerPresentation.showsToggle)
+                titleBlock(inlineArrow: inlineArrow)
                 ForEach(
                     BluetoothSummaryActionLayout.trailingActions(
                         showsPowerControl: resolvesRadioPowerControl,
@@ -292,20 +293,22 @@ struct BluetoothStatusView: View {
                     switch action {
                     case .refresh:
                         if let onOpenDetails {
-                            Button(action: onOpenDetails) {
-                                PanelActionGlyph(systemName: "chevron.right", font: .caption.weight(.semibold),
-                                                 size: PanelSummaryActionMetrics.actionSlot)
+                            if !inlineArrow {
+                                Button(action: onOpenDetails) {
+                                    PanelActionGlyph(systemName: "chevron.right", font: .caption.weight(.semibold),
+                                                     size: PanelSummaryActionMetrics.actionSlot)
+                                }
+                                .panelGlyphFeedback()
+                                .foregroundStyle(.tertiary)
+                                .accessibilityLabel(localization.string(.bluetoothTitle))
                             }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.tertiary)
-                            .accessibilityLabel(localization.string(.bluetoothTitle))
                         } else {
                             refreshButton
                         }
                     case .radioPower:
                         radioPowerToggle(presentation: powerPresentation)
                     case .settings:
-                        settingsButton
+                        if onOpenDetails == nil { settingsButton }
                     }
                 }
             }
@@ -367,7 +370,7 @@ struct BluetoothStatusView: View {
                         // that could not be read is reported: one line for the whole
                         // list, never a placeholder on every row.
                         Text(localization.string(.bluetoothBatteryUnavailable))
-                            .font(.caption)
+                            .panelText(.note)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -375,7 +378,7 @@ struct BluetoothStatusView: View {
 
             if let message = mobileFailureMessage {
                 Text(localization.string(message))
-                    .font(.caption)
+                    .panelText(.note)
                     .foregroundStyle(.secondary)
             }
         }
@@ -442,7 +445,7 @@ struct BluetoothStatusView: View {
         )) {
             PanelActionGlyph(systemName: "arrow.clockwise", size: PanelSummaryActionMetrics.actionSlot)
         }
-        .buttonStyle(.plain)
+        .panelGlyphFeedback()
         .foregroundStyle(.secondary)
         .disabled(!BluetoothSummaryActionAvailability.isRefreshEnabled(
             availability: controller.availability,
@@ -457,7 +460,7 @@ struct BluetoothStatusView: View {
             PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
+        .panelGlyphFeedback()
         .foregroundStyle(.secondary)
         .help(localization.string(.bluetoothActionOpenSettings))
         .accessibilityLabel(localization.string(.bluetoothActionOpenSettings))
@@ -478,7 +481,7 @@ struct BluetoothStatusView: View {
         } label: {
             PanelActionGlyph(systemName: presentation.symbolName, size: PanelSummaryActionMetrics.actionSlot)
         }
-        .buttonStyle(.plain)
+        .panelGlyphFeedback()
         .foregroundStyle(powerIconColor(for: presentation.iconState))
         .disabled(!presentation.toggleEnabled)
         .help(
@@ -507,14 +510,14 @@ struct BluetoothStatusView: View {
 
     /// Permission actions take priority over opening the details page.
     @ViewBuilder
-    private var titleBlock: some View {
+    private func titleBlock(inlineArrow: Bool) -> some View {
         if let action = summaryPresentation.rowAction {
             Button(action: { perform(action) }) { titleContent }
-                .buttonStyle(.plain)
+                .buttonStyle(PanelRowStyle())
                 .accessibilityLabel(rowAccessibilityLabel)
         } else if let onOpenDetails {
-            Button(action: onOpenDetails) { titleContent }
-                .buttonStyle(.plain)
+            Button(action: onOpenDetails) { titleContent.panelDestination(inlineArrow) }
+                .buttonStyle(PanelRowStyle())
                 .accessibilityLabel(rowAccessibilityLabel)
         } else {
             titleContent
@@ -528,13 +531,13 @@ struct BluetoothStatusView: View {
             BluetoothIcon(size: BluetoothPanelMetrics.iconColumnWidth)
                 .foregroundStyle(titleIconColor)
             if let pinnedText, isRadioOff {
-                Text(pinnedText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(pinnedText).panelText(.note).foregroundStyle(.secondary).lineLimit(1)
             } else if summaryPresentation.rowAction != nil || isRadioOff || effectiveAvailability == .failed
                 || effectiveAvailability == .authorizationRestricted || effectiveAvailability == .unavailable {
                 subtitle
             } else if let pinnedText {
                 Text(pinnedText)
-                    .font(.caption)
+                    .panelText(.note)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -707,13 +710,13 @@ struct BluetoothStatusView: View {
             // glyph on both surfaces rather than a glyph here and a word there.
             // Every other state is one sentence of localized text.
             BluetoothBatteryLevelText.drawn(segments)
-                .font(.caption)
+                .panelText(.note)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
         } else {
             Text(summaryText)
-                .font(.caption)
+                .panelText(.note)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -725,8 +728,8 @@ struct BluetoothStatusView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(localization.string(key), action: action)
-            .buttonStyle(.plain)
-            .font(.caption)
+            .buttonStyle(PanelRowStyle())
+            .panelText(.note)
             .foregroundStyle(.secondary)
             .lineLimit(1)
     }

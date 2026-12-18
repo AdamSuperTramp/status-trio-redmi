@@ -14,10 +14,11 @@ let package = Package(
     targets: [
         .executableTarget(name: "StatusTrioAirPodsHelper", linkerSettings: [.linkedFramework("Foundation"), .linkedFramework("CoreAudio"), .linkedFramework("Security")]),
         .target(name: "AirPodsAudioContext", exclude: ["LICENSE"], publicHeadersPath: "include", linkerSettings: [.linkedFramework("CoreFoundation"), .linkedFramework("Security")]),
+        .target(name: "PanelPowerRPC", publicHeadersPath: "include"),
         .target(
             name: "StatusTrioCore",
             dependencies: [
-                "DDCPrivateAPI"
+                "DDCPrivateAPI", "PanelPowerRPC"
             ],
             path: "Sources/StatusTrioCore",
             resources: [.process("Resources")],

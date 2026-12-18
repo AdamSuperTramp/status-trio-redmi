@@ -100,6 +100,9 @@ struct CenterAppearance: Codable, Equatable, Sendable {
 
     static let classic = Self(symbolScale: BluetoothAudioIconOptions.defaultSymbolScale, color: .automatic)
 
+    // The stored factor includes the classic symbol scale.
+    static let maximumSymbolScale = classic.symbolScale * IconCenterSizingPolicy.percentageRange.upperBound
+
     func normalized() -> Self {
         let normalizedEffectiveScale = effectiveSymbolScale.map { value in
             value.isFinite ? min(6, max(0.5, value)) : BluetoothAudioIconOptions.defaultSymbolScale
@@ -112,7 +115,7 @@ struct CenterAppearance: Codable, Equatable, Sendable {
         }
         let normalizedSizePercentage = normalizedSizePercentage.map { IconCenterSizingPolicy.normalizedPercentage($0) }
         return Self(
-            symbolScale: symbolScale.isFinite ? min(3, max(1, symbolScale)) : Self.classic.symbolScale,
+            symbolScale: symbolScale.isFinite ? min(Self.maximumSymbolScale, max(1, symbolScale)) : Self.classic.symbolScale,
             effectiveSymbolScale: normalizedEffectiveScale,
             normalizedPercentageScale: normalizedPercentageScale,
             normalizedSizePercentage: normalizedSizePercentage,

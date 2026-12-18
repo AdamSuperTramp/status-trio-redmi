@@ -106,6 +106,11 @@ enum StatusMappings {
         }
 
         switch marker {
+        case .belowThreshold:
+            guard battery.isPresent, !battery.isCharging, !battery.isConnectedToPower,
+                  let level = battery.rawPercentage, (0..<options.percentageThreshold).contains(level)
+            else { return .empty }
+            return .percentage
         case .percentage:
             // A battery-less Mac never claims the placeholder 100% as a number.
             return battery.isPresent ? .percentage : .plug
@@ -118,7 +123,7 @@ enum StatusMappings {
         }
     }
 
-    /// How far around the ring the battery arc is drawn.
+    /// Shared fill fraction for the battery ring and panel battery gauge.
     ///
     /// The full-ring level only applies while the Mac is on power. A charge
     /// limit holds the battery below 100%, so on power the ring closes at the

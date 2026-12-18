@@ -32,15 +32,14 @@ struct InputSourceListView: View {
 
             if let failure = state.failureText {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
+                    .panelText(.note)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityElement(children: .combine)
             }
 
             Divider()
-            Button(state.openSettingsLabel, action: onOpenKeyboardSettings)
-                .buttonStyle(.plain)
+            PanelSettingsLink(title: state.openSettingsLabel, action: onOpenKeyboardSettings)
                 .accessibilityLabel(state.openSettingsLabel)
         }
     }
@@ -70,7 +69,7 @@ struct InputSourceListView: View {
                             .accessibilityHidden(true)
 
                         Text(row.name)
-                            .font(.system(size: 13))
+                            .panelText(.name)
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .help(row.name)
@@ -90,7 +89,7 @@ struct InputSourceListView: View {
                     .contentShape(Rectangle())
                     .padding(.vertical, 3)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PanelRowStyle())
                 .accessibilityLabel(row.name)
                 .accessibilityAddTraits(row.isCurrent ? .isSelected : [])
             }
@@ -119,7 +118,7 @@ struct InputSourceListView: View {
             InputSourceLabelChip(label: marker)
         } else {
             Image(systemName: "keyboard")
-                .font(.system(size: 11))
+                .panelText(.note)
                 .foregroundStyle(.secondary)
         }
     }

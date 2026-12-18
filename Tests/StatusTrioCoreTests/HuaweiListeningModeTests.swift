@@ -54,6 +54,11 @@ final class HuaweiListeningModeProtocolTests: XCTestCase {
                 productID: productID
             )
         }
+        XCTAssertTrue(device(name: "HUAWEI FreeClip 2").isFreeClip2)
+        XCTAssertTrue(device(name: "FreeClip-2").isFreeClip2)
+        XCTAssertTrue(device(name: "Renamed", vendorID: 0x027D, productID: 0x4113).isFreeClip2)
+        XCTAssertFalse(device(name: "FreeClip").isFreeClip2)
+        XCTAssertFalse(device(name: "FreeClip 20").isFreeClip2)
         XCTAssertTrue(device(name: "Anything", vendorID: 0x027D).isHuaweiAudio)
         XCTAssertTrue(device(name: "HUAWEI FreeBuds 6i").isHuaweiAudio)
         XCTAssertTrue(device(name: "FreeLace Pro 2").isHuaweiAudio)

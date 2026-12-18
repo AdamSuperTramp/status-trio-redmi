@@ -24,6 +24,7 @@ struct BatteryDetails: Equatable, Sendable {
         case unavailable
     }
 
+    var inputPortType: String?
     var adapterWatts: Int?
     var cycleCount: Int?
     var power: BatteryPowerSample?
@@ -79,8 +80,11 @@ struct BatteryDetailsReader: Sendable {
               previousBreakdown: BatteryPowerBreakdown? = nil,
               systemPower sharedSystemPower: SystemPowerSample? = nil,
               usesSharedSystemPower: Bool = false) -> BatteryDetails {
-        let adapter = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any]
-        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
+        let adapter = options.includes(.adapter) ? IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any] : nil
+        let needsRegistry = options.showsAnyPower || options.includes(.cycles)
+            || options.includes(.condition) || options.includes(.capacity)
+        let service = needsRegistry
+            ? IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery")) : 0
         var registry: [String: Any] = [:]
         if service != 0 {
             defer { IOObjectRelease(service) }
@@ -106,7 +110,7 @@ struct BatteryDetailsReader: Sendable {
             battery: state.isPresent && (state.isConnected || options.showsBreakdown)
                 && (options.showsCharging || options.showsBreakdown),
             breakdown: Self.readsBreakdown(for: state) && options.showsBreakdown,
-            temperature: state.isPresent
+            temperature: state.isPresent && options.includes(.temperature)
         )
         let now = Date()
         var breakdown: BatteryPowerBreakdown?
@@ -149,9 +153,12 @@ struct BatteryDetailsReader: Sendable {
             breakdown: breakdown,
             temperatureCelsius: sensors.batteryTemperatureCelsius
         )
-        result.uptimeSeconds = SystemUptimeReader.seconds(now: now)
-        if state.isPresent {
-            result.highPowerMode = HighPowerModeSystemReader.read()
+        if state.isPresent && state.isConnected && options.includes(.port) && !options.showsBreakdown {
+            result.inputPortType = USBPortTopologyReader.inputPortType()
+        }
+        if options.includes(.uptime) { result.uptimeSeconds = SystemUptimeReader.seconds(now: now) }
+        if state.isPresent && options.detailFields == nil { result.highPowerMode = HighPowerModeSystemReader.read() }
+        if state.isPresent && (options.includes(.condition) || options.includes(.capacity)) {
             // Both the condition and macOS's Maximum Capacity live only in
             // `system_profiler` on recent Macs, so one cached read fills both.
             // The registry `MaxCapacity` counter is never used as a stand-in.

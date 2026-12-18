@@ -204,7 +204,6 @@ final class StatusPanelHeightCapTests: XCTestCase {
                 requestWiFiNameAccess: {},
                 requestBluetoothAuthorization: {},
                 openBatterySettings: {},
-                openAppBatterySettings: {},
                 openWiFiSettings: {},
                 openNetworkSettings: {},
                 openSharingSettings: {},

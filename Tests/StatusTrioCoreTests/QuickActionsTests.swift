@@ -227,6 +227,142 @@ final class QuickActionsConfigurationTests: XCTestCase {
         XCTAssertTrue(store.quickActionIDs.contains(.cleanScreen))
     }
 
+    func testPresentationSwitchesAreOptionalAndHaveNoMenu() {
+        for action in [QuickActionID.showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard] {
+            XCTAssertTrue(QuickActionID.optionalOrder.contains(action))
+            XCTAssertFalse(QuickActionID.defaultEnabledOrder.contains(action))
+            XCTAssertEqual(action.interaction, .instantToggle)
+            XCTAssertFalse(action.interaction.hasContextMenu)
+        }
+        XCTAssertTrue(QuickActionID.lowPowerMode.availableInPanel(hasBattery: true))
+        XCTAssertFalse(QuickActionID.lowPowerMode.interaction.hasContextMenu)
+    }
+
+    func testPresentationRestoresAllOriginalCombinationsAndRollsBackFailure() async {
+        let suite = makeSuite()
+        for hidden in [true, false] {
+            for autoHide in [true, false] {
+                let original = DesktopPresentation.State(iconsHidden: hidden, dockAutoHides: autoHide)
+                var state = original
+                let mode = DesktopPresentation(defaults: suite.defaults, read: { state },
+                    setIconsHidden: { state.iconsHidden = $0; return true },
+                    setDockAutoHide: { state.dockAutoHides = $0; return true })
+                do { let result = await mode.toggle(); XCTAssertTrue(result) }
+                XCTAssertTrue(mode.isActive)
+                XCTAssertEqual(state, .presenting)
+                do { let result = await mode.toggle(); XCTAssertTrue(result) }
+                XCTAssertEqual(state, original)
+                XCTAssertFalse(mode.isActive)
+            }
+        }
+        var desktop = DesktopPresentation.State(iconsHidden: false, dockAutoHides: false)
+        let failed = DesktopPresentation(defaults: suite.defaults, read: { desktop },
+            setIconsHidden: { desktop.iconsHidden = $0; return true }, setDockAutoHide: { _ in false })
+        do { let result = await failed.toggle(); XCTAssertFalse(result) }
+        XCTAssertFalse(failed.isActive)
+        XCTAssertFalse(desktop.iconsHidden)
+    }
+
+    func testKeyboardLightAndPresentationSize() async {
+        XCTAssertFalse(QuickActionID.keyboardLight.availableInPanel(hasBattery: false))
+        XCTAssertEqual(KeyboardLight.restoredLevel(0.33), 0.33)
+        XCTAssertEqual(KeyboardLight.restoredLevel(0), 0.5)
+        XCTAssertEqual(KeyboardLight.restoredLevel(.nan), 0.5)
+        let suite = makeSuite()
+        let initial = DesktopPresentation.State(iconsHidden: true, dockAutoHides: false, pointer: 1.25)
+        var state = initial
+        var reject = false
+        let mode = DesktopPresentation(defaults: suite.defaults, read: { state },
+            setIconsHidden: { state.iconsHidden = $0; return true },
+            setDockAutoHide: { state.dockAutoHides = $0; return true },
+            setPointer: { if reject { return false }; state.pointer = $0; return true })
+        do { let result = await mode.toggle(); XCTAssertTrue(result) }
+        XCTAssertEqual(state.pointer, 2.5)
+        suite.defaults.set(4, forKey: DesktopPresentation.factorKey)
+        do { let result = await mode.toggle(); XCTAssertTrue(result) }
+        XCTAssertEqual(state, initial)
+        do { let result = await mode.toggle(); XCTAssertTrue(result) }
+        XCTAssertEqual(state.pointer, 4)
+        reject = true
+        do { let restored = await mode.restore(); XCTAssertFalse(restored) }
+        XCTAssertTrue(mode.isActive)
+        reject = false
+        do { let restored = await mode.restore(); XCTAssertTrue(restored) }
+        XCTAssertEqual(state, initial)
+        reject = true
+        do { let result = await mode.toggle(); XCTAssertFalse(result) }
+        XCTAssertFalse(mode.isActive)
+        XCTAssertEqual(state, initial)
+    }
+
+    func testPresentationRejectsTransientPointerChangeAndRestoresDock() async {
+        let suite = makeSuite()
+        let original = DesktopPresentation.State(iconsHidden: false, dockAutoHides: false, pointer: 1)
+        var state = original
+        let mode = DesktopPresentation(defaults: suite.defaults, read: { state },
+            setIconsHidden: { state.iconsHidden = $0; return true },
+            setDockAutoHide: { state.dockAutoHides = $0; return true },
+            setPointer: { scale in
+                state.pointer = scale
+                await Task.yield()
+                state.pointer = 1
+                return true
+            })
+        let started = await mode.toggle()
+        XCTAssertFalse(started)
+        XCTAssertEqual(state, original)
+        XCTAssertFalse(mode.isActive)
+    }
+
+    func testPresentationWaitsForDockAndCorrectsOnePointerReset() async {
+        let suite = makeSuite()
+        suite.defaults.set(3, forKey: DesktopPresentation.factorKey)
+        let original = DesktopPresentation.State(iconsHidden: true, dockAutoHides: false, pointer: 1)
+        var state = original
+        var writes = 0
+        var reads = 0
+        let mode = DesktopPresentation(defaults: suite.defaults, read: {
+            if writes > 0, reads < 2 {
+                reads += 1
+                if reads == 1 { state.pointer = 1 }
+                state.dockAutoHides = reads >= 2
+            }
+            return state
+        }, setDockAutoHide: { state.dockAutoHides = $0; return true },
+           setPointer: { writes += 1; state.pointer = $0; return true })
+        let started = await mode.toggle()
+        XCTAssertTrue(started)
+        XCTAssertEqual(writes, 2)
+        XCTAssertEqual(state.pointer, 3)
+        do { let restored = await mode.restore(); XCTAssertTrue(restored) }
+        XCTAssertEqual(state, original)
+    }
+
+    func testFinderVisibilityWithoutStoredPreference() {
+        var state = FinderVisibility()
+        state.update(.init(pid: 7, preference: nil, folder: 1, count: 37, hasDotItem: true))
+        XCTAssertTrue(state.isOn)
+        state.update(.init(pid: 7, preference: nil))
+        XCTAssertTrue(state.isOn)
+        state.update(.init(pid: 7, preference: nil, folder: 1, count: 22))
+        XCTAssertFalse(state.isOn)
+        state.update(.init(pid: 7, preference: false, folder: 1, count: 37, hasDotItem: true))
+        XCTAssertTrue(state.isOn)
+        state.update(.init(pid: 7, preference: false, folder: 2, count: 3))
+        XCTAssertTrue(state.isOn)
+        state.update(.init(pid: 8, preference: false))
+        XCTAssertFalse(state.isOn)
+    }
+
+    func testRetiredActionsDoNotDisplaceExistingTiles() {
+        let suite = makeSuite()
+        let old = ["appearanceMode", "airDrop", "doNotDisturb", "monoAudio", "showHiddenFiles", "demoMode"]
+        suite.defaults.set(old, forKey: SettingsStore.quickActionOrderDefaultsKey)
+        suite.defaults.set(old, forKey: SettingsStore.quickActionIDsDefaultsKey)
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(store.quickActionIDs, [.appearanceMode, .showHiddenFiles, .demoMode])
+    }
+
     func testReorderingMovesTheWholeListAndKeepsTheEnabledSubsetInOrder() {
         let suite = makeSuite()
         let store = SettingsStore(defaults: suite.defaults)
@@ -236,7 +372,7 @@ final class QuickActionsConfigurationTests: XCTestCase {
             [
                 .keepSystemAwake, .lidSleepOff, .keepScreenAwake, .lowPowerMode,
                 .highPowerMode, .appearanceMode, .nightShift, .lockScreen, .screenSaver,
-                .cleanScreen
+                .cleanScreen, .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard
             ]
         )
         XCTAssertEqual(

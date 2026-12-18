@@ -183,14 +183,14 @@ final class WiFiPowerSummaryTests: XCTestCase {
         let wifi = try render(
             makeView(intent: .wifiDetails, showsWiFiPowerControl: true, wifiPowerIsOn: true)
         )
-        let wifiGlyphs = wifi.trailingGlyphRects(count: 3, minimumX: 150)
-        XCTAssertEqual(wifiGlyphs.count, 3, "Wi-Fi row must draw power, chevron and Settings")
+        let wifiGlyphs = wifi.trailingGlyphRects(count: 3, minimumX: 248)
+        XCTAssertEqual(wifiGlyphs.count, 2, "Wi-Fi row must draw power and chevron")
 
         let wired = try render(
             makeView(intent: .wiredDetails, showsWiFiPowerControl: true, wifiPowerIsOn: true)
         )
-        let wiredGlyphs = wired.trailingGlyphRects(count: 3, minimumX: 150)
-        XCTAssertEqual(wiredGlyphs.count, 2, "the wired row must not draw a Wi-Fi power control")
+        let wiredGlyphs = wired.trailingGlyphRects(count: 3, minimumX: 248)
+        XCTAssertEqual(wiredGlyphs.count, 1, "the wired row must not draw a Wi-Fi power control")
     }
 
     func testPermissionRowsKeepPowerControlWithoutDisclosureChevron() throws {
@@ -262,7 +262,7 @@ final class WiFiPowerSummaryTests: XCTestCase {
                 title: "A", subtitle: " "
             )
         )
-        XCTAssertEqual(on.trailingGlyphRects(count: 3, minimumX: 150).count, 3)
+        XCTAssertEqual(on.trailingGlyphRects(count: 3, minimumX: 150).count, 2)
 
         let off = try render(
             makeView(
@@ -270,7 +270,7 @@ final class WiFiPowerSummaryTests: XCTestCase {
                 title: "A", subtitle: " "
             )
         )
-        XCTAssertEqual(off.trailingGlyphRects(count: 3, minimumX: 150).count, 3)
+        XCTAssertEqual(off.trailingGlyphRects(count: 3, minimumX: 150).count, 2)
 
         // No Wi-Fi hardware: the wiring passes showsWiFiPowerControl == false.
         let unavailable = try render(
@@ -281,7 +281,7 @@ final class WiFiPowerSummaryTests: XCTestCase {
         )
         XCTAssertEqual(
             unavailable.trailingGlyphRects(count: 3, minimumX: 150).count,
-            2,
+            1,
             "unavailable Wi-Fi must not draw the power control"
         )
     }

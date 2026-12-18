@@ -438,7 +438,6 @@ final class AirPodsSystemControlsModel: ObservableObject {
 /// The output row owns this model while its disclosure is open.
 /// Operations are bounded; collapsing the disclosure explicitly cancels them.
 struct AirPodsSystemControlsView: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @ObservedObject var model: AirPodsSystemControlsModel
     var listeningMode: BluetoothListeningModePresentation? = nil
     var onSelectListeningMode: (BluetoothListeningMode) -> Void = { _ in }
@@ -481,7 +480,7 @@ struct AirPodsSystemControlsView: View {
                 Button { model.refresh() } label: {
                     Label(localization.string(.airPodsRetry), systemImage: "arrow.clockwise")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PanelRowStyle(compact: true))
                 .disabled(model.busy || model.spatialWriting)
                 .font(.caption)
                 Text(localization.string(key))
@@ -495,7 +494,7 @@ struct AirPodsSystemControlsView: View {
     }
 
     private func heading(_ key: LocalizationKey) -> some View {
-        Text(localization.string(key)).font(.callout.weight(panelBoldText ? .semibold : .regular))
+        Text(localization.string(key)).panelText(.heading)
             .padding(.top, 6)
             .padding(.bottom, 4)
     }
@@ -608,7 +607,7 @@ struct AirPodsSystemControlsView: View {
             .padding(.vertical, 2)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelRowStyle(compact: true))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

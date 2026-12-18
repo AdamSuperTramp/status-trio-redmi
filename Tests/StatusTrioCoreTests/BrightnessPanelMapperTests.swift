@@ -3,6 +3,23 @@ import XCTest
 
 @MainActor
 final class BrightnessPanelMapperTests: XCTestCase {
+    func testLampCanRemainWhenAllSlidersAreHidden() {
+        let localization = makeLocalization(.english)
+        let id = RedmiVolumeReader.uid
+        let status = BrightnessStatus(displays: [
+            DisplayBrightness(id: id, name: "Mi Monitor", isBuiltin: false, scalar: 0.5,
+                              canAdjust: true, backend: .automatic, source: .redmiUSB)
+        ])
+        let lampOnly = BrightnessPanelMapper.map(status, localization: localization,
+                                                 hiddenDisplayIDs: [id], showsLamp: true)
+        XCTAssertTrue(lampOnly.rows.isEmpty)
+        XCTAssertTrue(lampOnly.showsLamp)
+        XCTAssertFalse(lampOnly.isEmpty)
+        XCTAssertTrue(BrightnessPanelMapper.map(status, localization: localization,
+                                                hiddenDisplayIDs: [id], showsLamp: false).isEmpty)
+        XCTAssertTrue(BrightnessPanelMapper.map(.placeholder, localization: localization, showsLamp: true).isEmpty)
+    }
+
     func testMapsAdjustableDisplayWithPercentageAndAccessibility() throws {
         let status = BrightnessStatus(
             displays: [

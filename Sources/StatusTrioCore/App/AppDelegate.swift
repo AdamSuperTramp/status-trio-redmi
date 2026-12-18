@@ -86,16 +86,21 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// lets the helper call finish first; the delayed reply is a stop path so an
     /// unreachable helper can never hang quit.
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let environment, environment.store.sleepControl.needsTerminationCleanup else {
-            return .terminateNow
-        }
+        guard let environment else { return .terminateNow }
         let sleepControl = environment.store.sleepControl
+        let restoreDesktop = PersonalActions.shared.needsPresentationCleanup
+        let resetSleep = sleepControl.needsTerminationCleanup
+        guard restoreDesktop || resetSleep else { return .terminateNow }
         Task { @MainActor in
-            await sleepControl.shutdown()
+            let desktop = Task { @MainActor in
+                if restoreDesktop { await PersonalActions.shared.finishPresentation() }
+            }
+            if resetSleep { await sleepControl.shutdown() }
+            await desktop.value
             self.replyToTermination()
         }
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(restoreDesktop ? 8 : 3))
             self.replyToTermination()
         }
         return .terminateLater

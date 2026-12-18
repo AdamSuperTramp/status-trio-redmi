@@ -1,7 +1,23 @@
 import Foundation
 
 enum AudioCenterGlyph: String, Codable, CaseIterable, Sendable {
-    case automatic, laptop, display, speaker, headphones, earbuds, earClip
+    case automatic, laptop, display, speaker, flip6, headphones, earbuds, earClip
+
+    static func automaticArtwork(for name: String) -> AudioCenterGlyph? {
+        if BluetoothDevice.matchesFreeClip2(name) { return .earClip }
+        if name.range(of: #"\bjbl[\s-]*flip[\s-]*6\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            return .flip6
+        }
+        return nil
+    }
+
+    var source: IconSymbolSource {
+        switch self {
+        case .earClip: return .primitive(.earClip)
+        case .flip6: return .primitive(.flip6)
+        default: return .symbol(name: symbol, variableValue: nil, fallback: "speaker.wave.2.fill")
+        }
+    }
 
     var symbol: String {
         switch self {
@@ -12,6 +28,7 @@ enum AudioCenterGlyph: String, Codable, CaseIterable, Sendable {
         case .headphones: "headphones"
         case .earbuds: "airpods"
         case .earClip: "ear"
+        case .flip6: "hifispeaker.fill"
         }
     }
 
@@ -24,6 +41,7 @@ enum AudioCenterGlyph: String, Codable, CaseIterable, Sendable {
         case .headphones: .audioCenterHeadphones
         case .earbuds: .audioCenterEarbuds
         case .earClip: .audioCenterClip
+        case .flip6: .audioCenterFlip
         }
     }
 }
@@ -32,6 +50,9 @@ struct AudioCenterStyle: Codable, Hashable, Sendable {
     var glyph: AudioCenterGlyph = .automatic
     // nil follows the foreground of the menu bar, including light backgrounds.
     var rgb: UInt32?
+    // Absent in existing entries. An explicit value is absolute, even if it
+    // happens to match the current global size.
+    var scale: Double?
 
     var color: IconColorRole {
         guard let rgb else { return .primary }
@@ -62,7 +83,9 @@ struct AudioCenterIcons: Codable, Hashable, Sendable {
         if let saved = devices[Self.key(device)] { return saved.style }
         let name = (device.name ?? "").lowercased().filter { $0.isLetter || $0.isNumber }
         if name == "mimonitor" { return .init(glyph: .display, rgb: 0xFF9F0A) }
-        if name.contains("freeclip2") { return .init(glyph: .earClip, rgb: 0x0A84FF) }
+        if let artwork = AudioCenterGlyph.automaticArtwork(for: device.name ?? "") {
+            return .init(glyph: artwork, rgb: artwork == .earClip ? 0x0A84FF : nil)
+        }
         if AudioOutputDeviceIcon.kind(for: device) == .builtInSpeaker { return .init() }
         return other
     }
@@ -70,15 +93,24 @@ struct AudioCenterIcons: Codable, Hashable, Sendable {
     func state(for volume: VolumeStatus, scale: Double) -> CenterState {
         let device = volume.currentDevice ?? volume.outputDevices.first(where: \.isCurrent)
         let style = device.map { self.style(for: $0) } ?? AudioCenterStyle()
+        return style.audioCenterState(device: device, name: device?.name ?? "", globalScale: scale)
+    }
+}
+
+extension AudioCenterStyle {
+    func audioCenterState(device: AudioOutputDevice?, name: String, globalScale: Double) -> CenterState {
         let source: IconSymbolSource
-        if style.glyph == .earClip {
-            source = .primitive(.earClip)
+        if glyph != .automatic {
+            source = glyph.source
+        } else if let artwork = AudioCenterGlyph.automaticArtwork(for: name) {
+            source = artwork.source
         } else {
-            let name = style.glyph == .automatic
-                ? device.map { AudioOutputDeviceIcon.symbolName(for: $0) } ?? "speaker.slash"
-                : style.glyph.symbol
-            source = .symbol(name: name, variableValue: nil, fallback: "speaker.wave.2.fill")
+            let symbol = device.map { AudioOutputDeviceIcon.symbolName(for: $0) }
+                ?? (name.isEmpty ? "speaker.slash" : "speaker.wave.2.fill")
+            source = .symbol(name: symbol, variableValue: nil, fallback: "speaker.wave.2.fill")
         }
-        return .symbol(IconSymbolState(source: source, color: style.color, scale: scale))
+        let absolute = scale.map { IconCenterSizingPolicy.normalizedPercentage($0) }
+        return .symbol(IconSymbolState(source: source, color: color, scale: absolute ?? globalScale,
+                                       normalizedSizePercentage: absolute))
     }
 }

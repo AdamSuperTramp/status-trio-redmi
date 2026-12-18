@@ -523,14 +523,14 @@ final class SettingsStoreTests: XCTestCase {
     func testWiFiSymbolScaleDefaultsAndClamping() {
         let store = SettingsStore(defaults: makeSuite().defaults)
 
-        XCTAssertEqual(SettingsStore.wifiSymbolScaleRange, 1.0...1.8)
+        XCTAssertEqual(SettingsStore.wifiSymbolScaleRange, 0.8...2.8)
         XCTAssertEqual(store.wifiSymbolScale, 1.6, accuracy: 0.001)
 
-        store.wifiSymbolScale = 2.5
-        XCTAssertEqual(store.wifiSymbolScale, 1.8, accuracy: 0.001)
+        store.wifiSymbolScale = 3.0
+        XCTAssertEqual(store.wifiSymbolScale, 2.8, accuracy: 0.001)
 
         store.wifiSymbolScale = 0.5
-        XCTAssertEqual(store.wifiSymbolScale, 1.0, accuracy: 0.001)
+        XCTAssertEqual(store.wifiSymbolScale, 0.8, accuracy: 0.001)
     }
 
     func testWiFiAndBluetoothSymbolScaleShareTheSameDefaultsAndRange() {
@@ -569,14 +569,14 @@ final class SettingsStoreTests: XCTestCase {
     func testBluetoothSymbolScaleDefaultsAndClamping() {
         let store = SettingsStore(defaults: makeSuite().defaults)
 
-        XCTAssertEqual(SettingsStore.bluetoothSymbolScaleRange, 1.0...1.8)
+        XCTAssertEqual(SettingsStore.bluetoothSymbolScaleRange, 0.8...2.8)
         XCTAssertEqual(store.bluetoothSymbolScale, 1.6, accuracy: 0.001)
 
-        store.bluetoothSymbolScale = 2.5
-        XCTAssertEqual(store.bluetoothSymbolScale, 1.8, accuracy: 0.001)
+        store.bluetoothSymbolScale = 3.0
+        XCTAssertEqual(store.bluetoothSymbolScale, 2.8, accuracy: 0.001)
 
         store.bluetoothSymbolScale = 0.5
-        XCTAssertEqual(store.bluetoothSymbolScale, 1.0, accuracy: 0.001)
+        XCTAssertEqual(store.bluetoothSymbolScale, 0.8, accuracy: 0.001)
     }
 
     func testBluetoothSymbolScalePersistsAcrossStoreInstances() {
@@ -1382,7 +1382,7 @@ final class SettingsStoreTests: XCTestCase {
 
         XCTAssertEqual(
             store.popupSectionOrder,
-            [.hardwareMonitor, .battery, .quickActions, .mijia, .network, .vpn, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
+            [.hardwareMonitor, .battery, .quickActions, .signalSources, .mijia, .network, .vpn, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
         )
     }
 
@@ -1573,7 +1573,7 @@ final class SettingsStoreTests: XCTestCase {
         let store = SettingsStore(defaults: suite.defaults)
         XCTAssertEqual(
             store.popupSectionOrder,
-            [.volume, .battery, .hardwareMonitor, .quickActions, .mijia, .network, .vpn, .bluetooth, .audioInput, .brightness, .inputSource]
+            [.volume, .battery, .hardwareMonitor, .quickActions, .signalSources, .mijia, .network, .vpn, .bluetooth, .audioInput, .brightness, .inputSource]
         )
         XCTAssertFalse(store.enabledPopupSections.contains(.audioInput))
         store.setPopupSection(.audioInput, enabled: true)
@@ -1593,7 +1593,7 @@ final class SettingsStoreTests: XCTestCase {
 
         let first = SettingsStore(defaults: suite.defaults)
         let expectedOrder: [PopupSection] = [
-            .inputSource, .volume, .battery, .hardwareMonitor, .quickActions, .mijia, .network, .vpn, .bluetooth, .audioInput,
+            .inputSource, .volume, .battery, .hardwareMonitor, .quickActions, .signalSources, .mijia, .network, .vpn, .bluetooth, .audioInput,
             .brightness
         ]
         XCTAssertEqual(first.popupSectionOrder, expectedOrder)
@@ -1631,11 +1631,11 @@ final class SettingsStoreTests: XCTestCase {
 
         XCTAssertEqual(
             store.enabledPopupSections,
-            Set([.battery, .quickActions, .network, .volume])
+            Set([.battery, .quickActions, .signalSources, .network, .volume])
         )
         XCTAssertEqual(
             store.visiblePopupSections,
-            [.battery, .quickActions, .network, .volume]
+            [.battery, .quickActions, .signalSources, .network, .volume]
         )
     }
 
@@ -1649,17 +1649,17 @@ final class SettingsStoreTests: XCTestCase {
 
         XCTAssertEqual(
             first.popupSectionOrder,
-            [.hardwareMonitor, .battery, .quickActions, .mijia, .network, .vpn, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
+            [.hardwareMonitor, .battery, .quickActions, .signalSources, .mijia, .network, .vpn, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
         )
         XCTAssertEqual(
             first.visiblePopupSections,
-            [.battery, .quickActions, .bluetooth, .volume]
+            [.battery, .quickActions, .signalSources, .bluetooth, .volume]
         )
 
         let second = SettingsStore(defaults: suite.defaults)
         XCTAssertEqual(
             second.enabledPopupSections,
-            Set([.battery, .quickActions, .bluetooth, .volume])
+            Set([.battery, .quickActions, .signalSources, .bluetooth, .volume])
         )
     }
 
@@ -1669,17 +1669,17 @@ final class SettingsStoreTests: XCTestCase {
 
         let store = SettingsStore(defaults: suite.defaults)
         store.movePopupSections(
-            fromOffsets: IndexSet(integer: 5),
+            fromOffsets: IndexSet(integer: 6),
             toOffset: 0
         )
 
         XCTAssertEqual(
             store.popupSectionOrder,
-            [.vpn, .hardwareMonitor, .battery, .quickActions, .mijia, .network, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
+            [.vpn, .hardwareMonitor, .battery, .quickActions, .signalSources, .mijia, .network, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
         )
         XCTAssertEqual(
             SettingsStore(defaults: suite.defaults).popupSectionOrder,
-            [.vpn, .hardwareMonitor, .battery, .quickActions, .mijia, .network, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
+            [.vpn, .hardwareMonitor, .battery, .quickActions, .signalSources, .mijia, .network, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
         )
     }
 
@@ -1696,7 +1696,7 @@ final class SettingsStoreTests: XCTestCase {
 
         XCTAssertEqual(
             store.popupSectionOrder,
-            [.volume, .network, .hardwareMonitor, .battery, .quickActions, .mijia, .vpn, .bluetooth, .audioInput, .brightness, .inputSource]
+            [.volume, .network, .hardwareMonitor, .battery, .quickActions, .signalSources, .mijia, .vpn, .bluetooth, .audioInput, .brightness, .inputSource]
         )
     }
 

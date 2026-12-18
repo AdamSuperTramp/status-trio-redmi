@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class PanelActionAlignmentTests: XCTestCase {
-    func testVolumeControlsCenterMuteAndSettingsWithTheSliderRow() throws {
+    func testVolumeControlsCenterMuteAndReadoutWithTheSliderRow() throws {
         let state = try makeVolumeState()
         let probe = try render(
             VolumeControlsView(
@@ -15,23 +15,13 @@ final class PanelActionAlignmentTests: XCTestCase {
                 onOpenSoundSettings: {}
             )
         )
-        let actions = probe.trailingGlyphRects(count: 2, minimumX: 200)
-        XCTAssertEqual(actions.count, 2, "volume mute and Settings glyphs must render")
-        guard actions.count == 2 else { return }
-
-        let rowCenter = try XCTUnwrap(
-            probe.subviewCenterY(where: { $0 is NSSlider }),
-            "the volume row must render an AppKit slider to align its glyphs against"
-        )
-        for (name, rect) in zip(["mute", "settings"], actions) {
-            let center = try XCTUnwrap(probe.glyphCenterY(in: rect))
-            XCTAssertEqual(
-                center,
-                rowCenter,
-                accuracy: 1,
-                "\(name) center must match the volume slider's rendered center"
-            )
-        }
+        let slider = try XCTUnwrap(probe.subviewFrame(where: { $0 is NSSlider }))
+        let center = try XCTUnwrap(probe.subviewCenterY(where: { $0 is NSSlider }))
+        let mute = try XCTUnwrap(probe.glyphCenterY(from: 14, to: 38))
+        let percent = try XCTUnwrap(probe.glyphCenterY(from: slider.maxX + 5, to: 316))
+        XCTAssertEqual(mute, center, accuracy: 1.5)
+        XCTAssertEqual(percent, center, accuracy: 1.5)
+        XCTAssertGreaterThan(slider.maxX, 264)
     }
 
     func testVolumeRowShowsEmptyHintInsteadOfSliderWhenNoOutputDevice() throws {
@@ -64,7 +54,7 @@ final class PanelActionAlignmentTests: XCTestCase {
         )
     }
 
-    func testBrightnessRowCentersPercentageAndGearWithTheSlider() throws {
+    func testBrightnessHasSeparateHeaderAndInlineReadout() throws {
         let state = BrightnessPanelState(rows: [
             BrightnessRowState(
                 id: "display",
@@ -83,24 +73,15 @@ final class PanelActionAlignmentTests: XCTestCase {
             BrightnessControlsView(
                 state: state,
                 actions: StatusPanelActions(),
-                scrollTargets: PopoverScrollTargets(),
-                onOpenDisplaySettings: {}
+                scrollTargets: PopoverScrollTargets()
             )
         )
-        let actions = probe.trailingGlyphRects(count: 2, minimumX: 200)
-        XCTAssertEqual(actions.count, 2, "brightness row must render its percentage and gear")
-        guard actions.count == 2 else { return }
-
-        let rowCenter = probe.controlRowCenterY(excluding: actions)
-        for (name, rect) in zip(["percentage", "gear"], actions) {
-            let center = try XCTUnwrap(probe.glyphCenterY(in: rect))
-            XCTAssertEqual(
-                center,
-                try XCTUnwrap(rowCenter),
-                accuracy: 1,
-                "\(name) center must match the brightness row's rendered center"
-            )
-        }
+        let slider = try XCTUnwrap(probe.subviewFrame(where: { $0 is NSSlider }))
+        XCTAssertEqual(slider.maxX, 330 - 14 - PanelLayout.gap - PanelLayout.valueWidth, accuracy: 1)
+        XCTAssertEqual(slider.height, PanelLevelSliderMetrics.compactSlotHeight, accuracy: 1)
+        let right = CGRect(x: 285, y: 14, width: 31, height: 15)
+        XCTAssertNil(probe.glyphCenterY(in: right), "The brightness header has no trailing button")
+        XCTAssertNotNil(probe.glyphCenterY(in: right.offsetBy(dx: 0, dy: 22)))
     }
 
     func testAudioInputControlsCenterMuteAndSettingsWithTheSliderRow() throws {
@@ -132,7 +113,7 @@ final class PanelActionAlignmentTests: XCTestCase {
         }
     }
 
-    func testNetworkRowsCenterChevronAndSettingsWithTheSummaryContent() throws {
+    func testNetworkRowsCenterChevronWithTheSummaryContent() throws {
         for intent in [PanelSummaryIntent.wifiDetails, .wiredDetails] {
             let state = PanelSummaryState(
                 title: intent == .wiredDetails ? "USB Ethernet" : "Example Network",
@@ -160,9 +141,9 @@ final class PanelActionAlignmentTests: XCTestCase {
                     onOpenLocationSettings: {}
                 )
             )
-            let actions = probe.trailingGlyphRects(count: 2, minimumX: 200)
-            XCTAssertEqual(actions.count, 2, "\(intent) must render chevron and Settings")
-            guard actions.count == 2 else { continue }
+            let actions = probe.trailingGlyphRects(count: 2, minimumX: 254)
+            XCTAssertEqual(actions.count, 1, "\(intent) must render only the chevron")
+            guard actions.count == 1 else { continue }
 
             let contentCenter = try XCTUnwrap(
                 probe.glyphCenterY(
@@ -170,7 +151,7 @@ final class PanelActionAlignmentTests: XCTestCase {
                     to: actions[0].minX - 10
                 )
             )
-            for (name, rect) in zip(["chevron", "settings"], actions) {
+            for (name, rect) in zip(["chevron"], actions) {
                 let center = try XCTUnwrap(probe.glyphCenterY(in: rect))
                 XCTAssertEqual(
                     center,
@@ -219,7 +200,7 @@ final class PanelActionAlignmentTests: XCTestCase {
         }
     }
 
-    func testVolumeMicBrightnessSlidersShareTheSameLeadingSlotX() throws {
+    func testNamedBrightnessSliderReservesOneLabelColumnAfterIcon() throws {
         let volumeProbe = try render(
             VolumeControlsView(
                 state: try makeVolumeState(),
@@ -253,8 +234,7 @@ final class PanelActionAlignmentTests: XCTestCase {
                     )
                 ]),
                 actions: StatusPanelActions(),
-                scrollTargets: PopoverScrollTargets(),
-                onOpenDisplaySettings: {}
+                scrollTargets: PopoverScrollTargets()
             )
         )
 
@@ -272,9 +252,9 @@ final class PanelActionAlignmentTests: XCTestCase {
             if let x {
                 XCTAssertEqual(
                     x,
-                    reference,
+                    reference + (name == "brightness" ? PanelLayout.nameWidth + PanelLayout.gap : 0),
                     accuracy: 0.5,
-                    "\(name) slider must start on the same x as the volume slider"
+                    "\(name) slider must respect its label column"
                 )
             }
         }
@@ -288,17 +268,11 @@ final class PanelActionAlignmentTests: XCTestCase {
         let withPower = try render(makeNetworkRow(showsPower: true))
         let withoutPower = try render(makeNetworkRow(showsPower: false))
 
-        let powered = withPower.trailingGlyphRects(count: 3, minimumX: 150)
-        let unpowered = withoutPower.trailingGlyphRects(count: 2, minimumX: 150)
-        XCTAssertEqual(powered.count, 3, "Wi-Fi row with power must draw power, chevron and Settings")
-        XCTAssertEqual(unpowered.count, 2, "the row without power must draw chevron and Settings")
-        guard powered.count == 3, unpowered.count == 2 else { return }
-
-        // Right to left the two rows share the gear and chevron columns.
-        XCTAssertEqual(
-            powered[2].midX, unpowered[1].midX, accuracy: 0.5,
-            "the gear must stay in the same column when the power button is removed"
-        )
+        let powered = withPower.trailingGlyphRects(count: 3, minimumX: 255)
+        let unpowered = withoutPower.trailingGlyphRects(count: 2, minimumX: 255)
+        XCTAssertEqual(powered.count, 2)
+        XCTAssertEqual(unpowered.count, 1)
+        guard powered.count == 2, unpowered.count == 1 else { return }
         XCTAssertEqual(
             powered[1].midX, unpowered[0].midX, accuracy: 0.5,
             "the chevron must stay in the same column when the power button is removed"

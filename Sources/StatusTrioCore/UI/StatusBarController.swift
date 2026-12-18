@@ -186,7 +186,6 @@ final class StatusBarController: NSObject {
     private var hoverGroupTracker = PopoverHoverGroupTracker()
     private let openSettings: () -> Void
     /// Opens Status Trio's own Settings window on the Battery tab.
-    private let openAppBatterySettings: () -> Void
     private let quitAction: () -> Void
     private var appearanceObservations: [NSKeyValueObservation] = []
     private var renderCache = StatusBarRenderCache()
@@ -321,7 +320,6 @@ final class StatusBarController: NSObject {
         localization: Localization,
         isVisible: Bool = true,
         openSettings: @escaping () -> Void,
-        openAppBatterySettings: @escaping () -> Void = {},
         quitAction: @escaping () -> Void,
         chargingEffectClock: ChargingEffectClock = ChargingEffectClock(),
         accessibilityValueDidChange: @escaping @MainActor (String) -> Void = { _ in },
@@ -392,7 +390,6 @@ final class StatusBarController: NSObject {
         self.backgroundUITesting = backgroundUITesting
         self.chargingEffectClock = chargingEffectClock
         self.openSettings = openSettings
-        self.openAppBatterySettings = openAppBatterySettings
         self.quitAction = quitAction
         self.isStatusItemVisible = isVisible
         self.isMenuBarChargingEffectEnabled = settings.showsMenuBarChargingEffect
@@ -1102,8 +1099,12 @@ final class StatusBarController: NSObject {
             if self.popover.isShown { self.popover.makeKey() }
         }
         popover.onUnhandledEscape = { [weak self] in
-            guard let self, self.detailPanel.isShown else { return false }
-            self.detailPanel.performClose(nil)
+            guard let self else { return false }
+            if self.detailPanel.isShown {
+                self.detailPanel.performClose(nil)
+            } else if self.panelViewModel.isShowingDetailPage && !self.panelViewModel.isInstanceDetailOnly {
+                self.panelViewModel.showSummaryPage()
+            } else { return false }
             return true
         }
         // A restored side detail fades in together with the summary so the
@@ -1269,7 +1270,6 @@ final class StatusBarController: NSObject {
                 requestWiFiNameAccess: { self.handleRequestWiFiNameAccess() },
                 requestBluetoothAuthorization: { self.handleRequestBluetoothAuthorization() },
                 openBatterySettings: { self.handleOpenBatterySettings() },
-                openAppBatterySettings: { self.handleOpenAppBatterySettings() },
                 openWiFiSettings: { self.handleOpenWiFiSettings() },
                 openNetworkSettings: { self.handleOpenNetworkSettings() },
                 openSharingSettings: { self.handleOpenSharingSettings() },
@@ -1279,7 +1279,6 @@ final class StatusBarController: NSObject {
                 openSettings: { self.handleOpenSettings() },
                 openSoundSettings: { self.handleOpenSoundSettings() },
                 openSoundInputSettings: { self.handleOpenSoundInputSettings() },
-                openDisplaySettings: { self.handleOpenDisplaySettings() },
                 openKeyboardSettings: { self.handleOpenKeyboardSettings() },
                 quit: quitAction,
                 dismissPanel: { [weak self] in self?.closePopover() },
@@ -2032,37 +2031,11 @@ final class StatusBarController: NSObject {
     }
 
     private func shouldConsumeVolumeScrollWheel(_ event: NSEvent) -> Bool {
-        let panelWindow = popover.contentViewController?.view.window
-        let isPanelWindow = event.window === panelWindow
+        guard let window = event.window, window === popover.contentViewController?.view.window else {
+            return false
+        }
         let point = event.locationInWindow
-        let target = isPanelWindow
-            ? popoverScrollTargets.target(at: point, in: event.window)
-            : nil
-        let hit = isPanelWindow ? event.window?.contentView?.hitTest(point) : nil
-        let overScrollView = isPanelWindow && isPointerOverScrollableScrollView(event)
-        let pageOverflows = isPanelWindow && panelPageOverflows()
-
-        let consumed = decideVolumeWheel(
-            event,
-            isPanelWindow: isPanelWindow,
-            target: target,
-            hit: hit,
-            overScrollView: overScrollView,
-            pageOverflows: pageOverflows
-        )
-        return consumed
-    }
-
-    private func decideVolumeWheel(
-        _ event: NSEvent,
-        isPanelWindow: Bool,
-        target: PanelLevelScrollTarget?,
-        hit: NSView?,
-        overScrollView: Bool,
-        pageOverflows: Bool
-    ) -> Bool {
-        guard isPanelWindow else { return false }
-
+        let target = popoverScrollTargets.target(at: point, in: window)
         // 1. The registered slider directly under the pointer owns the wheel,
         //    before any scroll view or the panel-wide fallback (issue #256).
         //    With wheel slider adjustment off, the event stays with the panel's
@@ -2082,7 +2055,7 @@ final class StatusBarController: NSObject {
         // 1b. A control that handles the wheel itself (e.g. the compact Adaptive
         //     strength bar) keeps the event, so the panel-wide volume fallback
         //     never turns its scroll into a volume change.
-        if let hit, hit.handlesScrollWheelItself {
+        if let hit = window.contentView?.hitTest(point), hit.handlesScrollWheelItself {
             return false
         }
 
@@ -2090,10 +2063,10 @@ final class StatusBarController: NSObject {
         //    only under the pointer. Between rows the pointer can miss the
         //    scroll view in hit testing, and consuming the gesture as a volume
         //    step left the page visibly unscrollable.
-        if pageOverflows { return false }
+        if panelPageOverflows() { return false }
 
         // 3. A scrollable scroll view under the pointer owns the wheel.
-        if overScrollView { return false }
+        if isPointerOverScrollableScrollView(event) { return false }
 
         // 3. Opt-in summary-page fallback to the output volume. Sliders were
         //    handled above; detail pages never change volume (issue #324).
@@ -2121,7 +2094,7 @@ final class StatusBarController: NSObject {
             return consumeVolume(event: event, allowsHorizontal: true)
         case .lamp:
             if event.momentumPhase.isEmpty, let delta = volumeScrollAdjustment.levelDelta(
-                deltaX: Double(event.scrollingDeltaX), deltaY: Double(event.scrollingDeltaY),
+                deltaX: Double(event.scrollingDeltaX), deltaY: PopupVolumeScrollAdjustment.verticalDelta(for: event),
                 isPrecise: event.hasPreciseScrollingDeltas,
                 isDirectionInverted: event.isDirectionInvertedFromDevice,
                 timestamp: event.timestamp, target: .lamp, settings: settings
@@ -2182,7 +2155,7 @@ final class StatusBarController: NSObject {
         ) else { return false }
         let delta = volumeScrollAdjustment.levelDelta(
             deltaX: Double(event.scrollingDeltaX),
-            deltaY: Double(event.scrollingDeltaY),
+            deltaY: PopupVolumeScrollAdjustment.verticalDelta(for: event),
             isPrecise: event.hasPreciseScrollingDeltas,
             isDirectionInverted: event.isDirectionInvertedFromDevice,
             timestamp: event.timestamp,
@@ -2221,7 +2194,7 @@ final class StatusBarController: NSObject {
         }
         let delta = volumeScrollAdjustment.levelDelta(
             deltaX: allowsHorizontal ? Double(event.scrollingDeltaX) : 0,
-            deltaY: Double(event.scrollingDeltaY),
+            deltaY: PopupVolumeScrollAdjustment.verticalDelta(for: event),
             isPrecise: event.hasPreciseScrollingDeltas,
             isDirectionInverted: event.isDirectionInvertedFromDevice,
             timestamp: event.timestamp,
@@ -2244,7 +2217,7 @@ final class StatusBarController: NSObject {
         ) {
             store.toggleMute()
         }
-        store.setVolume(nextScalar)
+        store.setVolume(nextScalar, discreteWheel: !event.hasPreciseScrollingDeltas && event.phase.isEmpty)
         panelViewModel.endWheelVolumeAdjustment()
         return true
     }
@@ -2823,11 +2796,6 @@ final class StatusBarController: NSObject {
         Self.openSystemSettings(Self.batterySettingsURLs)
     }
 
-    @objc private func handleOpenAppBatterySettings() {
-        popover.performClose(nil)
-        openAppBatterySettings()
-    }
-
     @objc private func handleOpenWiFiSettings() {
         popover.performClose(nil)
         Self.openSystemSettings(Self.wifiSettingsURLs)
@@ -2879,11 +2847,6 @@ final class StatusBarController: NSObject {
     private func handleOpenBluetoothSettings() {
         popover.performClose(nil)
         Self.openSystemSettings(Self.bluetoothSettingsURLs)
-    }
-
-    private func handleOpenDisplaySettings() {
-        popover.performClose(nil)
-        Self.openSystemSettings(Self.displaySettingsURLs)
     }
 
     /// Where a refused Bluetooth grant is given back. This is not the pane the

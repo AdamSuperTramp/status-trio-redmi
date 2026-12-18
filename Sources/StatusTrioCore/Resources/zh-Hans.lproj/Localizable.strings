@@ -70,7 +70,10 @@
 "settings.appIcon.middleIcon.audioAdd" = "添加设备";
 "settings.appIcon.middleIcon.audioOther" = "其他输出设备";
 "settings.appIcon.middleIcon.audioGlyph" = "设备图标";
-"settings.appIcon.middleIcon.audioFollow" = "跟随系统";
+"settings.appIcon.middleIcon.audioFollow" = "自动黑白";
+"settings.appIcon.middleIcon.audioSaveColor" = "收藏当前颜色";
+"settings.appIcon.middleIcon.audioUnsaveColor" = "取消收藏";
+"settings.appIcon.middleIcon.audioColorMenu" = "颜色与收藏";
 "settings.appIcon.middleIcon.audioColor" = "自定义颜色";
 "settings.appIcon.middleIcon.audioAuto" = "自动";
 "settings.appIcon.middleIcon.audioLaptop" = "笔记本";
@@ -78,6 +81,7 @@
 "settings.appIcon.middleIcon.audioSpeaker" = "扬声器";
 "settings.appIcon.middleIcon.audioHeadphones" = "头戴式耳机";
 "settings.appIcon.middleIcon.audioEarbuds" = "入耳式耳机";
+"settings.appIcon.middleIcon.audioFlip" = "JBL Flip 6";
 "settings.appIcon.middleIcon.audioClip" = "耳夹式耳机";
 "settings.appIcon.middleIcon.bluetooth" = "蓝牙设备";
 "settings.appIcon.middleIcon.inputSource" = "当前输入法";
@@ -93,8 +97,10 @@
 "settings.appIcon.middleIcon.customIcon.empty" = "尚未选择图标";
 "settings.appIcon.middleIcon.metric" = "指标";
 "settings.appIcon.middleIcon.metric.description" = "中间显示的具体数值：CPU/GPU 使用率、内存、温度、风扇、网速、音量、Wi-Fi 信号或电池电量。";
-"settings.appIcon.middleIcon.size" = "中间图标大小";
-"settings.appIcon.middleIcon.size.description" = "中间显示的所有内容（Wi‑Fi、蓝牙、声音输出、输入法、数字、自定义图标）共用这个大小。";
+"settings.appIcon.middleIcon.size" = "中间图标默认大小";
+"settings.appIcon.middleIcon.size.description" = "默认用于所有中间图标。点声音输出设备旁的百分比可单独调整。";
+"settings.appIcon.middleIcon.audioDefaultSize" = "默认";
+"settings.appIcon.middleIcon.audioFollowSize" = "跟随默认大小";
 "settings.appIcon.middleIcon.networkWarnings" = "优先显示网络异常";
 "settings.appIcon.middleIcon.networkWarnings.description" = "当 Mac 确实离线时，中间位置改为显示网络状态，而不是所选来源。";
 "settings.appIcon.middleIcon.inputSourceMarker" = "拼音图标";
@@ -152,7 +158,7 @@
 "settings.panel.showBattery" = "在状态面板中显示电池";
 "settings.panel.showNetwork" = "在状态面板中显示网络";
 "settings.panel.showAudio" = "在状态面板中显示音频";
-"settings.panel.showBrightness" = "在状态面板中显示亮度";
+"settings.panel.showBrightness" = "在状态面板中显示亮度与灯光";
 "settings.panel.showItemDescription" = "控制该模块是否显示在状态面板中。";
 "settings.bluetooth.powerControl" = "显示蓝牙电源开关";
 "settings.bluetooth.powerControlDescription" = "在状态面板的蓝牙标题行显示电源开关，不会额外请求权限。";
@@ -259,6 +265,8 @@
 "settings.battery.connectedIndicator.plug" = "插头";
 "settings.battery.connectedIndicator.bolt" = "闪电";
 "settings.battery.connectedIndicator.percentage" = "电量数字";
+"settings.battery.marker.belowThreshold" = "低于指定电量时显示";
+"settings.battery.percentageThreshold" = "电量低于此值时显示数字";
 "settings.battery.marker.onBattery" = "使用电池";
 "settings.battery.marker.charging" = "充电中";
 "settings.battery.marker.connected" = "连接电源但未充电";
@@ -296,8 +304,8 @@
 "settings.battery.colors.referenceDescription" = "自定颜色在深浅外观中共用，必要时调整至至少 1.2:1；系统与预设颜色保持原色。对比度取黑白背景及其圆弧底轨的最小值，实际壁纸效果可能不同。";
 "settings.battery.criticalThreshold" = "临界电量阈值";
 "settings.battery.criticalThresholdDescription" = "电量低于该值时，电池图标使用临界低电量颜色。";
-"settings.battery.fullThreshold" = "圆环满格电量";
-"settings.battery.fullThresholdDescription" = "仅在连接电源时生效：达到该值圆环即满格；用电池时按真实电量显示。";
+"settings.battery.fullThreshold" = "电量满格基准";
+"settings.battery.fullThresholdDescription" = "接电时，菜单栏圆环和面板电池图标按此值计算填充比例，达到此值即满格。使用电池时按实际电量填充。电量数字始终显示实际值。";
 "settings.battery.fullThresholdUseChargeLimit" = "使用充电上限";
 "settings.battery.fullThresholdSystemUnavailable" = "无法获取当前系统充电上限，请自行到「系统设置 → 电池 → 充电」右侧的感叹号中查看。";
 "settings.battery.fullThresholdOpenSystemSettings" = "打开系统设置";
@@ -318,8 +326,7 @@
 "battery.state.lowPowerMode" = "低电量模式";
 "battery.state.connectedToPower" = "已连接电源";
 "battery.state.onBattery" = "电池供电";
-"battery.action.openSettings" = "打开系统电源设置";
-"battery.action.openAppBatterySettings" = "打开应用电池设置";
+"battery.action.openSettings" = "电池设置…";
 "battery.lowPowerMode.control" = "低电量模式控制";
 "battery.lowPowerMode.controlDescription" = "在电池详情中增加一个开关，用于打开或关闭低电量模式。需要先在“登录项”中批准一次。";
 "battery.lowPowerMode.requiresApproval" = "正在等待批准。请打开 系统设置 › 通用 › 登录项与扩展，在“允许在后台”中打开 Status Trio。";
@@ -369,14 +376,14 @@
 "vpn.power.timedOut" = "未能确认 VPN 状态，请稍后再看。";
 "wifi.action.requestNameAccess" = "允许定位以显示 Wi-Fi 网络";
 "wifi.action.openLocationSettings" = "去设置中允许定位";
-"wifi.action.openSettings" = "打开 Wi-Fi 设置";
+"wifi.action.openSettings" = "Wi-Fi 设置…";
 "wifi.action.switchingHint" = "选择网络会在系统设置中打开 Wi-Fi 面板。";
 "wifi.accessibility.withSSID" = "Wi-Fi %@，%@";
 "ethernet.accessibility.connected" = "以太网已连接";
 "ethernet.title" = "以太网";
 "ethernet.subtitle.connected" = "已连接";
 "ethernet.subtitle.constrained" = "受限网络";
-"ethernet.action.openSettings" = "打开网络设置";
+"ethernet.action.openSettings" = "网络设置…";
 "network.action.shareInternet" = "共享互联网…";
 "network.action.shareInternetHelp" = "打开“共享”面板，可在其中开启互联网共享。";
 "settings.network.panelGroup" = "面板";
@@ -434,7 +441,7 @@
 "volume.output.collapse" = "收起";
 "audioInput.expand" = "展开";
 "audioInput.collapse" = "收起";
-"volume.action.openSettings" = "打开声音设置";
+"volume.action.openSettings" = "声音设置…";
 "volume.accessibility.label" = "音量";
 "audioInput.title" = "麦克风";
 "audioInput.inUse" = "使用中";
@@ -450,7 +457,7 @@
 "audioInput.partial" = "部分静音";
 "audioInput.volumeUnavailable" = "此设备不支持调节输入音量。";
 "audioInput.muteUnavailable" = "此设备不支持输入静音控制。";
-"audioInput.openSettings" = "打开声音设置";
+"audioInput.openSettings" = "声音设置…";
 "audioInput.switchFailed" = "无法切换输入设备。";
 "audioInput.volumeFailed" = "无法更改输入音量。";
 "audioInput.muteFailed" = "无法更改输入静音状态。";
@@ -476,7 +483,7 @@
 "settings.popup.order.audioInput" = "声音输入";
 "inputSource.title" = "输入法";
 "inputSource.empty" = "没有启用任何键盘输入法，请在键盘设置中添加。";
-"inputSource.openSettings" = "打开键盘设置";
+"inputSource.openSettings" = "键盘设置…";
 "inputSource.switchFailed" = "无法切换到“%@”。请直接选择它或稍后重试。";
 "inputSource.switchUnconfirmed" = "macOS 已接受“%@”，但当前输入法仍是其他项。前台应用可能需要获得焦点。";
 "settings.popup.order.inputSource" = "输入法";
@@ -537,7 +544,7 @@
 "settings.panel.background.style.liquidGlassUnavailable" = "液态玻璃需要 macOS 26 或更高版本。";
 "settings.panel.levelSlider.group" = "滑条外观";
 "settings.panel.levelSliderColor" = "滑条颜色";
-"settings.panel.levelSliderColor.description" = "音量、输出、亮度等";
+"settings.panel.levelSliderColor.description" = "音量、输出、麦克风等";
 "settings.panel.levelSliderColor.white" = "白色";
 "settings.panel.levelSliderColor.automatic" = "自动";
 "settings.panel.levelSliderThickness" = "与亮度滑杆同粗";
@@ -619,7 +626,7 @@
 "bluetooth.devices.title" = "蓝牙设备";
 "bluetooth.nearbyBattery.title" = "附近设备";
 "bluetooth.nearbyDevice.fallback" = "蓝牙设备";
-"bluetooth.action.openSettings" = "打开蓝牙设置";
+"bluetooth.action.openSettings" = "蓝牙设置…";
 "bluetooth.action.requestAuthorization" = "允许蓝牙以显示设备状态";
 "bluetooth.refresh" = "刷新设备";
 "bluetooth.off" = "蓝牙已关闭。";
@@ -1088,11 +1095,11 @@
 "airPods.spatialFixed" = "固定";
 "airPods.spatialHeadTracked" = "头部跟踪";
 "airpods.retry" = "重试";
-"settings.popup.order.brightness" = "亮度";
+"settings.popup.order.brightness" = "亮度与灯光";
 "brightness.row.accessibility" = "%@ 的亮度，%@";
 "brightness.row.accessibilityUnavailable" = "%@ 的亮度，%@";
 "brightness.unavailable" = "不可用";
-"brightness.action.openSettings" = "打开显示器设置";
+"brightness.action.openSettings" = "打开亮度与灯光设置";
 "brightness.appAbsent" = "需要 BetterDisplay";
 "brightness.noBackend" = "无法控制亮度";
 "brightness.unresponsive" = "无响应";
@@ -1784,6 +1791,18 @@
 "settings.quickActions.height.compact" = "紧凑";
 "settings.quickActions.height.standard" = "标准";
 "settings.quickActions.height.loose" = "宽松";
+"signal.sources" = "信号源";
+"signal.home" = "米家桌面";
+"signal.hide" = "未连接显示器时自动隐藏";
+"signal.highlight" = "高亮当前信号源";
+"signal.edit" = "编辑信号源";
+"signal.alias" = "自定义名称（留空恢复接口名称）";
+"signal.list" = "信号源列表";
+"signal.refresh" = "刷新信号源";
+"signal.offline" = "未连接显示器";
+"signal.unknown" = "无法确认当前信号源";
+"signal.failed" = "切换未确认，请刷新查看";
+"signal.active" = "当前信号源";
 "mijia.mijia" = "终端设备";
 "mijia.reefPurple" = "海缸紫光灯";
 "mijia.reefWhite" = "海缸白光灯";
@@ -1824,3 +1843,36 @@
 "terminal.ignore" = "忽略";
 "terminal.restore" = "恢复";
 "terminal.syncError" = "保存未确认，请检查 mini 连接并刷新设备后重试。";
+"brightness.display.title" = "%@ 亮度";
+"brightness.redmi.name" = "米家显示器";
+"brightness.lamp.name" = "屏下灯";
+"brightness.lamp.show" = "在面板中显示屏下灯";
+"brightness.lamp.step" = "滚轮调节步长";
+"brightness.lamp.stepvalue" = "%d 档";
+"battery.detail.source" = "电源";
+"battery.detail.ac" = "电源适配器";
+"battery.detail.layout" = "详情页显示";
+"battery.detail.switch" = "显示低电量模式开关";
+"battery.detail.reset" = "恢复默认";
+"battery.detail.error" = "未能确认低电量模式，请检查电池设置。";
+
+"quickActions.personal.showHiddenFiles" = "显示文件";
+
+"quickActions.personal.showHiddenFilesHelp" = "切换访达中隐藏文件的显示。";
+
+"quickActions.personal.demoMode" = "演示模式";
+
+"quickActions.personal.demoModeHelp" = "隐藏桌面图标、自动隐藏程序坞并放大指针。再次点击恢复原设置。";
+
+"quickActions.personal.accessRequired" = "请在辅助功能中允许本应用控制 Mac。";
+
+"quickActions.personal.presentationFailed" = "演示设置未能确认，请检查「无障碍 → 显示」中的指针大小、桌面图标和程序坞自动隐藏。";
+"quickActions.personal.switchFailed" = "未能确认切换结果，请检查系统状态。";
+"quickActions.personal.keyboardLight" = "键盘背光";
+"quickActions.personal.keyboardLightHelp" = "关闭后再开启时恢复上次的键盘亮度。";
+"quickActions.personal.cleanKeyboard" = "键盘清洁";
+"quickActions.personal.cleanKeyboardHelp" = "拦截按键 60 秒，再次点击可提前退出。部分系统按键仍可能生效。";
+"quickActions.personal.keyboardFiltered" = "已拦截普通按键，大小写锁定和音量键仍可能生效。";
+"quickActions.personal.keyboardLockFailed" = "无法拦截按键，请检查辅助功能权限后重试。";
+"quickActions.personal.pointerFactor" = "演示指针倍数";
+"quickActions.personal.pointerFactorHelp" = "按原尺寸放大，最高为系统标准尺寸的 4 倍。下次开启演示时生效。通过系统设置的指针滑块调整，设置窗口可能短暂出现。";

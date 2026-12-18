@@ -130,7 +130,7 @@ struct HardwareMonitorSectionView: View {
                             HStack(alignment: .center, spacing: 8) {
                                 HardwareMetricSymbolView(symbol: row.symbol, box: 20, glyph: 14)
                                 Text(localization.string(row.titleKey))
-                                    .font(.system(size: 13))
+                                    .font(PanelText.name.font())
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 IconDesignerColorWell(
                                     selection: colorBinding(for: row),
@@ -403,7 +403,7 @@ struct HardwareMonitorSectionView: View {
                                   set: @escaping (Bool) -> Void) -> some View {
         HStack(spacing: 8) {
             Text(title)
-                .font(.system(size: 13))
+                .font(PanelText.name.font())
                 .frame(maxWidth: .infinity, alignment: .leading)
             Toggle("", isOn: Binding(get: { isOn }, set: { set($0) }))
                 .toggleStyle(.switch)

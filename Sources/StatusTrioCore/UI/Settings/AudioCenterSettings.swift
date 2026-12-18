@@ -50,7 +50,7 @@ struct AudioCenterSettings: View {
                 let current = statusStore.liveVolume.currentDevice.map { AudioCenterIcons.key($0) == row.id }
                     ?? (row.device?.isCurrent == true)
                 let saved = store.audioCenterIcons.devices[row.id] != nil
-                AudioCenterRow(name: row.name,
+                AudioCenterRow(store: store, name: row.name,
                                subtitle: row.device == nil ? localization.string(.audioCenterOffline)
                                    : current ? localization.string(.audioCenterActive) : nil,
                                device: row.device, style: binding(for: row),
@@ -65,7 +65,7 @@ struct AudioCenterSettings: View {
                 }
             }
             SettingsDivider()
-            AudioCenterRow(name: localization.string(.audioCenterOther), subtitle: nil, device: nil,
+            AudioCenterRow(store: store, name: localization.string(.audioCenterOther), subtitle: nil, device: nil,
                            style: $store.audioCenterIcons.other,
                            actionTitle: localization.string(.audioCenterReset), actionIcon: "arrow.counterclockwise") {
                 store.audioCenterIcons.other = .init()
@@ -74,7 +74,16 @@ struct AudioCenterSettings: View {
     }
 }
 
+struct AudioSizePreviewKey: PreferenceKey {
+    static let defaultValue: CenterState? = nil
+
+    static func reduce(value: inout CenterState?, nextValue: () -> CenterState?) {
+        value = nextValue() ?? value
+    }
+}
+
 private struct AudioCenterRow: View {
+    let store: SettingsStore
     let name: String
     let subtitle: String?
     let device: AudioOutputDevice?
@@ -85,6 +94,41 @@ private struct AudioCenterRow: View {
     @EnvironmentObject private var localization: Localization
     @State private var hex = ""
     @FocusState private var editing: Bool
+    @State private var editingSize = false
+
+    private var sizeButton: some View {
+        let inherited = style.scale == nil
+        let size = Binding<Double>(
+            get: { style.scale ?? store.wifiSymbolScale },
+            set: { style.scale = $0 }
+        )
+        let percent = CenterSizeSlider.label(size.wrappedValue)
+        let label = inherited ? localization.string(.audioCenterDefaultSize) + " " + percent : percent
+        return Button {
+            editingSize = true
+        } label: {
+            Text(label)
+                .monospacedDigit()
+                .foregroundStyle(inherited ? Color.secondary : Color.accentColor)
+                .frame(minWidth: 38)
+                .fixedSize()
+        }
+        .help(localization.string(.settingsMiddleIconSize))
+        .accessibilityLabel(localization.string(.settingsMiddleIconSize))
+        .accessibilityValue(label)
+        .popover(isPresented: $editingSize) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(name).font(PanelText.name.font()).lineLimit(1).truncationMode(.middle)
+                CenterSizeSlider(value: size)
+                Button(localization.string(.audioCenterFollowSize)) { style.scale = nil }
+                    .disabled(inherited)
+            }
+            .frame(width: 190)
+            .padding(SettingsMetrics.rowPaddingH)
+        }
+        .preference(key: AudioSizePreviewKey.self, value: editingSize
+            ? style.audioCenterState(device: device, name: name, globalScale: store.wifiSymbolScale) : nil)
+    }
 
     private var tint: Color {
         guard case let .custom(c) = style.color else { return .primary }
@@ -118,16 +162,61 @@ private struct AudioCenterRow: View {
         hex = formatted
     }
 
-    var body: some View {
-        SettingsRow(title: name, subtitle: subtitle, leading: {
-            if style.glyph == .earClip {
-                Canvas { context, size in
-                    let color = NSColor(tint).cgColor
-                    context.withCGContext { cg in
-                        StatusIconRenderer.drawEarClip(in: cg, center: CGPoint(x: size.width / 2, y: size.height / 2),
-                                                       height: 18, tint: color)
+    private func selection(_ rgb: UInt32?) -> Binding<Bool> {
+        Binding(get: { style.rgb == rgb }, set: { _ in style.rgb = rgb })
+    }
+
+    private static func swatch(_ rgb: UInt32) -> NSImage {
+        NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
+            let dot = NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1))
+            NSColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+                    blue: CGFloat(rgb & 255) / 255, alpha: 1).setFill()
+            dot.fill()
+            NSColor.gray.withAlphaComponent(0.6).setStroke()
+            dot.lineWidth = 0.75
+            dot.stroke()
+            return true
+        }
+    }
+
+    private var colorMenu: some View {
+        let favorites = store.audioColorFavorites
+        return Menu {
+            Toggle(localization.string(.audioCenterFollow), isOn: selection(nil))
+            if let rgb = style.rgb {
+                let saved = favorites.contains(rgb)
+                Button {
+                    store.toggleAudioColorFavorite(rgb)
+                } label: {
+                    Label(localization.string(saved ? .audioCenterUnsaveColor : .audioCenterSaveColor),
+                          systemImage: saved ? "star.fill" : "star")
+                }
+            }
+            if !favorites.isEmpty {
+                Divider()
+                ForEach(favorites, id: \.self) { rgb in
+                    Toggle(isOn: selection(rgb)) {
+                        Label {
+                            Text(verbatim: String(format: "#%06X", rgb))
+                        } icon: {
+                            Image(nsImage: Self.swatch(rgb)).renderingMode(.original)
+                        }
                     }
                 }
+            }
+        } label: {
+            Image(systemName: "circle.lefthalf.filled")
+        }
+        .fixedSize()
+        .accessibilityLabel(localization.string(.audioCenterColorMenu))
+        .help(localization.string(.audioCenterColorMenu))
+    }
+
+    var body: some View {
+        SettingsRow(title: name, subtitle: subtitle, leading: {
+            let glyph = style.glyph == .automatic ? AudioCenterGlyph.automaticArtwork(for: name) : style.glyph
+            if let image = glyph?.artwork {
+                Image(nsImage: image).resizable().frame(width: 18, height: 18).foregroundStyle(tint)
             } else {
                 Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(tint)
             }
@@ -135,20 +224,30 @@ private struct AudioCenterRow: View {
             HStack(spacing: 6) {
                 Picker(localization.string(.audioCenterGlyph), selection: $style.glyph) {
                     ForEach(AudioCenterGlyph.allCases, id: \.self) { glyph in
-                        Label(localization.string(glyph.title), systemImage: glyph.symbol).tag(glyph)
+                        Label {
+                            Text(localization.string(glyph.title))
+                        } icon: {
+                            if let image = glyph.artwork {
+                                Image(nsImage: image)
+                            } else {
+                                Image(systemName: glyph.symbol)
+                            }
+                        }.tag(glyph)
                     }
                 }.labelsHidden().frame(width: 116)
-                Menu {
-                    Button(localization.string(.audioCenterFollow)) { style.rgb = nil }
-                    Divider()
-                    ForEach([0x0A84FF, 0xFF9F0A, 0x30D158, 0xBF5AF2, 0xFF453A] as [UInt32], id: \.self) { rgb in
-                        Button(String(format: "#%06X", rgb)) { style.rgb = rgb }
-                    }
-                } label: {
-                    Image(systemName: "circle.lefthalf.filled")
-                }.fixedSize().help(localization.string(.audioCenterFollow))
+                sizeButton
+                colorMenu
                 ColorPicker(localization.string(.audioCenterColor), selection: color, supportsOpacity: false)
                     .labelsHidden()
+                    .overlay {
+                        if style.rgb == nil {
+                            HStack(spacing: 0) { Color.black; Color.white }
+                                .clipShape(Capsule())
+                                .overlay(Capsule().strokeBorder(.gray, lineWidth: 1))
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
                 TextField(localization.string(.audioCenterFollow), text: $hex)
                     .font(.system(size: 11, design: .monospaced)).frame(width: 76)
                     .focused($editing).onSubmit { commitHex() }

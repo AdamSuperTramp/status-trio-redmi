@@ -1,8 +1,54 @@
+import AppKit
 import XCTest
 @testable import StatusTrioCore
 
 final class PopupVolumeScrollAdjustmentTests: XCTestCase {
     private var adjustment = PopupVolumeScrollAdjustment()
+
+    func testOnlyConsecutiveDiscreteWheelWritesSkipSpacing() {
+        let wheel = RedmiVolumeTarget(level: 42, wheel: true)
+        let drag = RedmiVolumeTarget(level: 43, wheel: false)
+        let now = ContinuousClock.now
+        let normal = now.advanced(by: .milliseconds(200))
+        var cadence = RedmiVolumeCadence()
+        cadence.started(wheel, otherPending: false, now: now)
+        XCTAssertEqual(cadence.deadline(for: wheel, otherPending: false), now)
+        XCTAssertEqual(cadence.deadline(for: drag, otherPending: false), normal)
+        XCTAssertEqual(cadence.deadline(for: nil, otherPending: true), normal)
+        XCTAssertEqual(cadence.deadline(for: wheel, otherPending: true), normal)
+        cadence.started(drag, otherPending: false, now: now)
+        XCTAssertEqual(cadence.deadline(for: wheel, otherPending: false), normal)
+        cadence.started(wheel, otherPending: true, now: now)
+        XCTAssertEqual(cadence.deadline(for: wheel, otherPending: false), normal)
+    }
+
+    func testSlowNativeWheelRespondsOnFirstPacketInBothDirections() throws {
+        for tick: Int32 in [-1, 1] {
+            for fraction in [0.0, 0.125, 0.5] {
+                let cg = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line,
+                    wheelCount: 1, wheel1: tick, wheel2: 0, wheel3: 0))
+                cg.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: fraction * Double(tick))
+                let event = try XCTUnwrap(NSEvent(cgEvent: cg))
+                let delta = PopupVolumeScrollAdjustment.verticalDelta(for: event)
+                XCTAssertEqual(delta, Double(tick))
+                for step in [0.02, 0.05] {
+                    let change = adjustment.volumeDelta(deltaY: delta, isPrecise: false,
+                        isDirectionInverted: true, usesNaturalScrolling: true, wheelStep: step)
+                    XCTAssertEqual(change, -Double(tick) * step)
+                }
+            }
+        }
+    }
+
+    func testUnacceleratedFractionWithoutIntegerTickAndDiagonalPassThrough() throws {
+        for x: Int32 in [0, 1] {
+            let cg = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line,
+                wheelCount: 2, wheel1: 0, wheel2: x, wheel3: 0))
+            cg.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: 0.25)
+            let event = try XCTUnwrap(NSEvent(cgEvent: cg))
+            XCTAssertEqual(PopupVolumeScrollAdjustment.verticalDelta(for: event), x == 0 ? 1 : 0.25)
+        }
+    }
 
     func testWheelNotchHasSameStepForOneAndThreeReportedLines() throws {
         for lines in [1.0, 3.0, -1.0, -3.0] {

@@ -62,7 +62,18 @@ final class LowPowerModeController: ObservableObject {
     /// this value must not overwrite it.
     func updateFromSystemRead(_ enabled: Bool) {
         guard !isStopped, !isApplying, !hasAuthoritativeReading else { return }
-        isLowPowerMode = enabled
+        if isLowPowerMode != enabled { isLowPowerMode = enabled }
+    }
+
+    /// A cached ProcessInfo value must not overwrite a verified write.
+    func syncPanel(batteryMode: Bool, systemMode: Bool, powerSourceChanged: Bool = false) {
+        guard isEnabled, !isStopped, !isApplying, refreshTask == nil else { return }
+        if powerSourceChanged || lastError != nil || batteryMode != systemMode
+            || (hasAuthoritativeReading && isLowPowerMode != batteryMode) {
+            refresh()
+        } else {
+            updateFromSystemRead(batteryMode)
+        }
     }
 
     func refresh() {
@@ -74,12 +85,15 @@ final class LowPowerModeController: ObservableObject {
         refreshTask = Task { [weak self] in
             guard let self, !Task.isCancelled, !self.isStopped, self.isEnabled,
                   self.generation == requestGeneration else { return }
+            defer {
+                if self.generation == requestGeneration { self.refreshTask = nil }
+            }
             do {
                 let enabled = try await self.client.readLowPowerMode()
                 guard !Task.isCancelled, self.generation == requestGeneration else { return }
-                self.isLowPowerMode = enabled
+                if self.isLowPowerMode != enabled { self.isLowPowerMode = enabled }
                 self.hasAuthoritativeReading = true
-                self.lastError = nil
+                if self.lastError != nil { self.lastError = nil }
             } catch {
                 guard !Task.isCancelled, self.generation == requestGeneration else { return }
                 self.lastError = error.localizedDescription
@@ -89,8 +103,10 @@ final class LowPowerModeController: ObservableObject {
 
     func setLowPowerMode(_ enabled: Bool) {
         guard !isStopped, isEnabled, !isApplying else { return }
+        refreshTask?.cancel()
+        refreshTask = nil
         isApplying = true
-        lastError = nil
+        if lastError != nil { lastError = nil }
         let previous = isLowPowerMode
         isLowPowerMode = enabled
         generation &+= 1
@@ -102,7 +118,7 @@ final class LowPowerModeController: ObservableObject {
             do {
                 let observed = try await self.client.setLowPowerMode(enabled)
                 guard self.generation == requestGeneration else { return }
-                self.isLowPowerMode = observed
+                if self.isLowPowerMode != observed { self.isLowPowerMode = observed }
                 self.hasAuthoritativeReading = true
                 turnedOn = observed
             } catch {

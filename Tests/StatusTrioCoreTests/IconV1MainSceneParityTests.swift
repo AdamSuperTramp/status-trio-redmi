@@ -40,7 +40,7 @@ final class IconV1MainSceneParityTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: iconURL) }
         let descriptor = InputSourceDescriptor(id: "com.apple.keylayout.ABC", localizedName: "ABC", primaryLanguage: "en", iconURL: iconURL, shortLabel: "A")
         var mismatches = 0
-        for scale in [1.0, 1.3, 1.6, 1.8] {
+        for scale in [0.8, 1.0, 1.3, 1.6, 1.8, 2.2, 2.8] {
             store.wifiSymbolScale = scale
             for source in [ConnectionCenterSource.network, .inputSource, .batteryPercentage, .bluetoothDevice] {
                 store.connectionCenterSource = source

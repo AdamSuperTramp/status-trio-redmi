@@ -70,8 +70,9 @@ def swap(other):
 def start():
     nonce = str(uuid.uuid4()).upper()
     report = Path.home() / "Library/Caches" / f"StatusTrio-{nonce}.json"
-    run("open", APP, "--args", "--update-check", nonce)
-    for _ in range(100):
+    flags = ["--enable-panel-low-power"] if os.environ.get("TRIO_ENABLE_LOW_POWER") == "1" else []
+    run("open", APP, "--args", "--update-check", nonce, *flags)
+    for _ in range(720 if flags else 100):
         if report.exists():
             status = json.loads(report.read_text())
             report.unlink()
@@ -88,6 +89,10 @@ def prefs():
 
 def check(status, before, previous):
     issues = []
+    if "lowPower" in status:
+        print("Low power service:", status["lowPower"])
+        if status["lowPower"] != "verified":
+            issues.append("lowPower")
     for key in ("location", "bluetooth", "login"):
         print(key, status[key])
         if key == "login":

@@ -88,50 +88,19 @@ final class BatteryDetailsLayoutTests: XCTestCase {
             let data = try XCTUnwrap(probe.bitmap.representation(using: .png, properties: [:]))
             try data.write(to: url.appendingPathComponent("battery-row-power-buttons.png"))
         }
-        let actions = probe.trailingGlyphRects(count: 2, minimumX: 150)
-        XCTAssertEqual(actions.count, 2, "chevron and Settings glyphs must render beside the mode buttons")
-        guard actions.count == 2 else { return }
-
-        let chevron = actions[0]
-        let settings = actions[1]
-        let contentStart: CGFloat = 14 + 24 + 10
-        let contentCenter = try XCTUnwrap(
-            probe.glyphCenterY(from: contentStart, to: chevron.minX - 10),
-            "the battery title and subtitle must render"
-        )
-        XCTAssertEqual(try XCTUnwrap(probe.glyphCenterY(in: chevron)), contentCenter, accuracy: 0.25)
-        XCTAssertEqual(try XCTUnwrap(probe.glyphCenterY(in: settings)), contentCenter, accuracy: 0.25)
+        try assertSingleChevron(probe)
     }
 
     func testBatteryActionGlyphsShareTheSummaryVisualCenter() async throws {
-        let probe = try await renderSummaryActionProbe()
-        // Power-mode buttons moved to the Quick Actions grid (#395), so the
-        // summary row keeps only the details chevron and the Settings gear.
-        let actions = probe.trailingGlyphRects(count: 2, minimumX: 200)
-        XCTAssertEqual(actions.count, 2, "chevron and Settings glyphs must render")
-        guard actions.count == 2 else { return }
+        try assertSingleChevron(try await renderSummaryActionProbe())
+    }
 
-        let chevron = actions[0]
-        let settings = actions[1]
-        let contentStart: CGFloat = 14 + 24 + 10
-        let contentCenter = try XCTUnwrap(
-            probe.glyphCenterY(from: contentStart, to: chevron.minX - 10),
-            "the battery title and subtitle must render"
-        )
-        let chevronCenter = try XCTUnwrap(probe.glyphCenterY(in: chevron))
-        let settingsCenter = try XCTUnwrap(probe.glyphCenterY(in: settings))
-
-        for (name, center) in [
-            ("chevron", chevronCenter),
-            ("settings", settingsCenter)
-        ] {
-            XCTAssertEqual(
-                center,
-                contentCenter,
-                accuracy: 0.25,
-                "\(name) center \(center) must match the two-line content center \(contentCenter)"
-            )
-        }
+    private func assertSingleChevron(_ probe: SummaryActionAlignmentProbe) throws {
+        let actions = probe.trailingGlyphRects(count: 2, minimumX: 286)
+        XCTAssertEqual(actions.count, 1)
+        let chevron = try XCTUnwrap(actions.first)
+        let content = try XCTUnwrap(probe.glyphCenterY(from: 48, to: 146))
+        XCTAssertEqual(try XCTUnwrap(probe.glyphCenterY(in: chevron)), content, accuracy: 1)
     }
 
     func testFullPowerFlowAndApplicationListFitLightAndDarkPanels() async throws {

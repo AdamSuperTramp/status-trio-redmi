@@ -27,7 +27,16 @@ for key in SUFeedURL SUPublicEDKey STTelemetryProduction STAllowsDevProfile; do
         exit 1
     fi
 done
-[[ ! -e "$contents/Helpers/StatusTrioPowerHelper" && ! -e "$contents/Library/LaunchDaemons" ]]
+[[ ! -e "$contents/Helpers/StatusTrioPowerHelper" ]]
+if [[ -f .local/signing-id ]]; then
+    power_id=com.lingsmbp.StatusTrio.dev.redmiair.lowpower
+    pin="$(cat .local/signing-id)"
+    [[ "$(plutil -extract STLowPowerSigner raw "$plist")" == "$pin" ]]
+    cmp "Support/LowPower/$power_id.plist" "$contents/Library/LaunchDaemons/$power_id.plist"
+    codesign --verify --strict -R="identifier \"$power_id\" and certificate leaf = H\"$pin\"" "$contents/Helpers/StatusTrioLowPower"
+else
+    [[ ! -e "$contents/Library/LaunchDaemons" && ! -e "$contents/Helpers/StatusTrioLowPower" ]]
+fi
 [[ ! -e "$contents/Frameworks/Sparkle.framework" && ! -e "$contents/Resources/dev-profile.json" ]]
 links="$(otool -L "$contents/Frameworks/libStatusTrioCore.dylib")"
 [[ "$links" != *Sparkle* ]]

@@ -1,0 +1,62 @@
+import XCTest
+@testable import StatusTrioCore
+
+@MainActor
+final class PanelBatteryLayoutTests: XCTestCase {
+    func testQuickActionsOfferOnlyLowPowerOnBatteryHosts() {
+        let actions: [QuickActionID] = [.lockScreen, .lowPowerMode, .lidSleepOff, .highPowerMode, .cleanScreen]
+        XCTAssertEqual(actions.filter { $0.availableInPanel(hasBattery: true) },
+                       [.lockScreen, .lowPowerMode, .cleanScreen])
+        XCTAssertEqual(actions.filter { $0.availableInPanel(hasBattery: false) }, [.lockScreen, .cleanScreen])
+    }
+
+    func testVisibilityAndOrderRoundTrip() throws {
+        let suite = "PanelLayout.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        XCTAssertTrue(settings.returnsToSummaryOnOpen)
+        XCTAssertEqual(settings.batteryLayout.visible.count, 6)
+        settings.batteryLayout.visible.remove(.capacity)
+        settings.batteryLayout.visible.insert(.voltage)
+        settings.batteryLayout.showsSwitch = false
+        settings.batteryLayout.order.swapAt(0, 2)
+        let restored = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        XCTAssertEqual(restored.batteryLayout, settings.batteryLayout)
+        XCTAssertNil(BatteryDetailLayout("on,+power,+power"))
+        XCTAssertNil(BatteryDetailLayout("off,+unknown"))
+    }
+
+    func testPortDisplayedWithoutPowerSensors() throws {
+        let suite = "PortDemand.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        settings.showsBatteryPowerFlow = false
+        settings.batteryLayout.visible = [.port, .temperature, .uptime]
+        XCTAssertFalse(settings.batteryPowerDisplayOptions.showsAnyPower)
+        var details = BatteryDetails()
+        details.inputPortType = "MagSafe 3"
+        let status = BatteryStatus(rawPercentage: 80, isPresent: true, isCharging: true,
+                                   isLowPowerMode: false, isConnectedToPower: true)
+        let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
+        func hasPort() -> Bool {
+            PanelDetailMapper.battery(status: status, details: details, localization: localization,
+                powerOptions: settings.batteryPowerDisplayOptions).rows.contains { $0.value == "MagSafe 3" }
+        }
+        XCTAssertTrue(hasPort())
+        settings.batteryLayout.visible.remove(.port)
+        XCTAssertFalse(hasPort())
+        settings.batteryLayout.visible.insert(.current)
+        XCTAssertTrue(settings.batteryPowerDisplayOptions.showsCharging)
+        settings.showsBatteryPowerFlow = true
+        XCTAssertTrue(settings.batteryPowerDisplayOptions.showsBreakdown)
+    }
+
+    func testLowPowerParsingRejectsUnsupportedModes() {
+        XCTAssertEqual(PanelLowPowerClient.mode(in: " lowpowermode 1")?.enabled, true)
+        XCTAssertEqual(PanelLowPowerClient.mode(in: " powermode 0")?.enabled, false)
+        XCTAssertNil(PanelLowPowerClient.mode(in: "powermode 2"))
+        XCTAssertNil(PanelLowPowerClient.mode(in: "highpowermode 1"))
+    }
+}

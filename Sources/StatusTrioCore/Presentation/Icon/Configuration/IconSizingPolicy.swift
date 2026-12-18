@@ -4,7 +4,7 @@ import Foundation
 /// Percentages describe measured visible ink height, not the renderer's raw
 /// point-size multiplier.
 enum IconCenterSizingPolicy {
-    static let percentageRange: ClosedRange<Double> = 1.0...1.8
+    static let percentageRange: ClosedRange<Double> = 0.8...2.8
     static let percentageStep = 0.05
     /// Shared raster calibration selected from v1.4.0 Wi-Fi scale-1.0 and
     /// scale-1.8 menu-bar/Dock ink bounds; explicit percentages share it.

@@ -165,9 +165,6 @@ struct StatusPanelScrollArea<Content: View, Footer: View>: View {
             footerHeight = height
             reportHeight(content: contentHeight, footer: height)
         }
-        .onChange(of: maximumHeight) { _ in
-            reportHeight(content: contentHeight, footer: footerHeight)
-        }
         .onChange(of: scrollOffset) { _ in
             noteScrollActivity()
         }
@@ -195,7 +192,7 @@ struct StatusPanelScrollArea<Content: View, Footer: View>: View {
         guard content > 0 else { return }
         // Report in the measurement callback itself. Waiting for another body
         // update after storing this preference delays the window by a frame.
-        onNaturalHeight?(min(content + footer, maximumHeight ?? .infinity))
+        onNaturalHeight?(content + footer)
     }
 
     /// Only the transient policy fades; a persistent indicator ignores this

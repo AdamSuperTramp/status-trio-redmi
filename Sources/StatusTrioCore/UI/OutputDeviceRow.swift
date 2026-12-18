@@ -13,7 +13,6 @@ struct OutputDeviceRow: View {
     @Environment(\.statusPanelAnimatesDisclosures) private var animatesDisclosures
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @StateObject private var disclosure = StatusPanelResizeCoordinator()
     @State private var isPresented = true
     @State private var controlsHeight: CGFloat = 0
@@ -242,7 +241,7 @@ struct OutputDeviceRow: View {
            !showsExtraToggle,
            !showsInlineExtraGroup {
             Text(message)
-                .font(.caption)
+                .panelText(.note)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, contentLeading)
@@ -295,7 +294,7 @@ struct OutputDeviceRow: View {
                 .frame(width: 24, height: 28)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .panelGlyphFeedback()
         .accessibilityLabel(localization.string(.airPodsControls))
         .accessibilityValue(expanded ? localization.string(.commonExpanded) : localization.string(.commonCollapsed))
     }
@@ -356,20 +355,30 @@ struct OutputDeviceRow: View {
             HStack(spacing: 10) {
                 ZStack {
                     Circle().fill(state.selected ? Color.accentColor : Color.secondary.opacity(0.14))
-                    AudioOutputDeviceIconView(source: state.symbol)
-                        .foregroundStyle(state.selected ? Color.white : Color.secondary)
+                    Group {
+                        if AudioCenterGlyph.automaticArtwork(for: state.name) == .flip6 {
+                            Image(nsImage: AudioArtwork.flip6).resizable().frame(width: 19, height: 19)
+                        } else if case .symbol(name: "headphones", variableValue: _, fallback: _) = state.symbol,
+                           let icon = FreeClipIcon(matches: BluetoothDevice.matchesFreeClip2(state.name)) {
+                            icon
+                        } else {
+                            AudioOutputDeviceIconView(source: state.symbol)
+                        }
+                    }
+                    .foregroundStyle(state.selected ? Color.white : Color.secondary)
                 }
                 .frame(width: 24, height: 24)
 
                 Text(state.name)
-                    .font(.body.weight(state.selected && panelBoldText ? .semibold : .regular))
-                    .lineLimit(2)
+                    .panelText(.name)
+                    .help(state.name)
+                    .lineLimit(1)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 if let volumeText = state.volumeText {
                     Text(volumeText)
-                        .font(.caption.monospacedDigit())
+                        .panelText(.value)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -379,7 +388,7 @@ struct OutputDeviceRow: View {
             .padding(.bottom, 5)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelRowStyle())
         .disabled(!state.enabled)
         .help(state.helpText)
         .accessibilityLabel(state.accessibilityLabel)

@@ -11,6 +11,7 @@ import Foundation
 enum BatteryTopMarker: String, CaseIterable, Identifiable, Sendable {
     /// The level percentage numerals.
     case percentage
+    case belowThreshold
     /// The lightning bolt.
     case bolt
     /// The plug.
@@ -22,7 +23,7 @@ enum BatteryTopMarker: String, CaseIterable, Identifiable, Sendable {
 
     /// On battery the Mac is not on power, so a bolt or plug would be a lie: only
     /// the percentage or nothing is offered.
-    static let onBatteryOptions: [BatteryTopMarker] = [.percentage, .hidden]
+    static let onBatteryOptions: [BatteryTopMarker] = [.percentage, .belowThreshold, .hidden]
     /// Charging and connected states can carry any of the four markers.
     static let onPowerOptions: [BatteryTopMarker] = [.percentage, .bolt, .plug, .hidden]
     /// A battery-less Mac only has a decorative plug or bolt, or nothing.

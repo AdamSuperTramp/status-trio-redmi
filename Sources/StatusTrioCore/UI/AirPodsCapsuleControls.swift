@@ -52,7 +52,7 @@ struct AirPodsOptionCapsuleGroup: View {
                 )
                 .foregroundStyle(option.selected ? Color.white : Color.primary)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelRowStyle(compact: true))
         .disabled(disabled)
         .accessibilityAddTraits(option.selected ? .isSelected : [])
     }
@@ -121,7 +121,7 @@ struct AirPodsSpatialConversationView: View {
                 Button { model.refresh() } label: {
                     Label(localization.string(.airPodsRetry), systemImage: "arrow.clockwise")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PanelRowStyle(compact: true))
                 .disabled(model.busy || model.spatialWriting)
                 .font(.caption)
                 VStack(alignment: .leading) {

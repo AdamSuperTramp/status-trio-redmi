@@ -25,7 +25,7 @@ final class SettingsViewTests: XCTestCase {
     }
 
     func testSettingsViewDimensionsAndSections() {
-        XCTAssertEqual(SettingsView.Section.allCases.count, 14)
+        XCTAssertEqual(SettingsView.Section.allCases.count, 15)
         XCTAssertEqual(SettingsView.sidebarWidth, 196)
         XCTAssertEqual(SettingsView.width, 940)
         XCTAssertEqual(SettingsView.height, 650)
@@ -895,29 +895,19 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertFalse(audio.contains("popupPanelScrollWheelAdjustsSliders"))
     }
 
-    /// The compatibility note tells users whose display DDC Status Trio cannot
-    /// speak to use BetterDisplay, and links to its site. Pin the URL and the
-    /// fact that the note actually reaches the page.
-    func testBrightnessPaneLinksToTheBetterDisplaySite() throws {
-        XCTAssertEqual(
-            BrightnessSectionView.betterDisplayWebsiteURL?.absoluteString,
-            "https://betterdisplay.pro"
-        )
-
+    func testBrightnessPaneOffersDeviceStepsWithoutBackendSetup() throws {
         let sourceURL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("Sources/StatusTrioCore/UI/Settings/BrightnessSectionView.swift")
         let source = try String(contentsOf: sourceURL, encoding: .utf8)
-        XCTAssertTrue(source.contains("settingsBrightnessCompatibilityDescription"))
-        XCTAssertTrue(source.contains("settingsBrightnessCompatibilityLink"))
-        XCTAssertTrue(source.contains("compatibilityGroup"))
-        XCTAssertTrue(source.contains("NSWorkspace.shared.open"))
+        XCTAssertFalse(source.contains("BetterDisplay"))
+        XCTAssertFalse(source.contains("backendBinding"))
+        XCTAssertTrue(source.contains("setBrightnessWheelStep"))
+        XCTAssertTrue(source.contains("if visible.wrappedValue"))
+        XCTAssertTrue(source.contains("if store.showsRedmiLamp"))
     }
-
-    /// Every hidden reason must reach a real translated sentence, not the raw
-    /// key, so the settings hint never shows `settings.battery…` to a user.
 }
 
 @MainActor

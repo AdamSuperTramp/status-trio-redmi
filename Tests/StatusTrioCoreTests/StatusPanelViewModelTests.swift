@@ -1249,7 +1249,7 @@ struct AirPodsDiscoveryTriggerTests {
         fixture.settings.setPopupSection(.volume, enabled: false)
         #expect(
             fixture.settings.visiblePopupSections
-                == [.battery, .quickActions, .network, .bluetooth]
+                == [.battery, .quickActions, .signalSources, .network, .bluetooth]
         )
         let panel = fixture.makePanel()
         panel.start()

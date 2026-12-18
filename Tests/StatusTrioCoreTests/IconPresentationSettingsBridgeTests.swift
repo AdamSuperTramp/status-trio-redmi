@@ -25,6 +25,7 @@ final class IconPresentationSettingsBridgeTests: XCTestCase {
         let edits: [(name: String, apply: (SettingsStore) -> Void)] = [
             ("wifiSymbolScale", { $0.wifiSymbolScale = 1.15 }),
             ("batteryOnBatteryMarker", { $0.batteryOnBatteryMarker = .hidden }),
+            ("batteryPercentageThreshold", { $0.batteryPercentageThreshold = 35 }),
             ("batterySplitGapProgress", { $0.batterySplitGapProgress = true }),
             ("bluetoothIconColor", { $0.bluetoothIconColor = .primary }),
             ("inputSourceMarkerStyle", { $0.inputSourceMarkerStyle = .zhong }),

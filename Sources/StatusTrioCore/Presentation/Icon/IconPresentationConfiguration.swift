@@ -62,6 +62,8 @@ struct IconPresentationRuntimeOptions: Equatable, Sendable {
                 textScale: battery.textScale,
                 ringStrokeScale: battery.ringStrokeScale,
                 batteryStatusColors: battery.batteryStatusColors,
+                percentageThreshold: battery.percentageThreshold,
+
                 onBatteryMarker: battery.onBatteryMarker,
                 chargingMarker: battery.chargingMarker,
                 connectedMarker: battery.connectedMarker,

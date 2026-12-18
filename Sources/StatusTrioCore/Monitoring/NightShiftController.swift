@@ -268,9 +268,15 @@ final class NightShiftController: ObservableObject {
     @Published private(set) var isApplying = false
     @Published private(set) var lastError: String?
 
-    private let client: (any NightShiftClienting)?
+    private var client: (any NightShiftClienting)?
+    private var makeClient: (() -> (any NightShiftClienting)?)?
 
-    init(client: (any NightShiftClienting)? = CoreBrightnessNightShiftClient.make()) {
+    init(makeClient: @escaping () -> (any NightShiftClienting)? = { CoreBrightnessNightShiftClient.make() }) {
+        self.makeClient = makeClient
+        self.isSupported = false
+    }
+
+    init(client: (any NightShiftClienting)?) {
         self.client = client
         self.isSupported = client?.isSupported ?? false
         if let client, let enabled = client.readEnabled() {
@@ -278,7 +284,17 @@ final class NightShiftController: ObservableObject {
         }
     }
 
+    func refreshIfVisible(_ visible: Bool, actions: [QuickActionID]) {
+        guard visible, actions.contains(.nightShift) else { return }
+        refresh()
+    }
+
     func refresh() {
+        if let makeClient {
+            client = makeClient()
+            self.makeClient = nil
+            isSupported = client?.isSupported ?? false
+        }
         guard let client, client.isSupported, let enabled = client.readEnabled() else { return }
         isEnabled = enabled
     }

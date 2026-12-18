@@ -46,6 +46,7 @@ struct BluetoothDeviceList: View {
     /// line while their level is being read.
     var batteryPlaceholderAddresses: Set<String> = []
 
+    @State private var actionOrder = BluetoothActionOrder()
     @State private var isExpanded = false
     @State private var nearbyRowFrames: [UUID: CGRect] = [:]
     @State private var rowsViewportFrame = CGRect.zero
@@ -114,7 +115,7 @@ struct BluetoothDeviceList: View {
     private static let rowSpacing: CGFloat = 2
 
     var body: some View {
-        let displayRows = displayRows
+        let displayRows = actionOrder.rows(displayRows, id: \.device.id, actions: actionStates)
         let orderedDisplayDevices = displayRows.map(\.device)
         let collapsedVisibleDevices = collapsedRows(displayRows)
         let visibleDisplayDevices = isExpanded ? orderedDisplayDevices : collapsedVisibleDevices
@@ -132,7 +133,7 @@ struct BluetoothDeviceList: View {
         )
 
         VStack(spacing: Self.rowSpacing) {
-            rows(visibleDisplayDevices)
+            rows(visibleDisplayDevices, orderedDevices: orderedDisplayDevices)
 
             // Deliberately outside the scroll region: collapsing a long list must
             // not require scrolling to the bottom first.
@@ -162,7 +163,7 @@ struct BluetoothDeviceList: View {
                     .padding(.vertical, 5)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PanelRowStyle())
             }
         }
         .coordinateSpace(name: Self.geometryCoordinateSpace)
@@ -222,16 +223,16 @@ struct BluetoothDeviceList: View {
     /// panel's scroll-wheel handling already leaves a pointer over an
     /// `NSScrollView` to that view instead of adjusting the volume.
     @ViewBuilder
-    private func rows(_ visibleDevices: [BluetoothDevice]) -> some View {
+    private func rows(_ visibleDevices: [BluetoothDevice], orderedDevices: [BluetoothDevice]) -> some View {
         if statusPanelManagesScrolling {
-            rowStack(visibleDevices)
+            rowStack(visibleDevices, orderedDevices: orderedDevices)
                 .background(viewportFrameReader)
         } else if estimatedContentHeight(for: visibleDevices) > Self.maximumRowsHeight {
-            ScrollView { rowStack(visibleDevices) }
+            ScrollView { rowStack(visibleDevices, orderedDevices: orderedDevices) }
                 .frame(maxHeight: Self.maximumRowsHeight)
                 .background(viewportFrameReader)
         } else {
-            rowStack(visibleDevices)
+            rowStack(visibleDevices, orderedDevices: orderedDevices)
                 .background(viewportFrameReader)
         }
     }
@@ -274,7 +275,7 @@ struct BluetoothDeviceList: View {
         )
     }
 
-    private func rowStack(_ visibleDevices: [BluetoothDevice]) -> some View {
+    private func rowStack(_ visibleDevices: [BluetoothDevice], orderedDevices: [BluetoothDevice]) -> some View {
         VStack(spacing: Self.rowSpacing) {
             ForEach(visibleDevices) { device in
                 let address = BluetoothBatteryReader.normalizedAddress(device.id)
@@ -291,7 +292,10 @@ struct BluetoothDeviceList: View {
                     actionState: actionStates[address],
                     isConfirmingDisconnect: confirmingAddress == address
                         && BluetoothDeviceActionPolicy.requiresConfirmation(for: device),
-                    onPerformAction: { onPerformAction(device) },
+                    onPerformAction: {
+                        actionOrder.capture(orderedDevices.map(\.id))
+                        onPerformAction(device)
+                    },
                     onRequestDisconnect: { onRequestDisconnect(device) },
                     onCancelDisconnect: onCancelDisconnect
                 )

@@ -94,6 +94,25 @@ final class SystemAppearanceNightShiftTests: XCTestCase {
 
     // MARK: - Night Shift
 
+    func testNightShiftWaitsForVisibleTileAndRereadsOnReturn() {
+        let client = QuickActionsNightShiftClient()
+        var creations = 0
+        let controller = NightShiftController(makeClient: { creations += 1; return client })
+        controller.refreshIfVisible(false, actions: [.nightShift])
+        controller.refreshIfVisible(true, actions: [.appearanceMode])
+        XCTAssertEqual(creations, 0)
+        client.enabled = true
+        controller.refreshIfVisible(true, actions: [.nightShift])
+        XCTAssertTrue(controller.isEnabled)
+        client.enabled = false
+        controller.refreshIfVisible(true, actions: [])
+        controller.refreshIfVisible(false, actions: [.nightShift])
+        XCTAssertTrue(controller.isEnabled)
+        controller.refreshIfVisible(true, actions: [.nightShift])
+        XCTAssertFalse(controller.isEnabled)
+        XCTAssertEqual(creations, 1)
+    }
+
     func testNightShiftStartsFromTheObservedSwitch() {
         let client = QuickActionsNightShiftClient()
         client.enabled = true

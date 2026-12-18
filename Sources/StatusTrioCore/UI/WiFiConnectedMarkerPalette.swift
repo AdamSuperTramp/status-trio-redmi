@@ -17,8 +17,8 @@ enum WiFiConnectedMarkerPalette {
         }
     }
 
-    static let light = Ink(red: 30 / 255, green: 142 / 255, blue: 62 / 255)
-    static let dark = Ink(red: 48 / 255, green: 209 / 255, blue: 88 / 255)
+    static let light = Ink(red: 26 / 255, green: 143 / 255, blue: 120 / 255)
+    static let dark = Ink(red: 52 / 255, green: 184 / 255, blue: 154 / 255)
 
     static func resolved(dark: Bool) -> Ink {
         dark ? self.dark : light

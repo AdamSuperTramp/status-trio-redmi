@@ -16,6 +16,7 @@ struct AppIconSectionView: View {
     /// Battery presence only. The page must not re-render for every battery
     /// or volume publish just because its child controls take `statusStore`.
     @State private var hasBatterySlice: Bool?
+    @State private var audioSizePreview: CenterState?
 
     private var hasBattery: Bool {
         hasBatterySlice ?? statusStore.snapshot.battery.isPresent
@@ -29,7 +30,8 @@ struct AppIconSectionView: View {
                 store: store,
                 statusStore: statusStore,
                 inputSourceController: inputSourceController,
-                isDarkBackground: $previewIsDark
+                isDarkBackground: $previewIsDark,
+                audioSizePreview: audioSizePreview
             )
         }) {
             if let subtopic {
@@ -41,6 +43,7 @@ struct AppIconSectionView: View {
         // Every app-icon page keeps the live preview, but a leaf switch should
         // still start at the top of the new page.
         .id(subtopic)
+        .onPreferenceChange(AudioSizePreviewKey.self) { audioSizePreview = $0 }
         .onReceive(statusStore.$snapshot.map { $0.battery.isPresent }.removeDuplicates()) {
             hasBatterySlice = $0
         }

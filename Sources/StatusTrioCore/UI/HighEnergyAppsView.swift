@@ -2,7 +2,6 @@ import SwiftUI
 
 @MainActor
 struct HighEnergyAppsView: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     let ranking: ApplicationEnergyRanking
     @EnvironmentObject private var localization: Localization
     @Environment(\.displayScale) private var displayScale
@@ -59,7 +58,7 @@ struct HighEnergyAppsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(localization.string(titleKey))
-                .font(.caption.weight(panelBoldText ? .semibold : .regular))
+                .panelText(.heading)
             if ranking.phase == .sampling {
                 Text(localization.string(.batteryDetailsCollecting)).foregroundStyle(.secondary)
                 if ranking.effectiveDuration > 0 {
@@ -84,7 +83,7 @@ struct HighEnergyAppsView: View {
                             .frame(maxWidth: .infinity, alignment: .center)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PanelRowStyle())
                     .accessibilityLabel(localization.string(showsAllRows ? .commonCollapse : .commonExpand))
                 }
                 if !ranking.isWindowComplete && ranking.effectiveDuration > 0 {
@@ -133,12 +132,13 @@ struct HighEnergyAppsView: View {
             } label: {
                 HStack(alignment: .center, spacing: 6) {
                     Text(app.name)
+                        .panelText(.name)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let text = valueText(for: app, ranking: ranking) {
                         Text(text)
-                            .monospacedDigit()
+                            .panelText(.value)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -149,7 +149,7 @@ struct HighEnergyAppsView: View {
                 .accessibilityLabel(rowAccessibilityLabel(for: app, ranking: ranking))
                 .help(app.name)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PanelRowStyle())
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 2)
@@ -175,7 +175,7 @@ struct HighEnergyAppsView: View {
                     .frame(width: 16, height: 16)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .panelGlyphFeedback()
             .help(localization.format(.appForceQuitAction, target.displayName))
             .accessibilityLabel(localization.format(.appForceQuitAction, target.displayName))
         } else {

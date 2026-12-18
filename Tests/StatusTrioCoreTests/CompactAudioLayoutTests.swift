@@ -15,7 +15,9 @@ final class CompactAudioLayoutTests: XCTestCase {
     func testLongDeviceNamesAndLocalizedControlsFitPopover() throws {
         for language in [AppLanguage.english, .simplifiedChinese] {
             let size = try render(alwaysShowAll: false, language: language, dark: true)
-            XCTAssertGreaterThan(size.size.height, 200)
+            // The compact slider, three device rows and footer fit in exactly 200 pt.
+            XCTAssertEqual(size.size.width, PanelLayout.width, accuracy: 0.5)
+            XCTAssertGreaterThanOrEqual(size.size.height, 200)
             XCTAssertLessThan(size.size.height, 450)
         }
     }

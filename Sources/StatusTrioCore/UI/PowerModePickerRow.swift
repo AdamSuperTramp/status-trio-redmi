@@ -57,7 +57,7 @@ struct PowerModePickerRow: View {
                             .padding(.vertical, 5)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PanelRowStyle(compact: true))
                     .foregroundStyle(selection == option ? Color.white : Color.primary)
                     .background(
                         selection == option ? Color.accentColor : Color.clear,

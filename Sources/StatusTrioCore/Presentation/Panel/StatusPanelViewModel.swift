@@ -29,6 +29,7 @@ private struct PanelSettingsFingerprint: Equatable {
     let showsHighEnergyApps: Bool
     let showsLocalIPAddress: Bool
     let returnsToSummaryOnOpen: Bool
+    let showsRedmiLamp: Bool
     let hiddenBrightnessDisplayIDs: Set<String>
     let showsBluetoothListeningMode: Bool
     let previewsBluetoothListeningMode: Bool
@@ -54,6 +55,7 @@ private struct PanelSettingsFingerprint: Equatable {
         showsHighEnergyApps = settings.showsHighEnergyApps
         showsLocalIPAddress = settings.showsLocalIPAddress
         returnsToSummaryOnOpen = settings.returnsToSummaryOnOpen
+        showsRedmiLamp = settings.showsRedmiLamp
         hiddenBrightnessDisplayIDs = settings.hiddenBrightnessDisplayIDs
         showsBluetoothListeningMode = settings.showsBluetoothListeningMode
         previewsBluetoothListeningMode = settings.previewsBluetoothListeningMode
@@ -190,6 +192,7 @@ final class StatusPanelViewModel: ObservableObject {
     /// and the settings colour row stay in sync.
     @Published private(set) var hardwareDiskRingColor: IconRGBA
     @Published private(set) var panelLevelSliderColor: PanelLevelSliderColorSelection
+    @Published private(set) var batteryLayout = BatteryDetailLayout()
     @Published private(set) var panelLevelSliderMatchesBrightnessThickness: Bool
     @Published private(set) var statusPanelBoldTextEnabled: Bool
     @Published private(set) var statusPanelMediumTextEnabled: Bool
@@ -319,6 +322,7 @@ final class StatusPanelViewModel: ObservableObject {
         ]
         battery = PanelPresentationMapper.battery(
             store.popupSnapshot.battery,
+            fullThreshold: Int(settings.batteryFullThreshold.rounded()),
             powerSample: store.powerSampling.systemPower,
             inputPower: store.powerSampling.inputPower,
             batteryPower: store.powerSampling.batteryPower,
@@ -368,7 +372,8 @@ final class StatusPanelViewModel: ObservableObject {
         brightness = BrightnessPanelMapper.map(
             store.popupSnapshot.brightness,
             localization: localization,
-            hiddenDisplayIDs: settings.hiddenBrightnessDisplayIDs
+            hiddenDisplayIDs: settings.hiddenBrightnessDisplayIDs,
+            showsLamp: settings.showsRedmiLamp
         )
         batteryDetails = PanelDetailMapper.battery(
             status: store.popupSnapshot.battery,
@@ -441,6 +446,7 @@ final class StatusPanelViewModel: ObservableObject {
                 if self.isVisible(.battery) {
                     let next = PanelPresentationMapper.battery(
                         self.store.popupSnapshot.battery,
+                        fullThreshold: Int(self.settings.batteryFullThreshold.rounded()),
                         powerSample: systemPower,
                         inputPower: inputPower,
                         batteryPower: batteryPower,
@@ -451,6 +457,15 @@ final class StatusPanelViewModel: ObservableObject {
                     if self.battery != next { self.battery = next }
                 }
                 if !self.isRouteAvailable(self.route) { self.closeCurrentPage() }
+            }
+            .store(in: &cancellables)
+
+        settings.$batteryFullThreshold
+            .map { Int($0.rounded()) }
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] threshold in
+                self?.refreshBatterySummary(fullThreshold: threshold)
             }
             .store(in: &cancellables)
 
@@ -468,6 +483,10 @@ final class StatusPanelViewModel: ObservableObject {
                 self?.coalesceControllerUpdate([.bluetooth, .volume])
                 self?.updateHardwareMetricsDemand(popoverVisible: visible)
             }
+            .store(in: &cancellables)
+
+        settings.$panelColumns.dropFirst()
+            .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
 
         Publishers.CombineLatest(
@@ -643,6 +662,8 @@ final class StatusPanelViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
+        settings.$batteryLayout.removeDuplicates().assign(to: &$batteryLayout)
+
         settings.$panelLevelSliderMatchesBrightnessThickness
             .removeDuplicates()
             .sink { [weak self] matches in
@@ -744,6 +765,7 @@ final class StatusPanelViewModel: ObservableObject {
         cancelLevelVolumePublish()
         lastLiveVolumeStatus = nil
         sourceDemandCancellables.removeAll()
+        store.setVPNRowVisible(false)
         store.mihomoTunnel.deactivate()
         subscribedSourceDemand = nil
         store.powerSampling.end(.panel)
@@ -1088,15 +1110,24 @@ final class StatusPanelViewModel: ObservableObject {
     }
 
     private func subscribeToPopupPresentationSources() {
+        var previous = store.popupSnapshot
+        var constrained = store.isNetworkConstrained
+        var resolving = store.isResolvingWiFiName
         store.$popupSnapshot
             .combineLatest(store.$isNetworkConstrained, store.$isResolvingWiFiName)
             .dropFirst()
             .sink { [weak self] snapshot, isConstrained, isResolvingName in
+                let old = previous
+                let flagsChanged = constrained != isConstrained || resolving != isResolvingName
+                previous = snapshot
+                constrained = isConstrained
+                resolving = isResolvingName
                 self?.popupSourceEventForTesting?()
                 self?.refreshPopupPanels(
                     snapshot: snapshot,
                     isConstrained: isConstrained,
-                    isResolvingName: isResolvingName
+                    isResolvingName: isResolvingName,
+                    previous: old, networkFlagsChanged: flagsChanged
                 )
             }
             .store(in: &cancellables)
@@ -1227,12 +1258,11 @@ final class StatusPanelViewModel: ObservableObject {
         }
     }
 
-    /// Re-maps the visible battery row when the charge action changes, so the
-    /// subtitle reflects the click before the system's charging flag catches up.
-    private func refreshBatterySummary(status deliveredStatus: BatteryStatus? = nil) {
+    private func refreshBatterySummary(status deliveredStatus: BatteryStatus? = nil, fullThreshold: Int? = nil) {
         guard isVisible(.battery) else { return }
         let next = PanelPresentationMapper.battery(
             deliveredStatus ?? store.popupSnapshot.battery,
+            fullThreshold: fullThreshold ?? Int(settings.batteryFullThreshold.rounded()),
             powerSample: store.powerSampling.systemPower,
             inputPower: store.powerSampling.inputPower,
             batteryPower: store.powerSampling.batteryPower,
@@ -1271,6 +1301,7 @@ final class StatusPanelViewModel: ObservableObject {
         sourceDemandCancellables.removeAll()
         subscribedSourceDemand = demand
 
+        store.setVPNRowVisible(demand.contains(.vpn))
         if demand.contains(.vpn) {
             store.mihomoTunnel.activate()
             Publishers.CombineLatest(store.$vpnStatus, vpnPower.$state)
@@ -1387,23 +1418,13 @@ final class StatusPanelViewModel: ObservableObject {
         if isVisible(.audioInput) {
             publishAudioInput(mapInput(store.liveInput))
         }
-        if isVisible(.brightness) {
-            let next = BrightnessPanelMapper.map(
-                store.popupSnapshot.brightness,
-                localization: localization,
-                hiddenDisplayIDs: settings.hiddenBrightnessDisplayIDs
-            )
-            if brightness != next { brightness = next }
-        }
         if isVisible(.inputSource) {
             publishInputSource(
                 state: inputSourceController.state,
                 failure: inputSourceController.selectionFailure
             )
         }
-        if store.batteryDetails.isActive { refreshBatteryDetails() }
-        if store.wifiNetworks.isActive { refreshWiFiDetails() }
-        refreshWiredDetailsAndNetwork()
+        refreshWiredDetailsAndNetwork(includeNetwork: false)
     }
 
     private func applyCurrentSettingsSections() {
@@ -1427,23 +1448,17 @@ final class StatusPanelViewModel: ObservableObject {
     private func refreshPopupPanels(
         snapshot deliveredSnapshot: StatusSnapshot? = nil,
         isConstrained deliveredConstraint: Bool? = nil,
-        isResolvingName deliveredResolutionState: Bool? = nil
+        isResolvingName deliveredResolutionState: Bool? = nil,
+        previous: StatusSnapshot? = nil,
+        networkFlagsChanged: Bool = false
     ) {
         let snapshot = deliveredSnapshot ?? store.popupSnapshot
         let isConstrained = deliveredConstraint ?? store.isNetworkConstrained
         let isResolvingName = deliveredResolutionState ?? store.isResolvingWiFiName
-        if isVisible(.battery) {
-            let batteryState = PanelPresentationMapper.battery(
-                snapshot.battery,
-                powerSample: store.powerSampling.systemPower,
-                inputPower: store.powerSampling.inputPower,
-                batteryPower: store.powerSampling.batteryPower,
-                showsPowerInfoBar: settings.showsBatteryPowerInfoBar,
-                localization: localization
-            )
-            if battery != batteryState { battery = batteryState }
-        }
-        if isVisible(.network) {
+        let batteryChanged = previous?.battery != snapshot.battery
+        let wifiChanged = previous?.wifi != snapshot.wifi
+        if batteryChanged { refreshBatterySummary(status: snapshot.battery) }
+        if isVisible(.network) && (wifiChanged || networkFlagsChanged || previous?.connection != snapshot.connection) {
             let networkState = PanelPresentationMapper.network(
                 wifi: snapshot.wifi,
                 connection: snapshot.connection,
@@ -1455,16 +1470,17 @@ final class StatusPanelViewModel: ObservableObject {
             )
             if network != networkState { network = networkState }
         }
-        if isVisible(.brightness) {
+        if isVisible(.brightness) && previous?.brightness != snapshot.brightness {
             let brightnessState = BrightnessPanelMapper.map(
                 snapshot.brightness,
                 localization: localization,
-                hiddenDisplayIDs: settings.hiddenBrightnessDisplayIDs
+                hiddenDisplayIDs: settings.hiddenBrightnessDisplayIDs,
+                showsLamp: settings.showsRedmiLamp
             )
             if brightness != brightnessState { brightness = brightnessState }
         }
-        if store.batteryDetails.isActive { refreshBatteryDetails(status: snapshot.battery) }
-        if store.wifiNetworks.isActive { refreshWiFiDetails(status: snapshot.wifi) }
+        if batteryChanged && store.batteryDetails.isActive { refreshBatteryDetails(status: snapshot.battery) }
+        if wifiChanged && store.wifiNetworks.isActive { refreshWiFiDetails(status: snapshot.wifi) }
         if !isRouteAvailable(route) { closeCurrentPage() }
     }
 
@@ -1500,7 +1516,7 @@ final class StatusPanelViewModel: ObservableObject {
         if wifiDetails != state { wifiDetails = state }
     }
 
-    private func refreshWiredDetailsAndNetwork() {
+    private func refreshWiredDetailsAndNetwork(includeNetwork: Bool = true) {
         if store.primaryLink.isActive {
             let wiredState = PanelDetailMapper.wired(
                 details: store.primaryLink.details,
@@ -1508,7 +1524,7 @@ final class StatusPanelViewModel: ObservableObject {
             )
             if wiredDetails != wiredState { wiredDetails = wiredState }
         }
-        if isVisible(.network) {
+        if includeNetwork && isVisible(.network) {
             let snapshot = store.popupSnapshot
             let networkState = PanelPresentationMapper.network(
                 wifi: snapshot.wifi,

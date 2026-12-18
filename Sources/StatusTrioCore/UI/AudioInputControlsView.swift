@@ -81,7 +81,6 @@ struct AudioInputVolumeDraft {
 
 struct AudioInputControlsView: View {
     @EnvironmentObject private var localization: Localization
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
 
     let state: AudioInputPanelState
     let actions: StatusPanelActions
@@ -107,7 +106,7 @@ struct AudioInputControlsView: View {
 
             if let error = state.errorText {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
+                    .panelText(.note)
                     .foregroundStyle(.orange)
                     .accessibilityElement(children: .combine)
             }
@@ -158,13 +157,13 @@ struct AudioInputControlsView: View {
 
                         if state.muteState == .partial {
                             Text(localization.string(.audioInputPartial))
-                                .font(.caption)
+                                .panelText(.note)
                                 .foregroundStyle(.secondary)
                         }
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PanelRowStyle())
                 .disabled(!state.canMute)
                 .help(state.muteHelp)
                 .accessibilityLabel(state.muteHelp)
@@ -201,7 +200,7 @@ struct AudioInputControlsView: View {
 
                     if state.scalar == nil {
                         Text("—")
-                            .font(.caption.monospacedDigit())
+                            .panelText(.value)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 4)
                             .background(.background, in: Capsule())
@@ -217,7 +216,7 @@ struct AudioInputControlsView: View {
                 )
 
                 Text(sliderAccessibilityValue)
-                    .font(.caption.monospacedDigit())
+                    .panelText(.value)
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 34, alignment: .trailing)
                     .accessibilityHidden(true)
@@ -240,7 +239,7 @@ struct AudioInputControlsView: View {
                 .contentShape(Rectangle())
                 .opacity(state.isBusy ? 0 : 1)
         }
-        .buttonStyle(.plain)
+        .panelGlyphFeedback()
         .overlay {
             if state.isBusy {
                 ProgressView()
@@ -289,14 +288,15 @@ struct AudioInputControlsView: View {
                             .accessibilityHidden(true)
 
                             Text(row.name)
-                                .font(.body.weight(row.selected && panelBoldText ? .semibold : .regular))
+                                .panelText(.name)
+                                .help(row.name)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                                 .frame(maxWidth: .infinity, alignment: .leading)
 
                             if row.selected, let usageText = state.usageText {
                                 Text(usageText)
-                                    .font(.caption)
+                                    .panelText(.note)
                                     .foregroundStyle(.orange)
                             }
                         }
@@ -305,7 +305,7 @@ struct AudioInputControlsView: View {
                         .padding(.bottom, 5)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PanelRowStyle())
                     .disabled(!row.enabled)
                     .help(row.helpText)
                     .accessibilityLabel(row.accessibilityLabel)

@@ -33,7 +33,9 @@ enum IconPresentationResourceResolver {
         }
 
         let source: IconSymbolSource
-        if let iconURL = device.iconURL, fileExists(iconURL) {
+        if device.isBluetoothAudio, AudioCenterGlyph.automaticArtwork(for: device.name ?? "") == .flip6 {
+            source = .primitive(.flip6)
+        } else if let iconURL = device.iconURL, fileExists(iconURL) {
             source = .image(url: iconURL, fallbackSymbol: "headphones")
         } else {
             let kind = AudioOutputDeviceIcon.kind(for: device)

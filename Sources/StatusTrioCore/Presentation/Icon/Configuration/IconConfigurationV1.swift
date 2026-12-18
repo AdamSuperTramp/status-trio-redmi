@@ -36,7 +36,7 @@ struct IconConfigurationV1: Codable, Equatable, Sendable {
         )
         copy.behaviors.bluetoothAudioCenter.symbolScale = Self.bounded(
             copy.behaviors.bluetoothAudioCenter.symbolScale,
-            range: 1...3,
+            range: IconCenterSizingPolicy.percentageRange.lowerBound...3,
             fallback: BluetoothAudioCenterBehavior.classic.symbolScale
         )
         copy.appearance.outerRing = copy.appearance.outerRing.normalized()
@@ -55,7 +55,7 @@ struct IconConfigurationV1: Codable, Equatable, Sendable {
                 || copy.composition.center.primary == .automaticLegacy {
                 copy.appearance.center.symbolScale = Self.bounded(
                     copy.appearance.center.symbolScale * legacyWiFiScale,
-                    range: 1...3,
+                    range: 1...CenterAppearance.maximumSymbolScale,
                     fallback: CenterAppearance.classic.symbolScale
                 )
             }

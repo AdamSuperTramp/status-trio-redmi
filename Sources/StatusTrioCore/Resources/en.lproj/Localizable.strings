@@ -70,7 +70,10 @@
 "settings.appIcon.middleIcon.audioAdd" = "Remember device";
 "settings.appIcon.middleIcon.audioOther" = "Other outputs";
 "settings.appIcon.middleIcon.audioGlyph" = "Device icon";
-"settings.appIcon.middleIcon.audioFollow" = "System";
+"settings.appIcon.middleIcon.audioFollow" = "Auto B&W";
+"settings.appIcon.middleIcon.audioSaveColor" = "Save Current Color";
+"settings.appIcon.middleIcon.audioUnsaveColor" = "Remove from Favorites";
+"settings.appIcon.middleIcon.audioColorMenu" = "Color and Favorites";
 "settings.appIcon.middleIcon.audioColor" = "Custom color";
 "settings.appIcon.middleIcon.audioAuto" = "Automatic";
 "settings.appIcon.middleIcon.audioLaptop" = "Laptop";
@@ -78,6 +81,7 @@
 "settings.appIcon.middleIcon.audioSpeaker" = "Speaker";
 "settings.appIcon.middleIcon.audioHeadphones" = "Headphones";
 "settings.appIcon.middleIcon.audioEarbuds" = "Earbuds";
+"settings.appIcon.middleIcon.audioFlip" = "JBL Flip 6";
 "settings.appIcon.middleIcon.audioClip" = "Ear clips";
 "settings.appIcon.middleIcon.bluetooth" = "Bluetooth Device";
 "settings.appIcon.middleIcon.inputSource" = "Current Input Source";
@@ -93,8 +97,10 @@
 "settings.appIcon.middleIcon.customIcon.empty" = "No icon chosen";
 "settings.appIcon.middleIcon.metric" = "Metric";
 "settings.appIcon.middleIcon.metric.description" = "The number shown in the middle: CPU or GPU usage, memory, temperature, fan speed, network speed, volume, Wi-Fi signal or battery level.";
-"settings.appIcon.middleIcon.size" = "Middle Icon Size";
-"settings.appIcon.middleIcon.size.description" = "One size for every middle content: Wi-Fi, Bluetooth, audio output, input source, numbers, and custom icons.";
+"settings.appIcon.middleIcon.size" = "Default Middle Icon Size";
+"settings.appIcon.middleIcon.size.description" = "Applies to all middle icons. Click the percentage next to an audio output to adjust it separately.";
+"settings.appIcon.middleIcon.audioDefaultSize" = "Default";
+"settings.appIcon.middleIcon.audioFollowSize" = "Use Default Size";
 "settings.appIcon.middleIcon.networkWarnings" = "Show network problems instead";
 "settings.appIcon.middleIcon.networkWarnings.description" = "When the Mac is genuinely offline, the middle shows the network state instead of the selected source.";
 "settings.appIcon.middleIcon.inputSourceMarker" = "Pinyin icon";
@@ -152,7 +158,7 @@
 "settings.panel.showBattery" = "Show Battery in the status panel";
 "settings.panel.showNetwork" = "Show Network in the status panel";
 "settings.panel.showAudio" = "Show Audio in the status panel";
-"settings.panel.showBrightness" = "Show Brightness in the status panel";
+"settings.panel.showBrightness" = "Show Brightness & Lighting in the status panel";
 "settings.panel.showItemDescription" = "Control whether this module appears in the status panel.";
 "settings.bluetooth.powerControl" = "Show Bluetooth Power Control";
 "settings.bluetooth.powerControlDescription" = "Adds a Bluetooth power button to the status panel. No extra permission is required.";
@@ -256,6 +262,8 @@
 "settings.battery.connectedIndicator.plug" = "Plug";
 "settings.battery.connectedIndicator.bolt" = "Bolt";
 "settings.battery.connectedIndicator.percentage" = "Percentage";
+"settings.battery.marker.belowThreshold" = "Below threshold";
+"settings.battery.percentageThreshold" = "Show digits below";
 "settings.battery.marker.onBattery" = "On battery";
 "settings.battery.marker.charging" = "Charging";
 "settings.battery.marker.connected" = "Connected, not charging";
@@ -293,8 +301,8 @@
 "settings.battery.colors.referenceDescription" = "Custom colors are shared across appearances and adjusted to at least 1.2:1. System and preset colors stay unchanged. Contrast is the minimum across white, black and their tracks; actual wallpaper may differ.";
 "settings.battery.criticalThreshold" = "Critical Battery Threshold";
 "settings.battery.criticalThresholdDescription" = "Below this level the battery icon uses the critical battery colour.";
-"settings.battery.fullThreshold" = "Full ring level";
-"settings.battery.fullThresholdDescription" = "Only while on power: the ring is full at this level. On battery it uses the real level.";
+"settings.battery.fullThreshold" = "Full battery display level";
+"settings.battery.fullThresholdDescription" = "On power, the menu bar ring and panel battery icon scale to this level and appear full when reached. On battery, both use the actual charge. Numbers always show the actual percentage.";
 "settings.battery.fullThresholdUseChargeLimit" = "Use the charge limit";
 "settings.battery.fullThresholdSystemUnavailable" = "Couldn't read the current system charge limit. Check it in System Settings → Battery → Charging, in the ⓘ on the right.";
 "settings.battery.fullThresholdOpenSystemSettings" = "Open System Settings";
@@ -315,8 +323,7 @@
 "battery.state.lowPowerMode" = "Low Power Mode";
 "battery.state.connectedToPower" = "Connected to power";
 "battery.state.onBattery" = "On battery";
-"battery.action.openSettings" = "Open System Power Settings";
-"battery.action.openAppBatterySettings" = "Open App Battery Settings";
+"battery.action.openSettings" = "Battery Settings…";
 "battery.lowPowerMode.control" = "Low Power Mode Control";
 "battery.lowPowerMode.controlDescription" = "Adds a switch in the battery details that turns Low Power Mode on or off. Requires a one-time approval in Login Items.";
 "battery.lowPowerMode.requiresApproval" = "Waiting for approval. Open System Settings › General › Login Items and turn on Status Trio under “Allow in the Background”.";
@@ -366,14 +373,14 @@
 "vpn.power.timedOut" = "VPN status was not confirmed. Check again.";
 "wifi.action.requestNameAccess" = "Allow location to show Wi-Fi networks";
 "wifi.action.openLocationSettings" = "Allow location in Settings";
-"wifi.action.openSettings" = "Open Wi-Fi Settings";
+"wifi.action.openSettings" = "Wi-Fi Settings…";
 "wifi.action.switchingHint" = "Choosing a network opens the Wi-Fi pane in System Settings.";
 "wifi.accessibility.withSSID" = "Wi-Fi %@, %@";
 "ethernet.accessibility.connected" = "Ethernet connected";
 "ethernet.title" = "Ethernet";
 "ethernet.subtitle.connected" = "Connected";
 "ethernet.subtitle.constrained" = "Restricted network";
-"ethernet.action.openSettings" = "Open Network Settings";
+"ethernet.action.openSettings" = "Network Settings…";
 "network.action.shareInternet" = "Share Internet…";
 "network.action.shareInternetHelp" = "Opens the Sharing pane, where Internet Sharing can be turned on.";
 "settings.network.panelGroup" = "Panel";
@@ -430,7 +437,7 @@
 "volume.output.collapse" = "Collapse";
 "audioInput.expand" = "Expand";
 "audioInput.collapse" = "Collapse";
-"volume.action.openSettings" = "Open Sound Settings";
+"volume.action.openSettings" = "Sound Settings…";
 "volume.accessibility.label" = "Volume";
 "audioInput.title" = "Microphone";
 "audioInput.inUse" = "In Use";
@@ -446,7 +453,7 @@
 "audioInput.partial" = "Partially muted";
 "audioInput.volumeUnavailable" = "Input volume control is unavailable for this device.";
 "audioInput.muteUnavailable" = "Input mute control is unavailable for this device.";
-"audioInput.openSettings" = "Open Sound Settings";
+"audioInput.openSettings" = "Sound Settings…";
 "audioInput.switchFailed" = "Could not switch input device.";
 "audioInput.volumeFailed" = "Could not change input volume.";
 "audioInput.muteFailed" = "Could not change input mute.";
@@ -472,7 +479,7 @@
 "settings.popup.order.audioInput" = "Audio Input";
 "inputSource.title" = "Input Source";
 "inputSource.empty" = "No keyboard input sources are enabled. Add one in Keyboard settings.";
-"inputSource.openSettings" = "Open Keyboard Settings";
+"inputSource.openSettings" = "Keyboard Settings…";
 "inputSource.switchFailed" = "Couldn’t switch to “%@”. Select it directly or try again.";
 "inputSource.switchUnconfirmed" = "macOS accepted “%@” but still reports another input source. The front app may need focus.";
 "settings.popup.order.inputSource" = "Input Source";
@@ -533,7 +540,7 @@
 "settings.panel.background.style.liquidGlassUnavailable" = "Liquid Glass requires macOS 26 or later.";
 "settings.panel.levelSlider.group" = "Slider Appearance";
 "settings.panel.levelSliderColor" = "Slider Color";
-"settings.panel.levelSliderColor.description" = "Volume, output, brightness and more";
+"settings.panel.levelSliderColor.description" = "Volume, output, microphone and more";
 "settings.panel.levelSliderColor.white" = "White";
 "settings.panel.levelSliderColor.automatic" = "Automatic";
 "settings.panel.levelSliderThickness" = "Match brightness thickness";
@@ -615,7 +622,7 @@
 "bluetooth.devices.title" = "Devices";
 "bluetooth.nearbyBattery.title" = "Nearby";
 "bluetooth.nearbyDevice.fallback" = "Bluetooth device";
-"bluetooth.action.openSettings" = "Open Bluetooth Settings";
+"bluetooth.action.openSettings" = "Bluetooth Settings…";
 "bluetooth.action.requestAuthorization" = "Allow Bluetooth to show device status";
 "bluetooth.refresh" = "Refresh devices";
 "bluetooth.off" = "Bluetooth is off.";
@@ -1084,11 +1091,11 @@
 "airPods.spatialFixed" = "Fixed";
 "airPods.spatialHeadTracked" = "Head Tracked";
 "airpods.retry" = "Retry";
-"settings.popup.order.brightness" = "Brightness";
+"settings.popup.order.brightness" = "Brightness & Lighting";
 "brightness.row.accessibility" = "Brightness for %@, %@";
 "brightness.row.accessibilityUnavailable" = "Brightness for %@, %@";
 "brightness.unavailable" = "Unavailable";
-"brightness.action.openSettings" = "Open Display Settings";
+"brightness.action.openSettings" = "Open Brightness & Lighting settings";
 "brightness.appAbsent" = "Requires BetterDisplay";
 "brightness.noBackend" = "No brightness control";
 "brightness.unresponsive" = "Not responding";
@@ -1783,6 +1790,18 @@
 "settings.quickActions.height.compact" = "Compact";
 "settings.quickActions.height.standard" = "Standard";
 "settings.quickActions.height.loose" = "Loose";
+"signal.sources" = "Signal Sources";
+"signal.home" = "Mi Home";
+"signal.hide" = "Hide when disconnected";
+"signal.highlight" = "Highlight the current source";
+"signal.edit" = "Edit Signal Source";
+"signal.alias" = "Custom name (blank restores input name)";
+"signal.list" = "Inputs";
+"signal.refresh" = "Refresh sources";
+"signal.offline" = "Display disconnected";
+"signal.unknown" = "Current source unconfirmed";
+"signal.failed" = "Switch unconfirmed. Refresh to check.";
+"signal.active" = "Current source";
 "mijia.mijia" = "Devices";
 "mijia.reefPurple" = "Reef purple lamp";
 "mijia.reefWhite" = "Reef white lamp";
@@ -1823,3 +1842,36 @@
 "terminal.ignore" = "Ignore";
 "terminal.restore" = "Restore";
 "terminal.syncError" = "Save unconfirmed. Check the mini connection and refresh devices.";
+"brightness.display.title" = "%@ Brightness";
+"brightness.redmi.name" = "Mi Monitor";
+"brightness.lamp.name" = "Monitor lamp";
+"brightness.lamp.show" = "Show monitor lamp in panel";
+"brightness.lamp.step" = "Scroll wheel step";
+"brightness.lamp.stepvalue" = "%d / 15";
+"battery.detail.source" = "Power Source";
+"battery.detail.ac" = "Power Adapter";
+"battery.detail.layout" = "Detail Page";
+"battery.detail.switch" = "Show Low Power Mode switch";
+"battery.detail.reset" = "Restore Defaults";
+"battery.detail.error" = "Could not confirm Low Power Mode. Check Battery settings.";
+
+"quickActions.personal.showHiddenFiles" = "Hidden Files";
+
+"quickActions.personal.showHiddenFilesHelp" = "Show or hide hidden files in Finder.";
+
+"quickActions.personal.demoMode" = "Presentation";
+
+"quickActions.personal.demoModeHelp" = "Hide desktop icons, auto-hide the Dock and enlarge the pointer. Click again to restore previous settings.";
+
+"quickActions.personal.accessRequired" = "Allow this app in Accessibility to control your Mac.";
+
+"quickActions.personal.presentationFailed" = "Could not verify presentation settings. Check pointer size under Accessibility → Display, desktop icons and Dock auto-hide.";
+"quickActions.personal.switchFailed" = "Could not confirm the change. Check the system state.";
+"quickActions.personal.keyboardLight" = "Keyboard Light";
+"quickActions.personal.keyboardLightHelp" = "Restore the previous keyboard brightness when switched on.";
+"quickActions.personal.cleanKeyboard" = "Clean Keyboard";
+"quickActions.personal.cleanKeyboardHelp" = "Block keystrokes for 60 seconds. Click again to exit early. Some system keys may still work.";
+"quickActions.personal.keyboardFiltered" = "Typing is blocked. Caps Lock and volume keys may still work.";
+"quickActions.personal.keyboardLockFailed" = "Could not filter keystrokes. Check Accessibility access and try again.";
+"quickActions.personal.pointerFactor" = "Presentation Pointer";
+"quickActions.personal.pointerFactorHelp" = "Enlarge relative to the original size, up to 4× standard. Applies next time. Uses the pointer slider in System Settings, which may briefly appear.";

@@ -50,10 +50,11 @@ enum PanelDetailMapper {
             // One row per powered port, named after its accessory, so two
             // cables stay apart even when their flow cards are too small for a
             // label. Only with the split, which is what reads the ports.
+            if battery.isConnectedToPower, powerOptions.includes(.port),
+               let port = powerOptions.showsBreakdown ? details.breakdown?.inputPortType : details.inputPortType {
+                rows.append(row(.batteryDetailsInputPort, value: port, localization: localization))
+            }
             if powerOptions.showsBreakdown, let split = details.breakdown {
-                if battery.isConnectedToPower, let port = split.inputPortType {
-                    rows.append(row(.batteryDetailsInputPort, value: port, localization: localization))
-                }
                 for port in split.usbPorts {
                     let label = usbPortLabel(port, localization: localization)
                     let value = port.watts.formatted(.number.precision(.fractionLength(2))
@@ -356,7 +357,7 @@ enum PanelDetailMapper {
         ).map { linkRow($0, localization: localization) }
         return WiFiPanelState(
             detail: PanelDetailState(
-                title: localization.string(.wifiTitle),
+                title: details.ssid ?? localization.string(.wifiTitle),
                 rows: rows,
                 isLoading: false,
                 errorText: nil,

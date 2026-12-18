@@ -46,12 +46,16 @@ enum WiFiScanWorkerResult: Sendable {
 /// answer instantly and count the scans, which is how the cadence is observable
 /// without sweeping every channel.
 protocol WiFiNetworkScanning: AnyObject {
+    func readCached(completion: @escaping @Sendable (WiFiScanWorkerResult) -> Void)
     func scan(completion: @escaping @Sendable (WiFiScanWorkerResult) -> Void)
     func readBasicDetails(completion: @escaping @Sendable (WiFiScanWorkerResult) -> Void)
     func setPower(_ isOn: Bool, completion: @escaping @Sendable (Bool) -> Void)
 }
 
 extension WiFiNetworkScanning {
+    func readCached(completion: @escaping @Sendable (WiFiScanWorkerResult) -> Void) {
+        readBasicDetails(completion: completion)
+    }
     func readBasicDetails(completion: @escaping @Sendable (WiFiScanWorkerResult) -> Void) {
         completion(.success(WiFiScanPayload(networks: [], details: .unavailable)))
     }
@@ -67,6 +71,10 @@ private final class CoreWLANNetworkWorker: @unchecked Sendable, WiFiNetworkScann
         knownNetworkProvider: any WiFiKnownNetworkProviding = NetworksetupWiFiKnownNetworkProvider()
     ) {
         self.knownNetworkProvider = knownNetworkProvider
+    }
+
+    func readCached(completion: @escaping @Sendable (WiFiScanWorkerResult) -> Void) {
+        queue.async { [self] in completion(scanSynchronously(cached: true)) }
     }
 
     func scan(completion: @escaping @Sendable (WiFiScanWorkerResult) -> Void) {
@@ -97,7 +105,7 @@ private final class CoreWLANNetworkWorker: @unchecked Sendable, WiFiNetworkScann
         }
     }
 
-    private func scanSynchronously(includeIdentity: Bool = true) -> WiFiScanWorkerResult {
+    private func scanSynchronously(includeIdentity: Bool = true, cached: Bool = false) -> WiFiScanWorkerResult {
         guard let interface = CWWiFiClient.shared().interface() else { return .noInterface }
         guard interface.powerOn() else { return .poweredOff }
 
@@ -108,7 +116,7 @@ private final class CoreWLANNetworkWorker: @unchecked Sendable, WiFiNetworkScann
             ))
         }
         do {
-            let rawNetworks = try interface.scanForNetworks(withSSID: nil)
+            let rawNetworks = cached ? (interface.cachedScanResults() ?? []) : try interface.scanForNetworks(withSSID: nil)
             let associatedBSSID = interface.bssid()
             let candidates = rawNetworks.compactMap(projectCandidate)
             let knownSSIDs = interface.interfaceName.map {
@@ -290,11 +298,14 @@ final class WiFiNetworkController: ObservableObject {
         periodicRefreshTask?.cancel()
     }
 
-    func activate(nameAccess: WiFiNameAccess) {
+    private var onDemand = false
+
+    func activate(nameAccess: WiFiNameAccess, onDemand: Bool = false) {
+        self.onDemand = onDemand
         guard !isActive else { refresh(nameAccess: nameAccess); return }
         lastNameAccess = nameAccess
         isActive = true
-        if nameAccess == .authorized { schedulePeriodicRefresh() }
+        if !onDemand && nameAccess == .authorized { schedulePeriodicRefresh() }
         refresh()
     }
     func deactivate() {
@@ -330,7 +341,12 @@ final class WiFiNetworkController: ObservableObject {
             lastScanStartedAt = nil
             periodicRefreshTask?.cancel()
             periodicRefreshTask = nil
-            if isActive, lastNameAccess == .authorized { schedulePeriodicRefresh() }
+            if isActive, !onDemand, lastNameAccess == .authorized { schedulePeriodicRefresh() }
+        }
+        if onDemand {
+            guard permissionChanged || lastScanStartedAt == nil else { return }
+            startScan(cached: true)
+            return
         }
         guard permissionChanged || hasScanElapsed else { return }
         startScan()
@@ -348,12 +364,12 @@ final class WiFiNetworkController: ObservableObject {
         return now().timeIntervalSince(lastScanStartedAt) >= minimumScanInterval
     }
 
-    private func startScan() {
+    private func startScan(cached: Bool = false) {
         guard isActive, state.allowsRefresh else { return }
 
         let request = scanGate.advance()
         lastScanStartedAt = now()
-        state = .scanning
+        if !cached { state = .scanning }
         let completion: @Sendable (WiFiScanWorkerResult) -> Void = { [weak self] result in
             Task { @MainActor [weak self] in
                 guard let self, self.isActive, self.scanGate.accepts(request) else { return }
@@ -361,7 +377,8 @@ final class WiFiNetworkController: ObservableObject {
             }
         }
         if lastNameAccess == .authorized {
-            worker.scan(completion: completion)
+            if cached { worker.readCached(completion: completion) }
+            else { worker.scan(completion: completion) }
         } else {
             worker.readBasicDetails(completion: completion)
         }
@@ -396,7 +413,7 @@ final class WiFiNetworkController: ObservableObject {
                 if self.isActive {
                     if changed {
                         self.state = .ready
-                        self.refreshNow()
+                        self.startScan(cached: self.onDemand)
                     } else {
                         self.state = .failed
                     }

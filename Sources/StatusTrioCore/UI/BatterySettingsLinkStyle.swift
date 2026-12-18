@@ -1,10 +1,6 @@
 import SwiftUI
 
-/// Button style used only by the two "open … settings" actions at the bottom of
-/// the battery details page. The label expands to the full row width so the
-/// blank space to the right of the text is part of the button, and the row
-/// paints its own hover highlight. Other buttons in the app keep their existing
-/// styles.
+/// Full-width settings links shared by panel detail pages.
 struct BatterySettingsLinkButtonStyle: ButtonStyle {
     /// Owned by the row, so hovering one action never highlights the other.
     let isHovered: Bool
@@ -25,8 +21,7 @@ struct BatterySettingsLinkButtonStyle: ButtonStyle {
 
 /// The padded native button supplies the same area for hover and clicks. The
 /// outer negative padding restores the original row height and text position,
-/// allowing adjacent targets to overlap without widening their layout spacing.
-/// The container supplies one shared hover selection for the pair of rows.
+/// keeping the text aligned with the rest of the panel.
 struct BatterySettingsLinkRow: View {
     let title: String
     let isHovered: Bool

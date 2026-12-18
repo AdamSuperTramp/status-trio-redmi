@@ -108,6 +108,8 @@ enum SettingsPreferenceCatalog {
 
     private static var brightnessPreferences: [Preference] {
         [
+            boolean("showsRedmiLamp", \.showsRedmiLamp, default: true),
+            integer("redmiLampWheelStep", \.redmiLampWheelStep, default: 1, range: 1...5),
             boolean(
                 "useBetterDisplayCombinedBrightness",
                 \.useBetterDisplayCombinedBrightness,
@@ -145,8 +147,10 @@ enum SettingsPreferenceCatalog {
                    default: SettingsStore.defaultWifiSymbolScale, range: SettingsStore.wifiSymbolScaleRange),
             enumeration("batteryOnBatteryMarker", \.batteryOnBatteryMarker,
                         default: .percentage, allowed: BatteryTopMarker.onBatteryOptions),
-            enumeration("batteryChargingMarker", \.batteryChargingMarker, default: .bolt),
-            enumeration("batteryConnectedMarker", \.batteryConnectedMarker, default: .plug),
+            integer("batteryPercentageThreshold", \.batteryPercentageThreshold,
+                    default: BatteryIconOptions.defaultPercentageThreshold, range: 1...100),
+            enumeration("batteryChargingMarker", \.batteryChargingMarker, default: .bolt, allowed: BatteryTopMarker.onPowerOptions),
+            enumeration("batteryConnectedMarker", \.batteryConnectedMarker, default: .plug, allowed: BatteryTopMarker.onPowerOptions),
             enumeration("batteryNoBatteryMarker", \.batteryNoBatteryMarker,
                         default: .plug, allowed: BatteryTopMarker.noBatteryOptions),
             boolean("showsMenuBarChargingEffect", \.showsMenuBarChargingEffect, default: true),
@@ -249,6 +253,14 @@ enum SettingsPreferenceCatalog {
 
     private static var panelPreferences: [Preference] {
         [
+            mapped("batteryDetailLayout", \.batteryLayout, default: BatteryDetailLayout(), decode: { value in
+                guard case let .string(text) = value else { return nil }
+                return BatteryDetailLayout(text)
+            }, encode: { .string($0.encoded) }),
+            mapped("panelColumns", \.panelColumns, default: PanelColumns(), decode: { value in
+                guard case let .string(text) = value else { return nil }
+                return PanelColumns(text)
+            }, encode: { .string($0.encoded) }),
             popupOrderPreference,
             enabledSectionsPreference,
             menuBarInstancesPreference,
@@ -256,7 +268,7 @@ enum SettingsPreferenceCatalog {
                     default: SettingsStore.defaultPopupPanelScrollAdjustsVolume),
             boolean("popupPanelScrollWheelAdjustsSliders", \.popupPanelScrollWheelAdjustsSliders,
                     default: SettingsStore.defaultPopupPanelScrollWheelAdjustsSliders),
-            boolean("returnsToSummaryOnOpen", \.returnsToSummaryOnOpen, default: false),
+            boolean("returnsToSummaryOnOpen", \.returnsToSummaryOnOpen, default: true),
             enumeration("quickActionColumns", \.quickActionColumns, default: .four),
             enumeration("quickActionTileHeight", \.quickActionTileHeight, default: .standard),
             boolean("showsPanelDetailsAlongside", \.showsPanelDetailsAlongside, default: false),
@@ -662,8 +674,11 @@ enum SettingsPreferenceCatalog {
                   seen.insert(section).inserted else { return nil }
             result.append(section)
         }
-        // Profiles exported before the optional Mi Home section.
-        if requiresFullOrder, seen == Set(PopupSection.allCases).subtracting([.mijia]) { return result + [.mijia] }
+        // Profiles exported before the optional device sections.
+        let missing = Set(PopupSection.allCases).subtracting(seen)
+        if requiresFullOrder, missing == [.signalSources] || missing == [.signalSources, .mijia] {
+            return SettingsStore.sanitizedPopupSectionOrder(result.map(\.rawValue))
+        }
         if requiresFullOrder, seen != Set(PopupSection.allCases) { return nil }
         return result
     }

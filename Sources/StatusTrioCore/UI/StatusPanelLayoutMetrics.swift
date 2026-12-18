@@ -25,16 +25,27 @@ final class StatusPanelLayoutMetrics: ObservableObject {
     /// The tallest the panel content may become, in points. `nil` before the
     /// first placement, which leaves the content unconstrained.
     @Published private(set) var maximumPanelHeight: CGFloat?
-    private(set) var contentHeight: CGFloat?
+    // Keep the uncapped measurement across screen changes, even if the row
+    // count changed while the panel was already scrolling.
+    private var naturalHeight: CGFloat?
+    var contentHeight: CGFloat? {
+        naturalHeight.map { min($0, maximumPanelHeight ?? .infinity) }
+    }
     @Published private(set) var fillsWindow = false
     private var contentMeasurementID: UUID?
     private var onContentHeightChange: ((CGFloat) -> Void)?
 
     func measure(contentHeight: CGFloat, from measurementID: UUID? = nil) {
         guard measurementID == contentMeasurementID else { return }
-        guard contentHeight > 0, contentHeight.isFinite, self.contentHeight != contentHeight else { return }
-        self.contentHeight = contentHeight
-        onContentHeightChange?(contentHeight)
+        guard contentHeight > 0, contentHeight.isFinite, naturalHeight != contentHeight else { return }
+        let previous = self.contentHeight
+        naturalHeight = contentHeight
+        notifyIfChanged(previous)
+    }
+
+    private func notifyIfChanged(_ previous: CGFloat?) {
+        guard let height = contentHeight, height != previous else { return }
+        onContentHeightChange?(height)
     }
 
     /// Only a real panel supplies a finite viewport. Standalone Settings and
@@ -43,7 +54,7 @@ final class StatusPanelLayoutMetrics: ObservableObject {
         measurementID: UUID? = nil,
         onContentHeightChange: @escaping (CGFloat) -> Void
     ) {
-        contentHeight = nil
+        naturalHeight = nil
         contentMeasurementID = measurementID
         self.onContentHeightChange = onContentHeightChange
         fillsWindow = true
@@ -51,7 +62,9 @@ final class StatusPanelLayoutMetrics: ObservableObject {
 
     func update(maximumPanelHeight: CGFloat?) {
         guard self.maximumPanelHeight != maximumPanelHeight else { return }
+        let previous = contentHeight
         self.maximumPanelHeight = maximumPanelHeight
+        notifyIfChanged(previous)
     }
 }
 

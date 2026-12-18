@@ -166,7 +166,6 @@ final class StatusPanelContentResizeTests: VisibleUITestCase {
                     requestWiFiNameAccess: {},
                     requestBluetoothAuthorization: {},
                     openBatterySettings: {},
-                    openAppBatterySettings: {},
                     openWiFiSettings: {},
                     openNetworkSettings: {},
                     openSharingSettings: {},

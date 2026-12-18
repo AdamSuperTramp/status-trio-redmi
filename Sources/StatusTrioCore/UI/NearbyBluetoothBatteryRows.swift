@@ -31,14 +31,15 @@ struct NearbyBluetoothBatteryRows: View {
                         .accessibilityHidden(true)
 
                     Text(row.title)
-                        .font(.body)
+                        .panelText(.name)
+                        .help(row.title)
                         .lineLimit(1)
                         .truncationMode(.tail)
 
                     Spacer(minLength: 8)
 
                     Text(row.batteryText ?? "")
-                        .font(.caption.monospacedDigit())
+                        .panelText(.value)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .accessibilityHidden(true)

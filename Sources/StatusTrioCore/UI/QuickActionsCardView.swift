@@ -17,6 +17,8 @@ struct QuickActionsCardView: View {
     @ObservedObject var lowPowerMode: LowPowerModeController
     @ObservedObject var highPowerMode: HighPowerModeController
     @ObservedObject var appearance: SystemAppearanceController
+    @Environment(\.statusPanelVisibility) private var panelVisibility
+    @State private var panelVisible = false
     @ObservedObject var nightShift: NightShiftController
     @ObservedObject var sessionActions: SessionActionController
     @ObservedObject var personal = PersonalActions.shared
@@ -60,7 +62,16 @@ struct QuickActionsCardView: View {
             // System appearance and Night Shift can change outside the app
             // (schedule, Control Center); re-read when the panel opens.
             appearance.refresh()
-            nightShift.refresh()
+            personal.refresh(actions)
+        }
+        .onReceive(panelVisibility) { visible in
+            guard visible != panelVisible else { return }
+            panelVisible = visible
+            nightShift.refreshIfVisible(visible, actions: actions)
+        }
+        .onChange(of: actions) { updated in
+            personal.refresh(updated)
+            nightShift.refreshIfVisible(panelVisible, actions: updated)
         }
     }
 
@@ -155,14 +166,14 @@ struct QuickActionsCardView: View {
             sessionActions.lockScreen()
         case .screenSaver:
             sessionActions.startScreenSaver()
-        case .cleanScreen:
+        case .cleanScreen, .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard:
             personal.toggle(action, localization: localization)
         }
     }
 
     private func toggleLowPower() {
-        if lowPowerMode.isLowPowerMode {
-            lowPowerMode.setLowPowerMode(false)
+        if lowPowerMode.isLowPowerMode || !actions.contains(.highPowerMode) {
+            lowPowerMode.setLowPowerMode(!lowPowerMode.isLowPowerMode)
             return
         }
         // Suppress the mode being replaced, never the one being switched on.
@@ -204,6 +215,9 @@ struct QuickActionsCardView: View {
         if let message = personal.message {
             return (localization.string(message), .secondary)
         }
+        if actions.contains(.lowPowerMode), lowPowerMode.lastError != nil {
+            return (PanelLowPowerRefresh.errorText(localization), .red)
+        }
         if let error = control.lastError {
             return (
                 String(
@@ -213,6 +227,9 @@ struct QuickActionsCardView: View {
                 ),
                 .red
             )
+        }
+        if personal.isOn(.cleanKeyboard) {
+            return (localization.string(.personalKeyboardFiltered), .secondary)
         }
         if let notice = control.notice {
             return (localization.string(notice.localizationKey), .secondary)
@@ -236,20 +253,17 @@ private struct QuickActionTileView: View {
     let onActivate: () -> Void
 
     @EnvironmentObject private var localization: Localization
-    @Environment(\.colorScheme) private var colorScheme
 
-    /// The wash used for the "on" state. Most actions carry a semantic colour;
-    /// the appearance action is the exception. It describes light/dark itself,
-    /// so a coloured wash — the old indigo especially — fights the theme being
-    /// switched and muddies the glass. It gets a neutral contrast wash instead:
-    /// bright on a dark panel, dark on a light one.
-    private var effectiveTint: Color {
-        guard presentation.action == .appearanceMode else { return tint }
-        return colorScheme == .dark ? Color(white: 0.92) : Color(white: 0.12)
+    private var activeFill: Color? {
+        switch presentation.action {
+        case .appearanceMode: Color(red: 0.27, green: 0.23, blue: 0.76)
+        case .showHiddenFiles: Color(red: 0.72, green: 0.29, blue: 0.04)
+        default: nil
+        }
     }
 
     var body: some View {
-        ActionTile(presentation: presentation, effectiveTint: effectiveTint,
+        ActionTile(presentation: presentation, effectiveTint: tint, activeFill: activeFill,
                    isCompact: isCompact, onActivate: onActivate)
         .contextMenu {
             if presentation.action.isTimed {
@@ -299,11 +313,6 @@ extension QuickActionID {
     /// The action's semantic colour. Gold = display, teal = whole system,
     /// blue = lid, green = low power, blue = high power, indigo = appearance,
     /// amber = Night Shift, teal = lock screen, purple = screen saver.
-    ///
-    /// The panel tile draws the appearance action with a neutral contrast wash
-    /// instead (see `QuickActionTileView.effectiveTint`); its indigo is kept for
-    /// the Settings list, where the colour identifies the row rather than
-    /// describing the theme being switched.
     var tintColor: Color {
         switch self {
         case .keepScreenAwake: Color(red: 1.0, green: 0.745, blue: 0.27)
@@ -316,6 +325,10 @@ extension QuickActionID {
         case .lockScreen: .teal
         case .screenSaver: .purple
         case .cleanScreen: .teal
+        case .showHiddenFiles: .orange
+        case .demoMode: .indigo
+        case .keyboardLight: .yellow
+        case .cleanKeyboard: .teal
         }
     }
 }
@@ -342,47 +355,50 @@ extension QuickActionTilePresentation: ActionTileContent {
 struct ActionTile<Content: ActionTileContent>: View {
     let presentation: Content
     let effectiveTint: Color
+    var activeFill: Color? = nil
+    private var strongFill: Bool { presentation.isOn && activeFill != nil }
     let isCompact: Bool
     let onActivate: () -> Void
     @Environment(\.panelCardSurfaceStyle) private var cardStyle
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var localization: Localization
+
+    private var showStatus: Bool {
+        presentation.isApplying || presentation.blocked
+            || presentation.subtitle == localization.string(.quickActionsTileError)
+    }
 
     /// Compact metrics for the five-column square. The four-column tile keeps
     /// the shipped sizes that match a hardware ring card.
     private var tileCornerRadius: CGFloat { isCompact ? 9 : 11 }
-    private var iconSize: CGFloat { isCompact ? 13 : 16 }
-    private var iconHeight: CGFloat { isCompact ? 14 : 19 }
+    private var iconSize: CGFloat { showStatus ? 13 : (isCompact ? 15 : 18) }
+    private var iconHeight: CGFloat { showStatus ? 14 : (isCompact ? 17 : 21) }
     private var titleSize: CGFloat { isCompact ? 9 : 10 }
     private var subtitleSize: CGFloat { isCompact ? 8 : 8.5 }
-    private var contentSpacing: CGFloat { isCompact ? 1 : 3 }
+    private var contentSpacing: CGFloat { isCompact || showStatus ? 1 : 3 }
     private var contentHorizontalPadding: CGFloat { isCompact ? 3 : 4 }
-    private var contentVerticalPadding: CGFloat { isCompact ? 3 : 5 }
+    private var contentVerticalPadding: CGFloat { showStatus ? 1 : (isCompact ? 3 : 5) }
 
     var body: some View {
         Button(action: onActivate) {
-            // `.plain` sizes its hit region to the label's drawn content, so a
-            // Spacer-heavy square would only react on the icon and text. Fill
-            // the proposed square and declare a rectangle shape so the whole
-            // tile is clickable and right-clickable.
             content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
+                .background { tileBackground }
+                .clipShape(RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(presentation.isOn ? 0.14 : 0.08), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
+                        .fill(Color.primary.opacity(isHovering && presentation.isEnabled ? 0.075 : 0))
+                        .allowsHitTesting(false)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous))
         }
-        .buttonStyle(.plain)
-        // Incomplete rows keep the configured tile width.
-        .background { tileBackground }
-        .clipShape(RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
-                .strokeBorder(Color.primary.opacity(presentation.isOn ? 0.14 : 0.08), lineWidth: 1)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
-                .fill(Color.white.opacity(isHovering && presentation.isEnabled ? 0.06 : 0))
-                .allowsHitTesting(false)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous))
+        .buttonStyle(PanelPressStyle())
         .disabled(!presentation.isEnabled)
         .onHover { isHovering = $0 }
         .opacity(presentation.isEnabled ? 1 : 0.65)
@@ -398,21 +414,25 @@ struct ActionTile<Content: ActionTileContent>: View {
 
             Image(systemName: presentation.symbol)
                 .font(.system(size: iconSize, weight: .semibold))
-                .foregroundStyle(presentation.isOn ? effectiveTint : Color.secondary)
+                .foregroundStyle(strongFill ? Color.white : (presentation.isOn ? effectiveTint : Color.secondary))
                 .frame(height: iconHeight)
+                .scaleEffect(isHovering && presentation.isEnabled && !reduceMotion ? 1.08 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovering)
 
             Text(presentation.shortTitle)
                 .font(.system(size: titleSize, weight: .semibold))
-                .foregroundStyle(presentation.isOn ? Color.primary : Color.secondary)
+                .foregroundStyle(strongFill ? Color.white : (presentation.isOn ? Color.primary : Color.secondary))
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
                 .multilineTextAlignment(.center)
 
-            Text(presentation.subtitle)
-                .font(.system(size: subtitleSize))
-                .foregroundStyle(subtitleColor)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            if showStatus {
+                Text(presentation.subtitle)
+                    .font(.system(size: subtitleSize))
+                    .foregroundStyle(subtitleColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
 
             Spacer(minLength: 0)
         }
@@ -434,6 +454,15 @@ struct ActionTile<Content: ActionTileContent>: View {
     /// a quiet material wash, or the opaque adaptive base.
     @ViewBuilder
     private var tileBackground: some View {
+        if presentation.isOn, let activeFill {
+            activeFill
+        } else {
+            standardBackground
+        }
+    }
+
+    @ViewBuilder
+    private var standardBackground: some View {
         switch cardStyle {
         case .glass:
             if #available(macOS 26.0, *), PanelCardSurfaceExperiment.useNative {

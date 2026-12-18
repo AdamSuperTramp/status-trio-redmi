@@ -1,17 +1,30 @@
 import Foundation
 
+extension DisplayBrightness {
+    var isPairedRedmi: Bool {
+        !isBuiltin && name == "Mi Monitor" && id == RedmiVolumeReader.uid
+    }
+
+    @MainActor
+    func panelName(_ localization: Localization) -> String {
+        if isBuiltin { return "MacBook Air" }
+        return isPairedRedmi ? localization.string(.redmiMonitorName) : name
+    }
+}
+
 /// Projects a `BrightnessStatus` into panel-ready rows.
 @MainActor
 enum BrightnessPanelMapper {
     static func map(
         _ status: BrightnessStatus,
         localization: Localization,
-        hiddenDisplayIDs: Set<String> = []
+        hiddenDisplayIDs: Set<String> = [],
+        showsLamp: Bool = false
     ) -> BrightnessPanelState {
         let rows = status.displays
             .filter { !hiddenDisplayIDs.contains($0.id) }
             .map { display in
-            let name = display.isBuiltin ? "MacBook Air" : display.name
+            let name = display.panelName(localization)
             let percentageText = display.scalar.map(percentText) ?? ""
             let unavailableText = display.canAdjust
                 ? nil
@@ -45,7 +58,8 @@ enum BrightnessPanelMapper {
         }
         return BrightnessPanelState(
             rows: rows,
-            transitionGeneration: status.transitionGeneration
+            transitionGeneration: status.transitionGeneration,
+            showsLamp: showsLamp && status.displays.contains(where: { $0.isPairedRedmi })
         )
     }
 

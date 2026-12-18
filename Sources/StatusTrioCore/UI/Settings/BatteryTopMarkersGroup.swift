@@ -41,6 +41,33 @@ struct BatteryTopMarkersGroup: View {
                 options: BatteryTopMarker.onBatteryOptions
             )
 
+            if store.batteryOnBatteryMarker == .belowThreshold {
+                SettingsDivider()
+                SettingsRow(
+                    title: localization.string(.settingsBatteryPercentageThreshold),
+                    leading: { SettingsIcon(symbol: "battery.25", tint: .green) },
+                    trailing: {
+                        HStack(spacing: 8) {
+                            Slider(
+                                value: Binding(
+                                    get: { Double(store.batteryPercentageThreshold) },
+                                    set: { store.batteryPercentageThreshold = Int($0.rounded()) }
+                                ),
+                                in: 1...100
+                            )
+                            .frame(width: 130)
+                            .controlSize(.small)
+                            .accessibilityLabel(localization.string(.settingsBatteryPercentageThreshold))
+                            .accessibilityValue("\(store.batteryPercentageThreshold)%")
+                            Text("\(store.batteryPercentageThreshold)%")
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, alignment: .trailing)
+                        }
+                    }
+                )
+            }
+
             SettingsDivider()
 
             markerRow(
@@ -94,6 +121,8 @@ struct BatteryTopMarkersGroup: View {
         switch marker {
         case .percentage:
             localization.string(.settingsBatteryConnectedIndicatorPercentage)
+        case .belowThreshold:
+            localization.string(.settingsBatteryMarkerBelowThreshold)
         case .bolt:
             localization.string(.settingsBatteryConnectedIndicatorBolt)
         case .plug:

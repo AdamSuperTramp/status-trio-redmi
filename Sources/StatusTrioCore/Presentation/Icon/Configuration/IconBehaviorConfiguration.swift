@@ -157,6 +157,7 @@ struct BatteryMarkerBehavior: Codable, Equatable, Sendable {
     var charging: BatteryTopMarker
     var connected: BatteryTopMarker
     var noBattery: BatteryTopMarker
+    var percentageThreshold: Int? = nil
 
     static let classic = Self(
         onBattery: .percentage,

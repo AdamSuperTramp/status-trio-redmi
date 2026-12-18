@@ -1,24 +1,24 @@
 import SwiftUI
 
 struct VPNStatusView: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
+    @Environment(\.pairedSection) private var paired
     let state: PanelSummaryState
     var onSetPower: (Bool) -> Void = { _ in }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: paired ? 3 : 10) {
             PanelSymbolView(source: state.symbol)
                 .foregroundStyle(state.tint.color(caution: .orange))
-                .frame(width: 24, height: 24)
+                .frame(width: paired ? 16 : 24, height: 24)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(state.title)
-                    .font(.headline.weight(panelBoldText ? .semibold : .regular))
+                    .panelText(.name)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Text(state.subtitle)
-                    .font(.caption)
+                    .panelText(.note)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -30,7 +30,7 @@ struct VPNStatusView: View {
                 }
             }
 
-            Spacer()
+            Spacer(minLength: paired ? 0 : 8)
 
             if let power = state.vpnPower {
                 powerButton(power)
@@ -47,7 +47,7 @@ struct VPNStatusView: View {
         } label: {
             PanelActionGlyph(systemName: "power", size: PanelSummaryActionMetrics.actionSlot)
         }
-        .buttonStyle(.plain)
+        .panelGlyphFeedback()
         .foregroundStyle(power.isOn ? Color.accentColor : Color.secondary)
         .disabled(!power.canSetPower || power.isChanging)
         .help(power.isChanging

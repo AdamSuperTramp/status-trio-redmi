@@ -68,6 +68,7 @@ final class StatusPanelRouteTests: XCTestCase {
 
     func testBatteryRouteSurvivesReleasedContentWithoutKeepingCollectionActive() {
         let fixture = PanelStoreFixture()
+        fixture.settings.restoresPanelDetailsOnOpen = true
         let actions = StatusPanelActions(store: fixture.store, settings: fixture.settings)
         let panel = fixture.makePanel(actions: actions)
         panel.start()
@@ -102,6 +103,7 @@ final class StatusPanelRouteTests: XCTestCase {
 
     func testWiFiDisclosureStateSurvivesReleaseAndReopensTheWiFiPage() {
         let fixture = PanelStoreFixture()
+        fixture.settings.restoresPanelDetailsOnOpen = true
         let actions = StatusPanelActions(store: fixture.store, settings: fixture.settings)
         let panel = fixture.makePanel(actions: actions)
         panel.start()

@@ -145,6 +145,7 @@ struct LinkDetailsList: View {
     private func row(_ row: LinkDetailRow) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(localization.string(row.label))
+                .panelText(.note)
                 .foregroundStyle(.secondary)
             Spacer()
             if row.isCopyable, let value = row.value, !value.isEmpty {
@@ -152,11 +153,13 @@ struct LinkDetailsList: View {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(value, forType: .string)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PanelRowStyle())
+                .panelText(.value)
                 .textSelection(.enabled)
                 .accessibilityLabel("\(localization.string(row.label)): \(value)")
             } else {
                 Text(row.value?.isEmpty == false ? row.value! : localization.string(.networkDetailUnavailable))
+                    .panelText(.value)
                     .multilineTextAlignment(.trailing)
                     .textSelection(.enabled)
             }

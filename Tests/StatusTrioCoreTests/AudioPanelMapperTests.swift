@@ -4,6 +4,30 @@ import XCTest
 
 @MainActor
 final class AudioPanelMapperTests: XCTestCase {
+    func testRedmiRowUsesOnlyConfirmedVolumeWhenInactive() {
+        let suite = "RedmiVolume." + UUID().uuidString
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let memory = RedmiVolumeMemory(defaults: UserDefaults(suiteName: suite)!)
+        func text(_ uid: String = RedmiVolumeReader.uid, current: Bool = false,
+                  volume: Double? = nil, preview: Bool = false) -> String? {
+            let device = AudioOutputDevice(id: 99, name: "Mi Monitor", uid: uid, isCurrent: current, volume: volume)
+            return AudioPanelMapper.outputVolumeText(
+                device, isPreview: preview, locale: Locale(identifier: "en_US"),
+                memory: RedmiVolumeMemory(defaults: UserDefaults(suiteName: suite)!)
+            )
+        }
+        XCTAssertEqual(text(), "—")
+        memory.save(0)
+        XCTAssertEqual(text(), "0%")
+        memory.save(0.24)
+        memory.save(.nan)
+        XCTAssertEqual(text(volume: 1), "24%")
+        XCTAssertEqual(text(current: true), "24%")
+        XCTAssertEqual(text(current: true, volume: 0.52), "52%")
+        XCTAssertNil(text("other"))
+        XCTAssertNil(text(preview: true))
+    }
+
     func testInputRowsKeepStableIdentityAndDisambiguateDuplicateNames() {
         let localization = makeLocalization(.english)
         let first = AudioInputDevice(id: AudioDeviceID(1), uid: "first", name: "Studio Mic")

@@ -123,16 +123,30 @@ final class TerminalStore: ObservableObject {
     }
     private var invalidFile = false
     private let file: URL
+    private let now: () -> ContinuousClock.Instant
+    private var lastRead: [String: ContinuousClock.Instant] = [:]
     private let run: @Sendable ([String]) async -> Data?
     @Published private(set) var items: [TerminalDevice] = []
     @Published private(set) var inventory: [DiscoveredDevice]?
     @Published private(set) var states: [String: Bool] = [:]
-    @Published private(set) var reading = false
+    @Published private(set) var reading: Set<String> = []
     @Published private(set) var discovering = false
-    @Published private(set) var writing: String?
-    @Published private(set) var uncertain: String?
+    @Published private(set) var writing: [String: String] = [:]
+    @Published private(set) var uncertain: Set<String> = []
     @Published private(set) var failed = false
-    var busy: Bool { reading || discovering || writing != nil }
+    private var pendingNames: [String: String]?
+    var busy: Bool { !reading.isEmpty || discovering || !writing.isEmpty }
+
+    func busy(_ did: String) -> Bool {
+        discovering || reading.contains(did) || writing[did] != nil
+    }
+
+    private func applyNamesWhenIdle() {
+        guard !busy, let names = pendingNames else { return }
+        pendingNames = nil
+        applyNames(names)
+    }
+
     var visible: [TerminalDevice] { items.filter(\.enabled) }
 
     static var directory: URL {
@@ -140,9 +154,11 @@ final class TerminalStore: ObservableObject {
     }
 
     init(directory: URL = TerminalStore.directory, defaults: UserDefaults = .standard,
+         now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
          run: @escaping @Sendable ([String]) async -> Data? = { await StripClient.run($0) }) {
         self.defaults = defaults
         ignored = Set(defaults.stringArray(forKey: "ignoredTerminalIDs") ?? [])
+        self.now = now
         self.run = run
         file = directory.appendingPathComponent("terminal-devices.json")
         if FileManager.default.fileExists(atPath: file.path) {
@@ -180,6 +196,14 @@ final class TerminalStore: ObservableObject {
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(list).write(to: file, options: .atomic)
+            // Alias and appearance edits do not change the physical endpoints.
+            let previous = Dictionary(uniqueKeysWithValues: visible.filter(\.available).map { ($0.id, $0.model ?? StripClient.model) })
+            let next = Dictionary(uniqueKeysWithValues: list.filter { $0.enabled && $0.available }.map { ($0.id, $0.model ?? StripClient.model) })
+            if previous != next {
+                lastRead.removeAll()
+                uncertain.removeAll()
+                states = [:]
+            }
             items = list
             failed = false
         } catch { failed = true }
@@ -281,36 +305,72 @@ final class TerminalStore: ObservableObject {
         })
     }
 
-    func refresh() async {
-        guard !busy else { return }
-        reading = true
-        var names: [String: String]?
-        defer { reading = false; if let names { applyNames(names) } }
-        states = [:]
-        let groups = Dictionary(grouping: visible.filter(\.available), by: \.did)
-        for (did, group) in groups {
-            guard let data = await run(["status", did]), let values = StripClient.decode(data, expected: group.first?.model ?? StripClient.model) else { continue }
-            names = (try? JSONDecoder().decode(Shared.self, from: data))?.aliases ?? names
-            for device in group {
-                states[device.id] = values[device.outlet]
-                if uncertain == device.id { uncertain = nil }
+    /// Replace all visible channels of one physical device, including on failure.
+    private func acceptStatus(_ data: Data?, for did: String) {
+        let devices = visible.filter { $0.available && $0.did == did }
+        var updated = states
+        lastRead[did] = nil
+        for device in devices { updated[device.id] = nil }
+        if let data, let first = devices.first,
+           devices.allSatisfy({ ($0.model ?? StripClient.model) == (first.model ?? StripClient.model) }),
+           let values = StripClient.decode(data, expected: first.model ?? StripClient.model) {
+            for device in devices {
+                updated[device.id] = values[device.outlet]
+                if uncertain.contains(device.id) { uncertain.remove(device.id) }
+            }
+            lastRead[did] = now()
+        }
+        if updated != states { states = updated }
+    }
+
+    func refresh(reuseRecent: Bool = false, only did: String? = nil) async {
+        guard !discovering else { return }
+        let instant = now()
+        let ids = Set(visible.filter { device in
+            guard device.available, did == nil || device.did == did, !busy(device.did) else { return false }
+            guard reuseRecent, states[device.id] != nil, let read = lastRead[device.did] else { return true }
+            return read.duration(to: instant) >= .seconds(5)
+        }.map(\.did))
+        guard !ids.isEmpty else { return }
+        reading.formUnion(ids)
+        defer { applyNamesWhenIdle() }
+        var queue = ids.makeIterator()
+        let request = run
+        await withTaskGroup(of: (String, Data?).self) { tasks in
+            for _ in 0..<2 {
+                if let id = queue.next() { tasks.addTask { (id, await request(["status", id])) } }
+            }
+            for await (did, data) in tasks {
+                if let id = queue.next() { tasks.addTask { (id, await request(["status", id])) } }
+                acceptStatus(data, for: did)
+                if lastRead[did] != nil, let data {
+                    pendingNames = (try? JSONDecoder().decode(Shared.self, from: data))?.aliases ?? pendingNames
+                }
+                reading.remove(did)
             }
         }
     }
 
     func switchPower(_ item: TerminalDevice, to desired: Bool, confirmed: Bool = false) async {
-        guard !busy, visible.contains(item), item.available, states[item.id] == !desired,
+        guard !busy(item.did), visible.contains(item), item.available, states[item.id] == !desired,
               !item.confirm || confirmed else { return }
-        writing = item.id
-        defer { writing = nil }
-        var args = ["set", item.did, item.outlet.rawValue, desired ? "on" : "off"]
-        if item.outlet == .plug, let model = item.model { args.append(model) }
-        if let data = await run(args),
-           StripClient.confirmed(data, outlet: item.outlet, desired: desired) {
-            states[item.id] = desired
-        } else {
-            states[item.id] = nil
-            uncertain = item.id
+        writing[item.did] = item.id
+        defer {
+            writing[item.did] = nil
+            applyNamesWhenIdle()
         }
+        // The mini checks live state and verifies the result in one invocation.
+        // Never fall back to an unchecked write after a timeout or protocol error.
+        guard !Task.isCancelled else { return }
+        var args = ["checked-set", item.did, item.outlet.rawValue, desired ? "on" : "off"]
+        if item.outlet == .plug, let model = item.model { args.append(model) }
+        let result = await run(args)
+        if let result, StripClient.confirmed(result, outlet: item.outlet, desired: desired) {
+            acceptStatus(result, for: item.did)
+            if states[item.id] == desired { return }
+        }
+        states[item.id] = nil
+        lastRead[item.did] = nil
+        uncertain.insert(item.id)
     }
 }

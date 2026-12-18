@@ -114,7 +114,9 @@ extension SettingsStore {
             onBattery: battery.onBatteryMarker,
             charging: battery.chargingMarker,
             connected: battery.connectedMarker,
-            noBattery: battery.noBatteryMarker
+            noBattery: battery.noBatteryMarker,
+            percentageThreshold: battery.percentageThreshold == BatteryIconOptions.defaultPercentageThreshold
+                ? nil : battery.percentageThreshold
         )
         configuration.behaviors.splitGapProgress = battery.splitGapProgress
         configuration.behaviors.networkCenter = NetworkCenterBehavior(
@@ -305,6 +307,7 @@ extension SettingsStore {
         let behaviors = configuration.behaviors
         let appearance = configuration.appearance
 
+        batteryPercentageThreshold = behaviors.batteryMarkers.percentageThreshold ?? BatteryIconOptions.defaultPercentageThreshold
         batteryOnBatteryMarker = behaviors.batteryMarkers.onBattery
         batteryChargingMarker = behaviors.batteryMarkers.charging
         batteryConnectedMarker = behaviors.batteryMarkers.connected

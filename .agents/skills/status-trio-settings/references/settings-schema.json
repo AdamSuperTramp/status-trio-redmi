@@ -400,6 +400,26 @@
         "externalWrite" : false,
         "requiresConfirmation" : false,
         "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "低电量开关可见性与电池参数顺序。首项 on/off，后续 + 显示、- 隐藏，以逗号分隔。",
+      "id" : "battery.detail.layout",
+      "provider" : "core",
+      "storageKey" : "batteryDetailLayout",
+      "title" : "电池详情页显示",
+      "type" : "string",
+      "uiPath" : "设置 › 电池 › 详情页显示"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
         "transferable" : true,
         "uiAccessible" : true
       },
@@ -586,18 +606,13 @@
       "options" : [
         {
           "id" : "percentage",
-          "title" : "百分比",
+          "title" : "电量数字",
           "value" : "percentage"
         },
         {
-          "id" : "bolt",
-          "title" : "闪电",
-          "value" : "bolt"
-        },
-        {
-          "id" : "plug",
-          "title" : "插头",
-          "value" : "plug"
+          "id" : "belowThreshold",
+          "title" : "低于指定电量时显示",
+          "value" : "belowThreshold"
         },
         {
           "id" : "hidden",
@@ -610,6 +625,31 @@
       "title" : "使用电池时标记",
       "type" : "enumeration",
       "uiPath" : "设置 › 电池 › 标记 › 使用电池"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "使用电池并选择低于指定电量时显示时，仅在电量低于此值时显示数字。",
+      "id" : "battery.marker.percentageThreshold",
+      "provider" : "core",
+      "range" : {
+        "max" : 100,
+        "min" : 1
+      },
+      "storageKey" : "batteryPercentageThreshold",
+      "title" : "电量数字显示阈值",
+      "type" : "number",
+      "uiPath" : "设置 › 图标与菜单栏 › 顶部圆弧 › 使用电池",
+      "unit" : "%"
     },
     {
       "accessPolicy" : {
@@ -837,17 +877,17 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "description" : "电池达到该百分比时视为满电（仅用于显示，不等于系统充电上限）。",
+      "description" : "接电时圆环和面板电池图标按此值计算填充比例，电量数字始终显示实际值。",
       "id" : "battery.thresholds.full",
       "provider" : "core",
       "range" : {
         "max" : 100,
-        "min" : 0
+        "min" : 50
       },
       "storageKey" : "batteryFullThreshold",
-      "title" : "满电阈值",
+      "title" : "电量满格基准",
       "type" : "number",
-      "uiPath" : "设置 › 电池 › 满电阈值",
+      "uiPath" : "设置 › 图标与菜单栏 › 顶部圆弧 › 电量满格基准",
       "unit" : "%"
     },
     {
@@ -1207,13 +1247,13 @@
         "uiAccessible" : true
       },
       "category" : "brightness",
-      "description" : "使用 BetterDisplay 的合并亮度控制。仅在检测到 BetterDisplay 时可见。",
+      "description" : "保留已有 BetterDisplay 组合亮度配置，亮度与灯光页不再提供此开关。",
       "id" : "brightness.betterDisplay.combined",
       "provider" : "core",
       "storageKey" : "useBetterDisplayCombinedBrightness",
       "title" : "BetterDisplay 合并亮度",
       "type" : "boolean",
-      "uiPath" : "设置 › 亮度 › BetterDisplay",
+      "uiPath" : "兼容设置（无界面入口）",
       "visibleWhen" : {
         "capability" : "integration.betterDisplay",
         "type" : "capability"
@@ -1236,7 +1276,51 @@
       "storageKey" : "hiddenBrightnessDisplayIDs",
       "title" : "隐藏的显示器",
       "type" : "set",
-      "uiPath" : "设置 › 亮度 › 隐藏显示器"
+      "uiPath" : "设置 › 亮度与灯光 › 已连接的显示器"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "brightness",
+      "description" : "连接米家显示器时独立显示屏下灯控制。",
+      "id" : "brightness.lamp.show",
+      "provider" : "core",
+      "storageKey" : "showsRedmiLamp",
+      "title" : "显示屏下灯",
+      "type" : "boolean",
+      "uiPath" : "设置 › 亮度与灯光 › 屏下灯"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "brightness",
+      "description" : "每格滚轮调节的屏下灯档数，默认 1 档。",
+      "id" : "brightness.lamp.wheelStep",
+      "provider" : "core",
+      "range" : {
+        "max" : 5,
+        "min" : 1
+      },
+      "storageKey" : "redmiLampWheelStep",
+      "title" : "屏下灯滚轮步长",
+      "type" : "number",
+      "uiPath" : "设置 › 亮度与灯光 › 屏下灯"
     },
     {
       "accessPolicy" : {
@@ -4134,6 +4218,25 @@
       "title" : "悬停展开状态面板",
       "type" : "boolean",
       "uiPath" : "设置 › 状态面板 › 悬停展开"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "panel",
+      "description" : "并排显示的模块及左列宽度百分比。",
+      "id" : "panel.columns",
+      "storageKey" : "panelColumns",
+      "title" : "面板双列布局",
+      "type" : "string",
+      "uiPath" : "设置 › 状态面板 › 模块布局"
     },
     {
       "accessPolicy" : {

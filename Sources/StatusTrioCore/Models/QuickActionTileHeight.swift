@@ -3,10 +3,7 @@ import Foundation
 /// How tall one quick-action tile is, independent of how many share a row.
 ///
 /// The panel width is fixed, so the columns alone decide the tile width; this
-/// setting decides the height for every column count. The three presets keep
-/// the heights the grid used to derive from the column count: `compact` matches
-/// the old five-per-row square, `loose` the old four-per-row square, and
-/// `standard` sits between them.
+/// setting decides the height for every column count.
 enum QuickActionTileHeight: String, CaseIterable, Identifiable, Sendable {
     case compact
     case standard
@@ -17,9 +14,9 @@ enum QuickActionTileHeight: String, CaseIterable, Identifiable, Sendable {
     /// The tile height in points, the same at two, three, four or five columns.
     var points: CGFloat {
         switch self {
-        case .compact: 56
-        case .standard: 64
-        case .loose: 72
+        case .compact: 50
+        case .standard: 56
+        case .loose: 66
         }
     }
 

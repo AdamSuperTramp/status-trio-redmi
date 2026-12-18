@@ -147,6 +147,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
     var bottomIndicatorMetricColor: IconRGBA? = nil
     var bottomIndicatorPressureColors = HardwareRingColorConfiguration()
     var bottomIndicatorStyle: VolumeDisplayStyle? = nil
+    let centerPreview: CenterState?
     /// Optional content placed immediately before the live status icon, e.g. a
     /// custom menu-bar instance preview.
     var leadingAccessory: (() -> AnyView)?
@@ -191,6 +192,13 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         } else {
             resolved = base
         }
+        if let centerPreview {
+            return IconSceneState(
+                outerRing: resolved.outerRing, center: centerPreview, footer: resolved.footer,
+                statusColors: resolved.statusColors, bluetoothIconColor: resolved.bluetoothIconColor,
+                bottomIndicatorSource: resolved.bottomIndicatorSource
+            ).withChargingEffectEnabled(showsChargingEffect)
+        }
         return resolved.withChargingEffectEnabled(showsChargingEffect)
     }
 
@@ -213,6 +221,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         bottomIndicatorMetricColor: IconRGBA? = nil,
         bottomIndicatorPressureColors: HardwareRingColorConfiguration = HardwareRingColorConfiguration(),
         bottomIndicatorStyle: VolumeDisplayStyle? = nil,
+        centerPreview: CenterState? = nil,
         leadingAccessory: (() -> AnyView)? = nil,
         @ViewBuilder trailingAccessory: @escaping () -> TrailingAccessory
     ) {
@@ -234,6 +243,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         self.bottomIndicatorMetricColor = bottomIndicatorMetricColor
         self.bottomIndicatorPressureColors = bottomIndicatorPressureColors
         self.bottomIndicatorStyle = bottomIndicatorStyle
+        self.centerPreview = centerPreview
         self.leadingAccessory = leadingAccessory
         self.trailingAccessory = trailingAccessory
     }

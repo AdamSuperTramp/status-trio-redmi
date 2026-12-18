@@ -171,6 +171,7 @@ final class SettingsStore: ObservableObject {
     /// migration and never written again (#195).
     static let showsPercentageWhenConnectedDefaultsKey = "showsPercentageWhenConnected"
     // #315: per-power-state top markers.
+    static let batteryPercentageThresholdDefaultsKey = "batteryPercentageThreshold"
     static let batteryOnBatteryMarkerDefaultsKey = "batteryOnBatteryMarker"
     static let batteryChargingMarkerDefaultsKey = "batteryChargingMarker"
     static let batteryConnectedMarkerDefaultsKey = "batteryConnectedMarker"
@@ -284,7 +285,7 @@ final class SettingsStore: ObservableObject {
     static let bluetoothListeningModePreviewLanguageDefaultsKey = "bluetoothListeningModePreviewLanguage"
     static let bluetoothListeningModePreviewDeviceCountRange: ClosedRange<Int> = 0...3
     static let defaultBluetoothListeningModePreviewDeviceCount = 2
-    static let statusCenterSymbolScaleRange: ClosedRange<Double> = 1.0...1.8
+    static let statusCenterSymbolScaleRange = IconCenterSizingPolicy.percentageRange
     static let defaultStatusCenterSymbolScale: Double = 1.6
     static let bluetoothSymbolScaleRange = statusCenterSymbolScaleRange
     static let defaultBluetoothSymbolScale = defaultStatusCenterSymbolScale
@@ -466,14 +467,14 @@ final class SettingsStore: ObservableObject {
     /// Default order of the status-panel sections. Display brightness sits below
     /// the audio-input row so the two device-level controls stay together.
     static let defaultPopupSectionOrder: [PopupSection] = [
-        .hardwareMonitor, .battery, .quickActions, .mijia, .network, .vpn, .bluetooth, .volume, .audioInput,
+        .hardwareMonitor, .battery, .quickActions, .signalSources, .mijia, .network, .vpn, .bluetooth, .volume, .audioInput,
         .brightness, .inputSource
     ]
     /// Sections enabled for a fresh install. The VPN row is opt-in now: it is a
     /// regular section but is not part of this default set, so a new install
     /// starts with it switched off. An existing stored selection is honoured
     /// as-is, so a user who already has the row keeps it.
-    static let defaultEnabledPopupSections: Set<PopupSection> = [.battery, .quickActions, .network, .volume]
+    static let defaultEnabledPopupSections: Set<PopupSection> = [.battery, .quickActions, .signalSources, .network, .volume]
     /// Metrics shown by the hardware-monitor card, in display order.
     static let defaultHardwareMonitorMetricOrder: [HardwareMonitorMetric] = HardwareMonitorMetric.allCases
     static let defaultEnabledHardwareMonitorMetrics: Set<HardwareMonitorMetric> =
@@ -634,6 +635,21 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    @Published var batteryLayout = BatteryDetailLayout() {
+        didSet { defaults.set(batteryLayout.encoded, forKey: "batteryDetailLayout") }
+    }
+
+    @Published var showsRedmiLamp = true {
+        didSet { defaults.set(showsRedmiLamp, forKey: "showsRedmiLamp") }
+    }
+
+    @Published var redmiLampWheelStep = 1 {
+        didSet {
+            if !(1...5).contains(redmiLampWheelStep) { redmiLampWheelStep = 1 }
+            defaults.set(redmiLampWheelStep, forKey: "redmiLampWheelStep")
+        }
+    }
+
     /// Whether the volume and microphone rows use the same capsule thickness as
     /// the brightness rows. Defaults to off, keeping the compact rows as the
     /// out-of-the-box look (#368).
@@ -678,6 +694,14 @@ final class SettingsStore: ObservableObject {
         isCoalescingSliderWrite = true
         wifiSymbolScale = value
         isCoalescingSliderWrite = false
+    }
+
+    @Published var batteryPercentageThreshold: Int {
+        didSet {
+            let value = min(100, max(1, batteryPercentageThreshold))
+            if value != batteryPercentageThreshold { batteryPercentageThreshold = value }
+            defaults.set(value, forKey: Self.batteryPercentageThresholdDefaultsKey)
+        }
     }
 
     // #315: the top marker is stored per power state, replacing the old
@@ -814,13 +838,13 @@ final class SettingsStore: ObservableObject {
     }
 
     var batteryPowerDisplayOptions: BatteryPowerDisplayOptions {
-        // One switch drives every rail; the reader still only samples what the
-        // diagram needs.
-        BatteryPowerDisplayOptions(
+        let fields = batteryLayout.visible
+        return BatteryPowerDisplayOptions(
             showsInput: showsBatteryPowerFlow,
-            showsCharging: showsBatteryPowerFlow,
+            showsCharging: showsBatteryPowerFlow || !fields.isDisjoint(with: [.power, .voltage, .current, .sampled]),
             showsSystem: showsBatteryPowerFlow,
-            showsBreakdown: showsBatteryPowerFlow
+            showsBreakdown: showsBatteryPowerFlow,
+            detailFields: fields
         )
     }
 
@@ -920,7 +944,7 @@ final class SettingsStore: ObservableObject {
             switch batteryConnectedMarker {
             case .percentage: return .percentage
             case .bolt: return .bolt
-            case .plug, .hidden: return .plug
+            case .plug, .hidden, .belowThreshold: return .plug
             }
         }
         set {
@@ -1147,6 +1171,24 @@ final class SettingsStore: ObservableObject {
                 showsConversationAwarenessControls,
                 forKey: Self.showsConversationAwarenessControlsDefaultsKey
             )
+        }
+    }
+
+    // Shared by local outputs and independent of the device-style reset.
+    private static let audioFavoritesKey = "local.audioColorFavorites.v1"
+    @Published private(set) var audioColorFavorites: [UInt32] = []
+
+    func toggleAudioColorFavorite(_ rgb: UInt32) {
+        guard rgb <= 0xFFFFFF else { return }
+        if let index = audioColorFavorites.firstIndex(of: rgb) {
+            audioColorFavorites.remove(at: index)
+        } else {
+            audioColorFavorites.append(rgb)
+        }
+        if audioColorFavorites.isEmpty {
+            defaults.removeObject(forKey: Self.audioFavoritesKey)
+        } else {
+            defaults.set(audioColorFavorites.map { Int($0) }, forKey: Self.audioFavoritesKey)
         }
     }
 
@@ -2645,6 +2687,18 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    @Published var panelColumns: PanelColumns {
+        didSet { defaults.set(panelColumns.encoded, forKey: "panelColumns") }
+    }
+
+    func setPanelRows(_ rows: [PanelRow]) {
+        let order = rows.flatMap(\.sections)
+        guard order.count == popupSectionOrder.count, Set(order) == Set(popupSectionOrder) else { return }
+        guard let columns = PanelColumns(rows: rows) else { return }
+        if popupSectionOrder != order { popupSectionOrder = order }
+        if panelColumns != columns { panelColumns = columns }
+    }
+
     @Published private(set) var popupSectionOrder: [PopupSection] {
         didSet {
             defaults.set(
@@ -2822,6 +2876,11 @@ final class SettingsStore: ObservableObject {
         guard let deviceID, !deviceID.isEmpty,
               let override = scrollWheelOverrides.first(where: { $0.kind == kind && $0.deviceID == deviceID }),
               Self.popupScrollWheelStepPercentRange.contains(override.percent), override.percent.isFinite else {
+            // Keep explicit global preferences ahead of the brightness-specific default.
+            if kind == .brightness, let deviceID, !deviceID.isEmpty,
+               defaults.object(forKey: Self.popupScrollWheelStepPercentDefaultsKey) == nil {
+                return 5
+            }
             return popupScrollWheelStepPercent
         }
         return override.percent
@@ -3317,6 +3376,7 @@ final class SettingsStore: ObservableObject {
             textScale: batterySymbolScale * BatteryIconOptions.defaultTextScale,
             ringStrokeScale: ringStrokeStyle.scale,
             batteryStatusColors: batteryStatusColors,
+            percentageThreshold: batteryPercentageThreshold,
             onBatteryMarker: batteryOnBatteryMarker,
             chargingMarker: batteryChargingMarker,
             connectedMarker: batteryConnectedMarker,
@@ -3625,6 +3685,9 @@ final class SettingsStore: ObservableObject {
         self.panelLevelSliderColor = storedPanelLevelSliderColor
             .map(PanelLevelSliderColorSelection.init(storageValue:))
             ?? .default
+        self.batteryLayout = BatteryDetailLayout(defaults.string(forKey: "batteryDetailLayout") ?? "") ?? BatteryDetailLayout()
+        self.showsRedmiLamp = defaults.object(forKey: "showsRedmiLamp") as? Bool ?? true
+        self.redmiLampWheelStep = min(5, max(1, defaults.integer(forKey: "redmiLampWheelStep")))
         self.panelLevelSliderMatchesBrightnessThickness = defaults.object(
             forKey: Self.panelLevelSliderMatchesBrightnessThicknessDefaultsKey
         ) as? Bool ?? false
@@ -3743,6 +3806,8 @@ final class SettingsStore: ObservableObject {
             )
         let noBatteryMarker = storedNoBatteryMarker
             ?? (legacyShowsCharging ? (storedConnectedIndicator == .bolt ? .bolt : .plug) : .hidden)
+        let threshold = defaults.object(forKey: Self.batteryPercentageThresholdDefaultsKey) as? Int
+        self.batteryPercentageThreshold = min(100, max(1, threshold ?? BatteryIconOptions.defaultPercentageThreshold))
         self.batteryOnBatteryMarker = onBatteryMarker
         self.batteryChargingMarker = chargingMarker
         self.batteryConnectedMarker = connectedMarker
@@ -3860,6 +3925,10 @@ final class SettingsStore: ObservableObject {
             .string(forKey: Self.connectionCenterMetricDefaultsKey)
             .flatMap(HardwareMonitorMetric.init(rawValue:))
             ?? Self.defaultConnectionCenterMetric
+        var seenAudioColors = Set<UInt32>()
+        self.audioColorFavorites = (defaults.array(forKey: Self.audioFavoritesKey) as? [Int] ?? [])
+            .compactMap { UInt32(exactly: $0) }
+            .filter { $0 <= 0xFFFFFF && seenAudioColors.insert($0).inserted }
         self.audioCenterIcons = defaults.data(forKey: Self.audioCenterKey)
             .flatMap { try? JSONDecoder().decode(AudioCenterIcons.self, from: $0) } ?? .init()
         self.connectionCenterCustomIcon = defaults
@@ -4104,6 +4173,7 @@ final class SettingsStore: ObservableObject {
         self.hiddenBrightnessDisplayIDs = storedHiddenBrightnessDisplayIDs
         self.externalVolumeConfigurations = storedExternalVolumeConfigurations
         self.externalBrightnessConfigurations = storedExternalBrightnessConfigurations
+        self.panelColumns = defaults.string(forKey: "panelColumns").flatMap { PanelColumns($0) } ?? PanelColumns()
         self.popupSectionOrder = Self.sanitizedPopupSectionOrder(
             storedPopupSectionOrder ?? []
         )
@@ -4142,6 +4212,17 @@ final class SettingsStore: ObservableObject {
         var resolvedEnabledPopupSections = Self.sanitizedEnabledPopupSections(
             storedEnabledPopupSections
         )
+        // Upgrade existing action grids once. Preserve an explicitly empty panel.
+        let signalMigration = "signalSources.migrated"
+        if !defaults.bool(forKey: signalMigration) {
+            if storedEnabledPopupSections != nil,
+               !resolvedEnabledPopupSections.isDisjoint(with: [.quickActions, .mijia]),
+               storedPopupSectionOrder?.contains(PopupSection.signalSources.rawValue) != true {
+                resolvedEnabledPopupSections.insert(.signalSources)
+                defaults.set(resolvedEnabledPopupSections.map(\.rawValue).sorted(), forKey: Self.enabledPopupSectionsDefaultsKey)
+            }
+            defaults.set(true, forKey: signalMigration)
+        }
         if backgroundUITestingForcesHardwareMonitor {
             resolvedEnabledPopupSections.insert(.hardwareMonitor)
         }
@@ -4176,7 +4257,7 @@ final class SettingsStore: ObservableObject {
         )
         self.returnsToSummaryOnOpen = defaults.object(
             forKey: Self.returnsToSummaryOnOpenDefaultsKey
-        ) as? Bool ?? false
+        ) as? Bool ?? true
         self.showsPanelOnHover = defaults.object(
             forKey: Self.showsPanelOnHoverDefaultsKey
         ) as? Bool ?? false
@@ -4676,7 +4757,12 @@ final class SettingsStore: ObservableObject {
         let storedSections = rawValues
             .compactMap(PopupSection.init(rawValue:))
             .filter { seen.insert($0).inserted }
-        return storedSections + Self.defaultPopupSectionOrder.filter { !seen.contains($0) }
+        var order = storedSections + Self.defaultPopupSectionOrder.filter { !seen.contains($0) }
+        if !seen.contains(.signalSources), seen.contains(.quickActions) {
+            order.removeAll { $0 == .signalSources }
+            if let index = order.firstIndex(of: .quickActions) { order.insert(.signalSources, at: index + 1) }
+        }
+        return order
     }
 
     /// Returns the stored selection, or the defaults when nothing is stored.

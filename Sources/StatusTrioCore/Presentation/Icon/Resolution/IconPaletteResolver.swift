@@ -72,6 +72,9 @@ enum IconPaletteResolver {
         let center: CenterState? = scene.center.map { state in
             switch state {
             case let .symbol(symbol):
+                // Device sizes are absolute. Applying the shared factor again
+                // would make them change whenever the global slider moves.
+                let normalizedSizePercentage = symbol.normalizedSizePercentage ?? appearance.center.normalizedSizePercentage
                 let normalizedScale = centerSource == .network
                     ? normalizedPercentageScale.map { $0 * CenterPercentageScaleCalibration.wifiScaleForCommonPercentageSize }
                     : nil

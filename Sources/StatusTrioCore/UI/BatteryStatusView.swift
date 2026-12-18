@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct BatteryStatusView: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
+    @Environment(\.pairedSection) private var paired
     @EnvironmentObject private var localization: Localization
     let state: PanelSummaryState
     var cautionColor: Color = .yellow
@@ -25,7 +25,7 @@ struct BatteryStatusView: View {
         VStack(alignment: .leading, spacing: 8) {
             summaryRow
 
-            if let infoBar = state.powerInfoBar, !infoBar.isEmpty {
+            if !paired, let infoBar = state.powerInfoBar, !infoBar.isEmpty {
                 PowerInfoBarView(state: infoBar)
             }
         }
@@ -34,38 +34,43 @@ struct BatteryStatusView: View {
     private var summaryRow: some View {
         HStack(alignment: .center, spacing: PanelSummaryActionMetrics.actionSpacing) {
             Button(action: onOpenBatteryDetails) {
-                HStack(spacing: 10) {
-                    PanelSymbolView(source: state.symbol)
-                        .foregroundStyle(state.tint.color(caution: cautionColor))
-                        .frame(
-                            width: PanelSummaryActionMetrics.hitTarget,
-                            height: PanelSummaryActionMetrics.hitTarget
-                        )
-                        .accessibilityHidden(true)
+                if paired {
+                    PairedBatteryLabel(state: state, controller: highPowerMode, caution: cautionColor)
+                } else {
+                    HStack(spacing: 10) {
+                        PanelSummarySymbol(state: state)
+                            .foregroundStyle(state.tint.color(caution: cautionColor))
+                            .frame(
+                                width: PanelSummaryActionMetrics.hitTarget,
+                                height: PanelSummaryActionMetrics.hitTarget
+                            )
+                            .accessibilityHidden(true)
 
-                    if let highPowerMode {
-                        BatterySummaryLabel(
-                            controller: highPowerMode,
-                            title: state.title,
-                            subtitle: state.subtitle
-                        )
-                    } else {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(state.title)
-                                .font(.headline.weight(panelBoldText ? .semibold : .regular))
-                                .monospacedDigit()
-                            Text(state.subtitle)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
+                        if let highPowerMode {
+                            BatterySummaryLabel(
+                                controller: highPowerMode,
+                                title: state.title,
+                                subtitle: state.subtitle
+                            )
+                        } else {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(state.title)
+                                    .panelText(.name)
+                                    .monospacedDigit()
+                                Text(state.subtitle)
+                                    .panelText(.note)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
-                    }
 
-                    Spacer()
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
+                    .panelDestination(hasDetails && !(showsLowPowerToggle && lowPowerMode != nil))
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PanelRowStyle())
             .disabled(!hasDetails)
             .accessibilityLabel(state.accessibilityLabel)
             .accessibilityValue(state.accessibilityValue)
@@ -82,11 +87,7 @@ struct BatteryStatusView: View {
                 )
             }
 
-            // The chevron sits immediately left of the gear so its right edge
-            // lines up with the same affordance in the rows below. The power-mode
-            // shortcuts that used to sit ahead of it moved to the Quick Actions
-            // grid (#395), so the row now ends with these two fixed actions.
-            if hasDetails {
+            if hasDetails && showsLowPowerToggle && lowPowerMode != nil {
                 Button(action: onOpenBatteryDetails) {
                     PanelActionGlyph(
                         systemName: "chevron.right",
@@ -95,13 +96,13 @@ struct BatteryStatusView: View {
                     )
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .panelGlyphFeedback()
                 .foregroundStyle(.tertiary)
                 .accessibilityLabel(localization.string(.batteryDetailsTitle))
                 .help(localization.string(.batteryDetailsTitle))
             }
 
-            if state.showsSettings {
+            if !hasDetails && state.showsSettings {
                 Button(action: onOpenBatterySettings) {
                     PanelActionGlyph(
                         systemName: "gearshape",
@@ -110,7 +111,7 @@ struct BatteryStatusView: View {
                     .contentShape(Rectangle())
                 }
                 .labelStyle(.iconOnly)
-                .buttonStyle(.plain)
+                .panelGlyphFeedback()
                 .foregroundStyle(.secondary)
                 .help(localization.string(.batteryActionOpenSettings))
                 .accessibilityLabel(localization.string(.batteryActionOpenSettings))
@@ -125,7 +126,6 @@ struct BatteryStatusView: View {
 /// into the subtitle. Observed through the controller so a state that arrives
 /// after the row was built (the helper answers asynchronously) still redraws it.
 private struct BatterySummaryLabel: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @EnvironmentObject private var localization: Localization
     @ObservedObject var controller: HighPowerModeController
     let title: String
@@ -134,14 +134,14 @@ private struct BatterySummaryLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.headline.weight(panelBoldText ? .semibold : .regular))
+                .panelText(.name)
                 .monospacedDigit()
             Text(
                 controller.isHighPowerMode
                     ? localization.string(.highPowerModeToggle)
                     : subtitle
             )
-            .font(.caption)
+            .panelText(.note)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -241,7 +241,7 @@ private struct HighPowerQuickButton: View {
                 )
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
+        .panelGlyphFeedback()
         .foregroundStyle(isSelected ? Color.blue : Color.secondary)
         .help(
             localization.string(
@@ -279,7 +279,7 @@ private struct LowPowerQuickButton: View {
                 )
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
+        .panelGlyphFeedback()
         .foregroundStyle(isSelected ? Color.green : Color.secondary)
         .help(localization.string(.lowPowerModeToggle))
         .disabled(controller.isApplying)
@@ -289,5 +289,37 @@ private struct LowPowerQuickButton: View {
         )
         .frame(height: PanelSummaryActionMetrics.hitTarget)
         .contentShape(Rectangle())
+    }
+}
+
+private struct PairedBatteryLabel: View {
+    @EnvironmentObject private var localization: Localization
+    let state: PanelSummaryState
+    let controller: HighPowerModeController?
+    let caution: Color
+
+    var body: some View {
+        let connected = localization.string(.batteryStateConnectedToPower)
+        let short = localization.resolvedLanguage == .simplifiedChinese ? "已接电源" : "Plugged in"
+        let subtitle = state.subtitle == connected ? short : state.subtitle
+        if let controller {
+            PairedPowerState(controller: controller, state: state, subtitle: subtitle, caution: caution)
+        } else {
+            PairedSectionLabel(state: state, subtitle: subtitle, chevron: state.intent == .batteryDetails, caution: caution)
+        }
+    }
+}
+
+private struct PairedPowerState: View {
+    @EnvironmentObject private var localization: Localization
+    @ObservedObject var controller: HighPowerModeController
+    let state: PanelSummaryState
+    let subtitle: String
+    let caution: Color
+
+    var body: some View {
+        PairedSectionLabel(state: state,
+            subtitle: controller.isHighPowerMode ? localization.string(.highPowerModeToggle) : subtitle,
+            chevron: state.intent == .batteryDetails, caution: caution)
     }
 }

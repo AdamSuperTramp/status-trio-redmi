@@ -191,7 +191,7 @@ struct CollectionSettingsSectionView: View {
     private var hardwareSectionHeader: some View {
         HStack(spacing: 14) {
             Text(localization.string(.collectionGroupHardware))
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(PanelText.heading.font())
                 .foregroundStyle(.secondary)
 
             Spacer(minLength: 8)
@@ -686,7 +686,7 @@ private struct HardwareCadenceRowView: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(localization.string(job.titleKey))
-                        .font(.system(size: 13))
+                        .font(PanelText.name.font())
                         .lineLimit(1)
 
                     if showsUsageSummary {

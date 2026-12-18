@@ -205,6 +205,7 @@ final class SystemStatusStore: ObservableObject {
     private let wakeNotificationCenter: NotificationCenter
     private var monitorTasks: [Task<Void, Never>] = []
     private var vpnUpdateTask: Task<Void, Never>?
+    private var vpnRowVisible = false
     private var isVPNActiveForPopover = false
     private var inputUpdateTask: Task<Void, Never>?
     private var inputSettingsCancellable: AnyCancellable?
@@ -803,6 +804,10 @@ final class SystemStatusStore: ObservableObject {
     var isVolumeControllerAvailable: Bool { volumeController != nil }
 
     func setVolume(_ scalar: Double) {
+        setVolume(scalar, discreteWheel: false)
+    }
+
+    func setVolume(_ scalar: Double, discreteWheel: Bool) {
         guard !hasStopped,
               volumeController != nil,
               liveVolume.canSetVolume,
@@ -821,7 +826,11 @@ final class SystemStatusStore: ObservableObject {
         }
         liveVolume = nextVolume
         publish(snapshot.replacingVolume(liveVolume), immediately: true)
-        volumeController?.setVolume(liveVolume.scalar ?? 0)
+        if discreteWheel {
+            volumeController?.setWheelVolume(liveVolume.scalar ?? 0)
+        } else {
+            volumeController?.setVolume(liveVolume.scalar ?? 0)
+        }
 
         // The system plays its own feedback only for the volume changes it
         // mediates; a CoreAudio write is not one of them, so the tick comes
@@ -1500,8 +1509,15 @@ final class SystemStatusStore: ObservableObject {
         inputMonitor?.recover()
     }
 
+    func setVPNRowVisible(_ visible: Bool) {
+        vpnRowVisible = visible
+        if visible { startVPNMonitoringForPopover() }
+        else { stopVPNMonitoringForPopover() }
+    }
+
     private func startVPNMonitoringForPopover() {
-        guard !isVPNActiveForPopover, let vpnMonitor else { return }
+        guard !hasStopped, isPopoverVisible, vpnRowVisible,
+              !isVPNActiveForPopover, let vpnMonitor else { return }
         isVPNActiveForPopover = true
         let updates = vpnMonitor.updates
         vpnUpdateTask = Task { [weak self] in

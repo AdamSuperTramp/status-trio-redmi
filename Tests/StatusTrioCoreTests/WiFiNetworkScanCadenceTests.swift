@@ -44,6 +44,21 @@ final class WiFiNetworkScanCadenceTests: XCTestCase {
         controller.deactivate()
     }
 
+    func testCollapsedPageOnlyUsesCacheUntilExplicitExpansion() async {
+        let scanner = FakeWiFiNetworkScanner()
+        let controller = makeController(scanner: scanner, minimumScanInterval: 0)
+        controller.activate(nameAccess: .authorized, onDemand: true)
+        defer { controller.deactivate() }
+        await waitUntil { controller.state == .ready }
+        controller.refresh()
+        XCTAssertEqual(scanner.scanCount, 0)
+        controller.refreshNow()
+        await waitUntil { controller.state == .ready }
+        XCTAssertEqual(scanner.scanCount, 1)
+        controller.refresh()
+        XCTAssertEqual(scanner.scanCount, 1)
+    }
+
     func testActivationScansOnce() async {
         let scanner = FakeWiFiNetworkScanner()
         let controller = makeController(scanner: scanner)

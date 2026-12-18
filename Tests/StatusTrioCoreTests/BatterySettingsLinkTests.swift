@@ -3,9 +3,7 @@ import SwiftUI
 import Testing
 @testable import StatusTrioCore
 
-/// Issue #281: the two "open … settings" rows at the bottom of the battery
-/// page each have to be a full-width target — the blank space to the right of
-/// the text included — and each highlights only while its own row is hovered.
+/// A settings link highlights across its full width, including the trailing space.
 ///
 /// The native button expands both its hover and click area. Compensating outer
 /// padding preserves the original row layout while the highlight extends out.
@@ -70,11 +68,10 @@ struct BatterySettingsLinkTests {
     }
 
     @Test func hoveredRowReachesTheRightEdgeWhileIdleRowStaysAtItsLabel() throws {
-        // Use the battery page's actual 6pt gap. The decorative backgrounds
-        // overlap in that gap, while the labels and hover targets remain apart.
+        // Compare the same link in hovered and idle states.
         let content = VStack(spacing: 6) {
             BatterySettingsLinkRow("Open System Power Settings", isHovered: true) {}
-            BatterySettingsLinkRow("Open App Battery Settings", isHovered: false) {}
+            BatterySettingsLinkRow("Open System Power Settings", isHovered: false) {}
         }
         .frame(width: Self.width)
         .background(Color.white)

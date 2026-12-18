@@ -622,7 +622,7 @@ private struct AudioDeviceOrderRow<Icon: View>: View {
                 .opacity(isHidden ? 0.45 : 1)
 
             Text(name)
-                .font(.system(size: 13))
+                .font(PanelText.name.font())
                 .foregroundStyle(isHidden ? Color.secondary : Color.primary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)

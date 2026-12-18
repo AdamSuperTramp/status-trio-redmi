@@ -1,216 +1,146 @@
 import SwiftUI
+import Combine
 
 struct BatteryDetailsView: View {
     @EnvironmentObject private var localization: Localization
     let state: PanelDetailState
     let onBack: () -> Void
     let onOpenBatterySettings: () -> Void
-    let onOpenAppBatterySettings: () -> Void
     let onCopyValue: (String) -> Void
     let onAppear: () -> Void
-    /// The Low Power Mode write path, injected by the popover. Nil in previews
-    /// and layout tests, where the read-only row stands in for it.
-    private let lowPowerMode: LowPowerModeController?
+    private let layout: BatteryDetailLayout
+    private let percentage: Int?
     private let showsLowPowerControl: Bool
-    private let highPowerMode: HighPowerModeController?
-    private let showsHighPowerControl: Bool
     private let isConnectedToPower: Bool
-    /// The sensor caveats and the energy-ranking caveat live behind the header's
-    /// info button instead of taking three lines under the rows.
-    @State private var showsInfo = false
-    private enum SettingsLink { case system, app }
-    /// The expanded button targets overlap, so share one hover selection rather
-    /// than letting two independent tracking regions highlight both rows.
-    @State private var hoveredSettingsLink: SettingsLink?
 
     init(
         state: PanelDetailState,
         onBack: @escaping () -> Void,
         onOpenBatterySettings: @escaping () -> Void,
-        onOpenAppBatterySettings: @escaping () -> Void = {},
         onCopyValue: @escaping (String) -> Void,
         onAppear: @escaping () -> Void,
-        lowPowerMode: LowPowerModeController? = nil,
+        layout: BatteryDetailLayout = BatteryDetailLayout(),
+        percentage: Int? = nil,
         showsLowPowerControl: Bool = false,
-        highPowerMode: HighPowerModeController? = nil,
-        showsHighPowerControl: Bool = false,
         isConnectedToPower: Bool = true
     ) {
         self.state = state
         self.onBack = onBack
         self.onOpenBatterySettings = onOpenBatterySettings
-        self.onOpenAppBatterySettings = onOpenAppBatterySettings
         self.onCopyValue = onCopyValue
         self.onAppear = onAppear
-        self.lowPowerMode = lowPowerMode
+        self.layout = layout
+        self.percentage = percentage
         self.showsLowPowerControl = showsLowPowerControl
-        self.highPowerMode = highPowerMode
-        self.showsHighPowerControl = showsHighPowerControl
         self.isConnectedToPower = isConnectedToPower
     }
 
     private var detailRows: [PanelDetailRow] {
-        var rows = state.rows
-        if state.powerFlow != nil {
-            let diagramKeys: Set<String> = [LocalizationKey.batteryDetailsSystemPower.rawValue,
-                LocalizationKey.batteryDetailsCharging.rawValue]
-            rows = rows.filter { !diagramKeys.contains($0.id) }
+        guard percentage != nil else {
+            return state.rows.filter { $0.id != LocalizationKey.batteryDetailsLowPower.rawValue &&
+                $0.value != localization.string(.batteryDetailsHighPowerUnsupported) }
         }
-        return rows
+        let source = localization.string(isConnectedToPower ? .batteryDetailAC : .settingsTabBattery)
+        let sourceRow = PanelDetailRow(id: LocalizationKey.batteryDetailSource.rawValue,
+            label: localization.string(.batteryDetailSource), value: source, accessibilityValue: source, tint: .primary)
+        let rows = state.rows.filter { row in
+            state.powerFlow == nil || ![LocalizationKey.batteryDetailsSystemPower.rawValue,
+                                         LocalizationKey.batteryDetailsCharging.rawValue].contains(row.id)
+        }
+        return layout.order.filter { layout.visible.contains($0) }.flatMap { field in
+            field == .source ? [sourceRow] : rows.filter { field.matches($0.id) }
+        }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            NavigationBackRow(
-                accessibilityLabel: localization.string(.commonBack),
-                title: state.title,
-                action: onBack
-            )
-            .overlay(alignment: .trailing) {
-                if showsInfoButton {
-                    infoButton
+            NavigationBackRow(accessibilityLabel: localization.string(.commonBack),
+                              title: percentage == nil ? state.title : localization.string(.settingsTabBattery),
+                              action: onBack) {
+                if let percentage {
+                    Text("\(percentage)%").font(.headline.monospacedDigit())
                 }
             }
-
+            if showsLowPowerControl {
+                PanelLowPowerSwitch()
+            }
             VStack(alignment: .leading, spacing: 6) {
-                if let powerFlow = state.powerFlow {
-                    BatteryPowerFlowView(state: powerFlow)
-                }
-                if state.isLoading {
-                    Text(localization.string(.batteryDetailsLoading))
-                        .foregroundStyle(.secondary)
+                if let powerFlow = state.powerFlow { BatteryPowerFlowView(state: powerFlow) }
+                if state.isLoading && detailRows.isEmpty {
+                    Text(localization.string(.batteryDetailsLoading)).foregroundStyle(.secondary)
                 }
                 PanelDetailRowsView(detailRows: detailRows, onCopyValue: onCopyValue)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .font(.caption)
-            .monospacedDigit()
-
-            if let ranking = state.energyApps {
-                Divider()
-                HighEnergyAppsView(ranking: ranking)
-            }
-
-            // Low and High are two states of one system switch. When the Mac
-            // supports High Power Mode the page presents the three states
-            // together; otherwise only the Low Power toggle exists.
-            if showsLowPowerControl, let lowPowerMode,
-               showsHighPowerControl, let highPowerMode,
-               highPowerMode.isSupported || highPowerMode.needsHelperUpdate
-                || highPowerMode.lastError != nil {
-                Divider()
-                PowerModePickerRow(
-                    lowController: lowPowerMode,
-                    highController: highPowerMode,
-                    isConnectedToPower: isConnectedToPower
-                )
-            } else if showsLowPowerControl, let lowPowerMode {
-                Divider()
-                lowPowerControlRow(lowPowerMode)
-            }
+            .font(.callout).monospacedDigit()
+            if let ranking = state.energyApps { HighEnergyAppsView(ranking: ranking) }
 
             Divider()
-            VStack(alignment: .leading, spacing: 6) {
-                BatterySettingsLinkRow(
-                    localization.string(.batteryActionOpenSettings),
-                    isHovered: hoveredSettingsLink == .system,
-                    onHover: { updateSettingsHover(.system, hovering: $0) },
-                    action: onOpenBatterySettings
-                )
-                .zIndex(hoveredSettingsLink == .system ? 1 : 0)
-                BatterySettingsLinkRow(
-                    localization.string(.batteryActionOpenAppBatterySettings),
-                    isHovered: hoveredSettingsLink == .app,
-                    onHover: { updateSettingsHover(.app, hovering: $0) },
-                    action: onOpenAppBatterySettings
-                )
-                .zIndex(hoveredSettingsLink == .app ? 1 : 0)
-            }
+            PanelSettingsLink(title: localization.string(.batteryActionOpenSettings),
+                              action: onOpenBatterySettings)
         }
         .task(id: state.lifecycleIdentity) { onAppear() }
     }
+}
 
-    private func updateSettingsHover(_ link: SettingsLink, hovering: Bool) {
-        if hovering {
-            hoveredSettingsLink = link
-        } else if hoveredSettingsLink == link {
-            // An exit from the previous row must not clear the new selection.
-            hoveredSettingsLink = nil
-        }
-    }
+private struct PanelLowPowerSwitch: View {
+    @EnvironmentObject private var localization: Localization
+    @ObservedObject private var controller = PanelLowPowerClient.controller
 
-    private func lowPowerControlRow(_ controller: LowPowerModeController) -> some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Toggle(
-                localization.string(.lowPowerModeToggle),
-                isOn: Binding(
+            HStack {
+                Text(localization.string(.batteryDetailsLowPower)).panelText(.name)
+                Spacer()
+                Toggle(localization.string(.batteryDetailsLowPower), isOn: Binding(
                     get: { controller.isLowPowerMode },
                     set: { controller.setLowPowerMode($0) }
-                )
-            )
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .disabled(controller.isApplying)
-            .help(localization.string(.lowPowerModeToggleDescription))
-
-            if let error = controller.lastError {
-                Text(error)
-                    .font(.caption2)
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
+                )).labelsHidden().panelSwitch().disabled(controller.isApplying)
+            }
+            if controller.lastError != nil {
+                Text(PanelLowPowerRefresh.errorText(localization)).panelText(.note).foregroundStyle(.secondary)
             }
         }
     }
+}
 
-    /// Anything the page used to spell out under the rows.
-    private var showsInfoButton: Bool {
-        state.explanation != nil || state.energyApps != nil
+struct PanelLowPowerRefresh: View {
+    let store: SystemStatusStore
+    @State private var lastSource: Bool?
+    @State private var presented = false
+    @Environment(\.statusPanelVisibility) private var visibility
+    private let controller = PanelLowPowerClient.controller
+
+    static func errorText(_ localization: Localization) -> String {
+        let hint = localization.resolvedLanguage == .simplifiedChinese
+            ? "请在应用设置 → 电池中授权" : "Grant access in app settings → Battery"
+        return PanelPowerService.available && PanelPowerService.service.status != .enabled
+             ? hint : localization.string(.batteryDetailError)
     }
 
-    private var infoButton: some View {
-        Button {
-            showsInfo.toggle()
-        } label: {
-            Image(systemName: "exclamationmark.circle")
-                .font(.system(size: 13, weight: .regular))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
-        .accessibilityLabel(localization.string(.batteryDetailsInfo))
-        .help(localization.string(.batteryDetailsInfo))
-        .popover(isPresented: $showsInfo, arrowEdge: .bottom) {
-            infoContent
-                .frame(width: 280, alignment: .leading)
-                .padding(12)
-        }
+    private func sync(_ battery: BatteryStatus) {
+        guard presented, battery.isPresent else { return }
+        let changed = lastSource.map { $0 != battery.isConnectedToPower } ?? false
+        if lastSource != battery.isConnectedToPower { lastSource = battery.isConnectedToPower }
+        controller.syncPanel(batteryMode: battery.isLowPowerMode,
+                             systemMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
+                             powerSourceChanged: changed)
     }
 
-    @ViewBuilder private var infoContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let explanation = state.explanation {
-                Text(explanation)
-                    .fixedSize(horizontal: false, vertical: true)
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .onReceive(visibility) { visible in
+                guard visible != presented else { return }
+                presented = visible
+                if visible { controller.setEnabled(true); sync(store.popupSnapshot.battery) }
             }
-            if state.powerFlow?.system != nil {
-                Text(localization.string(.batteryPowerSystemExplanation))
-                    .fixedSize(horizontal: false, vertical: true)
+            .onReceive(store.$popupSnapshot.map(\.battery).removeDuplicates {
+                $0.isPresent == $1.isPresent && $0.isConnectedToPower == $1.isConnectedToPower
+                    && $0.isLowPowerMode == $1.isLowPowerMode
+            }.dropFirst()) { sync($0) }
+            .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+                sync(store.popupSnapshot.battery)
             }
-            if let ranking = state.energyApps {
-                Text(localization.string(explanationKey(for: ranking.basis)))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-    }
-
-    private func explanationKey(for basis: ApplicationEnergyRanking.Basis) -> LocalizationKey {
-        switch basis {
-        case .cpuAndGPU: return .batteryEnergyCPUAndGPUExplanation
-        case .cpuEnergy: return .batteryEnergyCPUExplanation
-        case .gpuEnergy: return .batteryEnergyGPUExplanation
-        case .cpuActivity: return .batteryEnergyActivityExplanation
-        }
     }
 }

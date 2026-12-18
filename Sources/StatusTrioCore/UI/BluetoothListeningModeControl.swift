@@ -100,7 +100,7 @@ struct BluetoothListeningModeControl: View {
             .foregroundStyle(isSelected ? Color.white : Color.secondary)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelRowStyle(compact: true))
         .disabled(isDisabled)
         .accessibilityLabel(localization.string(mode.titleKey))
         // VoiceOver says "selected" from the trait, so the highlight is not carried

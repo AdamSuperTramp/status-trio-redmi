@@ -26,12 +26,15 @@ struct BrightnessPanelState: Equatable, Sendable {
     let rows: [BrightnessRowState]
     let transitionGeneration: UInt64
 
-    init(rows: [BrightnessRowState], transitionGeneration: UInt64 = 0) {
+    let showsLamp: Bool
+
+    init(rows: [BrightnessRowState], transitionGeneration: UInt64 = 0, showsLamp: Bool = false) {
+        self.showsLamp = showsLamp
         self.rows = rows
         self.transitionGeneration = transitionGeneration
     }
 
-    var isEmpty: Bool { rows.isEmpty }
+    var isEmpty: Bool { rows.isEmpty && !showsLamp }
 
     static let placeholder = BrightnessPanelState(rows: [])
 }

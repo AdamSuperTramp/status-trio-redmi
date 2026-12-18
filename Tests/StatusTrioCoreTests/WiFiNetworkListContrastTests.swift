@@ -53,12 +53,13 @@ final class WiFiNetworkListContrastTests: XCTestCase {
             ),
             knownRows: [row],
             otherRows: [],
-            powerIsOn: false,
+            powerIsOn: true,
             canSetPower: false,
             canRefresh: false,
             isScanning: false,
             message: nil,
-            messageIntent: .none
+            messageIntent: .none,
+            showsConnectionDetails: true
         )
         let view = WiFiNetworkListView(
             state: state,

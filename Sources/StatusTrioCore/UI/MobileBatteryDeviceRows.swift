@@ -37,7 +37,7 @@ struct MobileBatteryDeviceRows: View {
             charging: localization.string(.mobileBatteryCharging)
         ) {
             Text(detailText)
-                .font(.caption)
+                .panelText(.note)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)

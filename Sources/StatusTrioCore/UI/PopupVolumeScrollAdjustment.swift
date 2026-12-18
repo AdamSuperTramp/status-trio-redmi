@@ -1,6 +1,19 @@
-import Foundation
+import AppKit
 
 struct PopupVolumeScrollAdjustment {
+    // A slow notch may be a fraction of an AppKit line. On the volume
+    // and brightness rows one unphased vertical wheel packet is one step.
+    // Do not quantize trackpads, momentum or diagonal input.
+    static func verticalDelta(for event: NSEvent) -> Double {
+        let y = Double(event.scrollingDeltaY)
+        guard !event.hasPreciseScrollingDeltas, abs(y) < 1,
+              event.scrollingDeltaX == 0, event.phase.isEmpty, event.momentumPhase.isEmpty
+        else { return y }
+        if y != 0 { return y > 0 ? 1 : -1 }
+        let tick = event.cgEvent?.getIntegerValueField(.scrollWheelEventDeltaAxis1) ?? 0
+        return Double(tick.signum())
+    }
+
     private static let preciseVolumePerPoint = 0.002
     static let defaultWheelStep = 0.10
     private var pendingLines = 0.0
@@ -44,7 +57,7 @@ struct PopupVolumeScrollAdjustment {
             deltaX: deltaX, deltaY: deltaY, isPrecise: isPrecise,
             isDirectionInverted: isDirectionInverted,
             usesNaturalScrolling: settings.popupVolumeNaturalScrolling,
-            wheelStep: target == .lamp ? 1.0 / 14 : settings.scrollWheelStep(kind: kind, deviceID: deviceID) / 100,
+            wheelStep: target == .lamp ? Double(settings.redmiLampWheelStep) / 14 : settings.scrollWheelStep(kind: kind, deviceID: deviceID) / 100,
             timestamp: timestamp, context: context
         )
     }

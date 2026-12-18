@@ -864,8 +864,7 @@ struct AppIconRingView: View {
         }
     }
 
-    /// Full-ring visual threshold (how complete the ring reads), not a charging
-    /// limit. Kept apart from the real charge management controls.
+    /// Display scale shared by the ring and panel. Does not change charging limits.
     private var fullThresholdRow: some View {
         SettingsRow(
             "battery100.bolt",

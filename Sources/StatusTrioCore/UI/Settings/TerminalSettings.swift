@@ -157,18 +157,7 @@ private struct DeviceEditor: View {
                 }
             }
             TextField(l.string(.terminalAlias), text: $item.alias)
-            Picker(l.string(.terminalIcon), selection: $item.icon) {
-                ForEach(symbols, id: \.self) { icon in Image(systemName: icon).tag(icon) }
-            }.pickerStyle(.segmented)
-            HStack {
-                Text(l.string(.terminalColor))
-                ForEach(DeviceTint.allCases, id: \.self) { tint in
-                    Button { item.tint = tint } label: {
-                        Circle().fill(tint.color).frame(width: 22, height: 22)
-                            .overlay { if item.tint == tint { Image(systemName: "checkmark").foregroundStyle(.white) } }
-                    }.buttonStyle(.plain).accessibilityLabel(tint.rawValue)
-                }
-            }
+            DeviceAppearancePicker(icon: $item.icon, tint: $item.tint, symbols: symbols)
             Toggle(l.string(.hardwareMonitorSettingsShowInPanel), isOn: $item.enabled)
             if destination == nil || destination == item.outlet {
                 Toggle(l.string(.terminalConfirm), isOn: $item.confirm)
@@ -197,6 +186,28 @@ private struct DeviceEditor: View {
                 dismiss()
             }
             Button(l.string(.commonCancel), role: .cancel) {}
+        }
+    }
+}
+
+struct DeviceAppearancePicker: View {
+    @Binding var icon: String
+    @Binding var tint: DeviceTint
+    let symbols: [String]
+    @EnvironmentObject private var l: Localization
+
+    var body: some View {
+        Picker(l.string(.terminalIcon), selection: $icon) {
+            ForEach(symbols, id: \.self) { icon in Image(systemName: icon).tag(icon) }
+        }.pickerStyle(.segmented)
+        HStack {
+            Text(l.string(.terminalColor))
+            ForEach(DeviceTint.allCases, id: \.self) { choice in
+                Button { tint = choice } label: {
+                    Circle().fill(choice.color).frame(width: 22, height: 22)
+                        .overlay { if tint == choice { Image(systemName: "checkmark").foregroundStyle(.white) } }
+                }.buttonStyle(.plain).accessibilityLabel(choice.rawValue)
+            }
         }
     }
 }

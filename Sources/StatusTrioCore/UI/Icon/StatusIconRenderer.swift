@@ -105,7 +105,20 @@ enum StatusIconRenderer {
     static func drawEarClip(in context: CGContext, center: CGPoint, height: CGFloat, tint: CGColor) {
         context.saveGState()
         context.translateBy(x: center.x, y: center.y)
-        context.scaleBy(x: height / 20, y: height / 20)
+        if let mask = FreeClipArtwork.mask {
+            // The icon scene and settings templates use a top-left origin.
+            context.scaleBy(x: 1, y: -1)
+            let rect = CGRect(x: -height / 2, y: -height / 2, width: height, height: height)
+            context.clip(to: rect, mask: mask)
+            context.setFillColor(tint)
+            context.fill(rect)
+            context.restoreGState()
+            return
+        }
+
+        // Keep a visible fallback if the bundled SVG cannot be decoded.
+        context.scaleBy(x: height / 21, y: height / 21)
+        context.translateBy(x: -0.75, y: 0)
         context.setStrokeColor(tint)
         context.setFillColor(tint)
         context.setLineWidth(3)
@@ -1652,6 +1665,8 @@ extension StatusIconRenderer {
         switch symbol.source {
         case let .primitive(primitive):
             switch primitive {
+            case .flip6:
+                drawFlip6(in: context, center: center, height: centerChargingGlyphHeight(for: symbol.scale), tint: tint)
             case .earClip:
                 let height = centerChargingGlyphHeight(for: symbol.scale)
                 drawEarClip(in: context, center: center, height: height, tint: tint)

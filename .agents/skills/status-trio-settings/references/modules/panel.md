@@ -15,6 +15,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `panel.behavior.scrollWheelOverrides` | 自定义滚轮步长 | `orderedList` | — | scrollWheelOverrides |
 | `panel.behavior.scrollWheelStepPercent` | 滚轮步进百分比 | `number` | — | popupScrollWheelStepPercent |
 | `panel.behavior.showOnHover` | 悬停展开状态面板 | `boolean` | — | showsPanelOnHover |
+| `panel.columns` | 面板双列布局 | `string` | — | panelColumns |
 | `panel.levelSliderColor` | 面板滑块颜色 | `taggedUnion` | — | panelLevelSliderColor |
 | `panel.modules.enabled` | 启用的面板模块 | `set` | — | enabledPopupSections |
 | `panel.modules.hardwareMonitor` | 面板显示系统监控模块 | `boolean` | — | — |

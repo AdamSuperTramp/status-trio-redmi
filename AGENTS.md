@@ -1,6 +1,10 @@
 # Status Trio Redmi 本地维护
 
-这是独立的公开源码仓库。Redmi 适配直接编辑 Sources 和 Tests/Redmi，使用根目录 bash build.sh 与 bash check.sh。日用应用、偏好、登录项、配对摘要与 Hammerspoon 归用户环境所有，未经要求不要覆盖、重启或修改。mac-control 仅保留管理入口、设备控制和通知发送端。两库分别核对 Git 授权。上游工作流只作参考，禁止自动发布或同步到上游。
+这是独立的公开源码仓库。Redmi 适配直接编辑 Sources 和 Tests/Redmi，使用根目录 bash build.sh 与 bash check.sh。日用应用按下方「日用更新」执行。未经要求不要修改偏好、登录项、配对摘要与 Hammerspoon。mac-control 仅保留管理入口、设备控制和通知发送端。两库分别核对 Git 授权。上游工作流只作参考，禁止自动发布或同步到上游。
+
+## App 界面开发规范
+
+新增或修改看板模块、详情页和设置项前阅读[本应用设计规范](docs/design/STATUS-TRIO-DESIGN-SYSTEM.md)。复用 PanelText、PanelLayout、PanelSummaryActionMetrics、SettingsChrome 和共用交互组件。同类文字、数值、对齐和操作状态遵循统一规则，禁止按选中状态改变设备名字重。新增通用样式时同步更新规范和回归用例。
 
 ## 本项目 Git 自动同步
 
@@ -12,13 +16,13 @@
 
 ## 构建和验证
 
-- 使用现有应用标识和设置。只构建 dist 下的日用版本，不另建或启动测试版，不自动安装。保留 USB 身份、固件和音频路由校验，不新增常驻轮询。
-- 运行 bash scripts/test.sh '过滤条件' 做定向回归，交付前运行 bash scripts/verify-local.sh full。可见界面测试默认关闭，未经明确授权不启用。没有实测的系统版本或硬件行为要单独说明。
+- 使用现有应用标识和设置。只构建 dist 下的日用版本，不另建或启动测试版。保留 USB 身份、固件和音频路由校验，不新增常驻轮询。
+- 运行 bash scripts/test.sh '过滤条件' 做定向回归，交付时由日用更新脚本调用 bash scripts/verify-local.sh full，避免重复构建。可见界面测试默认关闭，未经明确授权不启用。没有实测的系统版本或硬件行为要单独说明。
 - 实机验证见 README。默认不执行音量、静音、亮度或灯效写入。设备配对、快捷键和亮度、灯控脚本在 mac-control 维护。
 - 保持菜单栏与 Dock 图标一致，界面文案同步英语和简体中文。修改设置时检查导入导出范围和设置目录，用 SettingsSchemaExporter 更新 .agents/skills/status-trio-settings/references 并验证一致性。
 - 保留原作者声明、第三方许可与 Apple 设备电量组件。发布脚本和上游自动更新不属于本项目。
 
 ## 日用更新
 
-- 用户要求更新 Mac看板时，统一执行 `python3 scripts/update-local.py`，包含全量验证、签名核验、备份、原位更新、重启与检查。仅构建或测试时仍不安装。仅限已配置签名且用户要求更新的主机。
+- 用户于 2026-12-18 确认，Air 上 Mac 看板的日用构建、原位安装和重启一起执行，无需另问。构建或更新时直接运行 `python3 scripts/update-local.py`，由脚本完成全量测试、构建、签名核验、备份、原位更新、重启与检查。验证失败不安装。仅测试、明确要求暂缓或只构建不安装时按当次要求执行。其他主机另行授权。
 - 签名身份由本机钥匙串和忽略的 `.local/signing-id` 固定。不能静默更换证书、回退临时签名或重置隐私授权。仅首次从临时签名迁移时加 `--migrate-adhoc`。退出码 2 若伴随 Installed 表示已安装但有待核对项，先检查报告，勿重复安装。

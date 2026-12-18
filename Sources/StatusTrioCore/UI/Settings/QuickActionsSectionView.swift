@@ -10,6 +10,8 @@ import SwiftUI
 /// arrangement.
 struct QuickActionsSectionView: View {
     @ObservedObject var store: SettingsStore
+    @AppStorage(DesktopPresentation.factorKey) private var factor = 2.0
+    var hasBattery = true
     @EnvironmentObject private var localization: Localization
 
     private var sectionEnabled: Bool {
@@ -20,6 +22,22 @@ struct QuickActionsSectionView: View {
         SettingsPage {
             panelGroup
             actionsGroup
+            if store.isQuickActionEnabled(.demoMode) {
+                SettingsGroup(localization.string(.personalDemoMode)) {
+                    SettingsRow("cursorarrow", tint: .indigo,
+                        title: localization.string(.personalPointerFactor),
+                        subtitle: localization.string(.personalPointerFactorHelp)) {
+                        Picker("", selection: $factor) {
+                            ForEach(DesktopPresentation.factors, id: \.self) { value in
+                                Text(value.formatted() + "×").tag(value)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .settingsMenuPickerWidth()
+                    }
+                }
+            }
         }
     }
 
@@ -55,21 +73,14 @@ struct QuickActionsSectionView: View {
             titleHint: localization.string(.settingsReorderHint),
             footnote: localization.string(.settingsQuickActionsListHint)
         ) {
-            SettingsCustomRow {
-                List {
-                    ForEach(visibleOrder) { action in
-                        actionRow(action)
-                    }
-                    .onMove { source, destination in
-                        let order = store.quickActionOrder
-                        let indices = order.indices.filter { order[$0].availableWithoutHelper }
-                        let offsets = IndexSet(source.map { indices[$0] })
-                        let target = destination == indices.count ? order.count : indices[destination]
-                        store.moveQuickActions(fromOffsets: offsets, toOffset: target)
-                    }
-                }
-                .listStyle(.inset)
-                .frame(height: actionListHeight)
+            ChoiceList(items: visibleOrder, height: actionListHeight, move: { source, destination in
+                let order = store.quickActionOrder
+                let indices = order.indices.filter { order[$0].availableInPanel(hasBattery: hasBattery) }
+                let offsets = IndexSet(source.map { indices[$0] })
+                let target = destination == indices.count ? order.count : indices[destination]
+                store.moveQuickActions(fromOffsets: offsets, toOffset: target)
+            }) { action in
+                actionRow(action)
             }
         }
     }
@@ -83,7 +94,7 @@ struct QuickActionsSectionView: View {
     }
 
     private var visibleOrder: [QuickActionID] {
-        store.quickActionOrder.filter { $0.availableWithoutHelper }
+        store.quickActionOrder.filter { $0.availableInPanel(hasBattery: hasBattery) }
     }
 
     private var actionListHeight: CGFloat {
@@ -139,6 +150,24 @@ struct ActionLayoutSettings: View {
     }
 }
 
+struct ChoiceList<Item: Hashable, Row: View>: View {
+    let items: [Item]
+    let height: CGFloat
+    let move: (IndexSet, Int) -> Void
+    @ViewBuilder var row: (Item) -> Row
+
+    var body: some View {
+        SettingsCustomRow {
+            List {
+                ForEach(items, id: \.self) { item in row(item) }
+                    .onMove(perform: move)
+            }
+            .listStyle(.inset)
+            .frame(height: height)
+        }
+    }
+}
+
 struct ActionChoiceRow: View {
     let title: String
     let symbol: String
@@ -162,7 +191,7 @@ struct ActionChoiceRow: View {
                 .accessibilityHidden(true)
 
             Text(title)
-                .font(.system(size: 13))
+                .font(PanelText.name.font())
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             PanelActionGlyph(

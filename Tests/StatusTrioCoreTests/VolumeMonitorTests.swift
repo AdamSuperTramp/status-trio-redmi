@@ -1230,6 +1230,10 @@ struct VolumeDeviceListChangeTests {
         let outputs = FakeAudioOutputController(
             devices: removingDevice ? [speakers, headphones] : [speakers]
         )
+        // Hold the retry until the simulated change. A zero-delay retry can
+        // otherwise finish before the test receives the initial snapshot.
+        let (retryGate, allowRetry) = AsyncStream<Void>.makeStream()
+        defer { allowRetry.finish() }
         let monitor = VolumeMonitor(
             statusReader: InlineAudioStatusReader(
                 reader: FakeVolumeReader(result: VolumeReading(
@@ -1243,7 +1247,7 @@ struct VolumeDeviceListChangeTests {
             eventMonitor: CoreAudioVolumeEventMonitor(
                 client: client,
                 registrationRetryDelay: .zero,
-                registrationRetrySleep: { _ in }
+                registrationRetrySleep: { _ in for await _ in retryGate {} }
             ),
             outputController: outputs,
             refreshDebounceSleep: { _ in }
@@ -1264,6 +1268,7 @@ struct VolumeDeviceListChangeTests {
             // A topology change during a failed registration has no callback.
             // The bounded retry must reinstall the listener and catch up the
             // stale snapshot without any volume refresh.
+            allowRetry.finish()
         } else {
             client.triggerDeviceListChange()
         }

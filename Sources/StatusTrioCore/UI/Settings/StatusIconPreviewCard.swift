@@ -13,6 +13,7 @@ struct StatusIconPreviewCard: View {
     /// the controller publishes; `nil` in previews with no live controller.
     var inputSourceController: InputSourceController? = nil
     @Binding var isDarkBackground: Bool
+    var audioSizePreview: CenterState? = nil
     @EnvironmentObject private var localization: Localization
     @EnvironmentObject private var chargingEffectClock: ChargingEffectClock
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -176,7 +177,8 @@ struct StatusIconPreviewCard: View {
             bottomIndicatorMetric: store.bottomIndicatorMetric,
             bottomIndicatorMetricColor: store.bottomIndicatorMetric.hardwareMetric.map { store.hardwareColor(for: $0) },
             bottomIndicatorPressureColors: store.hardwareRingConfiguration.color,
-            bottomIndicatorStyle: store.effectiveBottomIndicatorStyle
+            bottomIndicatorStyle: store.effectiveBottomIndicatorStyle,
+            centerPreview: audioSizePreview
         ) {
             PreviewAppearanceToggle(
                 isDarkBackground: $isDarkBackground,

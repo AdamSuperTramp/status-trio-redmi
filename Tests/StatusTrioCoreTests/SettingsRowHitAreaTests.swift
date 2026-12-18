@@ -26,7 +26,6 @@ final class SettingsRowHitAreaTests: VisibleUITestCase {
             requestWiFiNameAccess: {},
             requestBluetoothAuthorization: {},
             openBatterySettings: {},
-            openAppBatterySettings: {},
             openWiFiSettings: {},
             openNetworkSettings: {},
             openSharingSettings: {},

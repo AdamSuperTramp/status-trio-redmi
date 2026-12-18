@@ -6,24 +6,25 @@ import Testing
 @Suite("Center percentage interactive range")
 @MainActor
 struct CenterPercentageInteractiveRangeTests {
-    @Test func explicitEditsUseOneHundredThroughOneHundredEightyPercent() {
+    @Test func explicitEditsUseExpandedCenterRange() {
         var configuration = IconConfigurationV1.classic
         IconDesignerEditingModel.settingCommonPercentageScale(0.1, in: &configuration)
-        #expect(configuration.appearance.center.normalizedSizePercentage == 1.0)
+        #expect(configuration.appearance.center.normalizedSizePercentage == 0.8)
         IconDesignerEditingModel.settingCommonPercentageScale(9, in: &configuration)
-        #expect(configuration.appearance.center.normalizedSizePercentage == 1.8)
-        #expect(configuration.normalized().appearance.center.normalizedSizePercentage == 1.8)
-        #expect(IconDesignerEditingModel.commonPercentageScaleRange == 1.0...1.8)
-        #expect(IconDesignerEditingModel.commonPercentageScaleSliderValue(for: 0.5) == 1.0)
+        #expect(configuration.appearance.center.normalizedSizePercentage == 2.8)
+        #expect(configuration.normalized().appearance.center.normalizedSizePercentage == 2.8)
+        #expect(IconDesignerEditingModel.commonPercentageScaleRange == 0.8...2.8)
+        #expect(IconDesignerEditingModel.commonPercentageScaleSliderValue(for: 0.5) == 0.8)
         #expect(IconDesignerEditingModel.commonPercentageScaleSliderValue(for: 1.8) == 1.8)
-        #expect(IconDesignerEditingModel.commonPercentageScaleSliderValue(for: 2.0) == 1.8)
+        #expect(IconDesignerEditingModel.commonPercentageScaleSliderValue(for: 2.5) == 2.5)
+        #expect(IconDesignerEditingModel.commonPercentageScaleSliderValue(for: 3.0) == 2.8)
     }
 
     @Test func percentageLabelsShowTheUnprojectedScaleWhileSliderProjectsLegacyValues() {
         #expect(IconDesignerEditingModel.commonPercentageScaleLabel(for: 0.75) == "75%")
         #expect(IconDesignerEditingModel.commonPercentageScaleLabel(for: 1.0) == "100%")
         #expect(IconDesignerEditingModel.commonPercentageScaleLabel(for: 1.8) == "180%")
-        #expect(IconDesignerEditingModel.commonPercentageScaleSliderValue(for: 0.75) == 1.0)
+        #expect(IconDesignerEditingModel.commonPercentageScaleSliderValue(for: 0.75) == 0.8)
     }
 
     @Test func openingLegacyValueProjectsTheControlWithoutChangingStorageOrRenderedScale() throws {
@@ -35,7 +36,7 @@ struct CenterPercentageInteractiveRangeTests {
         #expect(IconDesignerEditingModel.commonPercentageScale(
             for: .systemBatteryPercentage, in: openedConfiguration
         ) == 0.75)
-        #expect(IconDesignerEditingModel.commonPercentageScaleSliderValue(for: 0.75) == 1.0)
+        #expect(IconDesignerEditingModel.commonPercentageScaleSliderValue(for: 0.75) == 0.8)
         #expect(configuration.appearance.center.normalizedPercentageScale == 0.75)
 
         let legacyScene = IconPaletteResolver.apply(
@@ -59,7 +60,7 @@ struct CenterPercentageInteractiveRangeTests {
             IconDesignerEditingModel.commonPercentageScaleSliderValue(for: 0.75),
             in: &configuration
         )
-        #expect(configuration.appearance.center.normalizedSizePercentage == 1.0)
+        #expect(configuration.appearance.center.normalizedSizePercentage == 0.8)
         #expect(configuration.appearance.center.normalizedPercentageScale == 0.75)
     }
 

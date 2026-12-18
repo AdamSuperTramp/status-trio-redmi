@@ -110,6 +110,8 @@ final class AnchoredStatusPanel: NSPanel {
         case none
     }
 
+    private var revealGeneration: UInt = 0
+
     /// Set by `show` between ordering the window in transparent and revealing it
     /// once the first layout has settled, so a size correction never flashes.
     private var pendingReveal = false
@@ -236,7 +238,7 @@ final class AnchoredStatusPanel: NSPanel {
     ) {
         layoutMetrics.attachWindow(measurementID: measurementID) { [weak self] height in
             guard let self else { return }
-            self.requestContentSize(NSSize(width: 330, height: height))
+            self.requestContentSize(NSSize(width: PanelLayout.width, height: height))
         }
         contentHost = hostingController
         hostingController.onLayout = { [weak self, weak hostingController] size in
@@ -287,6 +289,7 @@ final class AnchoredStatusPanel: NSPanel {
         dockInset: NSEdgeInsets = DockReveal.noInset,
         revealStyle: RevealStyle = .fade
     ) {
+        revealGeneration &+= 1
         anchorView = view
         anchorRectInView = rect
         self.preferredEdge = preferredEdge
@@ -322,7 +325,9 @@ final class AnchoredStatusPanel: NSPanel {
         pendingReveal = true
         pendingRevealStyle = revealStyle
         hasNotifiedReveal = false
+        let generation = revealGeneration
         DispatchQueue.main.async { [weak self] in
+            guard self?.revealGeneration == generation else { return }
             self?.revealAfterSettling()
         }
     }
@@ -468,14 +473,7 @@ final class AnchoredStatusPanel: NSPanel {
             var startFrame = settledFrame
             startFrame.origin.y += 10
             setFrame(startFrame, display: false)
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.18
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                context.allowsImplicitAnimation = true
-                self.notifyRevealBegin()
-                self.animator().setFrame(settledFrame, display: true)
-                self.animator().alphaValue = 1
-            }
+            animateReveal(to: settledFrame, duration: 0.18)
         case .slide:
             // Start a little to the outer side of the anchor and settle in, so
             // the panel reads as sliding out of the menu-bar item. The detail
@@ -494,14 +492,7 @@ final class AnchoredStatusPanel: NSPanel {
             }
             startFrame.origin.x += offsetX
             setFrame(startFrame, display: false)
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.16
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                context.allowsImplicitAnimation = true
-                self.notifyRevealBegin()
-                self.animator().setFrame(settledFrame, display: true)
-                self.animator().alphaValue = 1
-            }
+            animateReveal(to: settledFrame, duration: 0.16)
         case .quick:
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.05
@@ -512,6 +503,29 @@ final class AnchoredStatusPanel: NSPanel {
         case .none:
             // Handled above; the switch only needs to stay exhaustive.
             alphaValue = 1
+        }
+    }
+
+    private func animateReveal(to settledFrame: NSRect, duration: TimeInterval) {
+        let generation = revealGeneration
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = duration
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            context.allowsImplicitAnimation = true
+            self.notifyRevealBegin()
+            self.animator().setFrame(settledFrame, display: true)
+            self.animator().alphaValue = 1
+        } completionHandler: { [weak self] in
+            Task { @MainActor in
+                // AppKit can finish at the pre-refresh frame after the device
+                // list has grown. Reconcile only this presentation, once.
+                guard let self, self.isVisible, self.revealGeneration == generation,
+                      self.detailPlacement == nil else { return }
+                self.remeasureContent()
+                if let height = self.layoutMetrics.contentHeight {
+                    self.requestContentSize(NSSize(width: PanelLayout.width, height: height))
+                }
+            }
         }
     }
 
@@ -529,6 +543,7 @@ final class AnchoredStatusPanel: NSPanel {
         // A hidden window has nothing to tear down; callers rely on `isShown`
         // before they act on a close.
         guard isVisible else { return }
+        revealGeneration &+= 1
         layoutMetrics.setPresented(false)
         detailPlacement = nil
         detailResizeCoordinator.cancel()

@@ -19,6 +19,12 @@ enum PanelSummaryIntent: Equatable, Sendable {
     case openBluetoothPermissionSettings
 }
 
+struct PanelBatteryGauge: Equatable, Sendable {
+    enum Marker: Equatable, Sendable { case none, bolt, plug }
+    let progress: Double
+    let marker: Marker
+}
+
 struct PanelSummaryState: Equatable, Sendable {
     let title: String
     let subtitle: String
@@ -32,6 +38,7 @@ struct PanelSummaryState: Equatable, Sendable {
     /// The provisional single-line power info bar under the battery module.
     /// `nil` unless the user enabled the option and at least one rail is fresh.
     var powerInfoBar: PowerInfoBarState? = nil
+    var batteryGauge: PanelBatteryGauge? = nil
     /// VPN-only: `nil` keeps the row read-only and is how proxy-only and
     /// tunnel-only rows stay honest about having no service to control.
     var vpnPower: VPNPowerPresentation? = nil

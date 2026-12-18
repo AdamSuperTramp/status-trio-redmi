@@ -295,7 +295,7 @@ struct BluetoothSectionView: View {
                                     .opacity(isShown ? 1 : 0.65)
 
                                 Text(device.name)
-                                    .font(.system(size: 13))
+                                    .font(PanelText.name.font())
                                     .foregroundStyle(Color.primary)
                                     .lineLimit(1)
                                     .frame(maxWidth: .infinity, alignment: .leading)

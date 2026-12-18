@@ -129,6 +129,11 @@ extension SettingsStore {
                     monochromeChargingRing: nil
                 )
             }
+            .combineLatest($batteryPercentageThreshold) { inputs, threshold in
+                var updated = inputs
+                updated.percentageThreshold = threshold
+                return updated
+            }
             .combineLatest($batteryFullThreshold) { inputs, fullThreshold in
                 var updated = inputs
                 updated.fullThreshold = fullThreshold
@@ -223,6 +228,7 @@ private struct BatteryAppearanceInputs {
     var showsChargingEffect: Bool
     var showsChargingBoltHeartbeat: Bool
     var splitGapProgress: Bool
+    var percentageThreshold = BatteryIconOptions.defaultPercentageThreshold
     var fullThreshold: Double
     var batteryStatusColors: BatteryStatusColors
     var monochromeChargingRing: Bool?
@@ -238,6 +244,8 @@ private struct BatteryAppearanceInputs {
             textScale: symbolScale * BatteryIconOptions.defaultTextScale,
             ringStrokeScale: ringStrokeScale,
             batteryStatusColors: batteryStatusColors,
+            percentageThreshold: percentageThreshold,
+
             onBatteryMarker: onBatteryMarker,
             chargingMarker: chargingMarker,
             connectedMarker: connectedMarker,

@@ -221,7 +221,7 @@ final class StatusPanelActions {
             },
             closeBatteryDetails: { store.batteryDetails.deactivate() },
             wifiNameAccess: { store.popupSnapshot.wifi.nameAccess },
-            activateWiFiDetails: { store.wifiNetworks.activate(nameAccess: $0) },
+            activateWiFiDetails: { store.wifiNetworks.activate(nameAccess: $0, onDemand: true) },
             closeWiFiDetails: { store.wifiNetworks.deactivate() },
             setWiFiPower: { store.setWiFiPower($0) },
             setVPNPower: { store.setVPNPower($0) },

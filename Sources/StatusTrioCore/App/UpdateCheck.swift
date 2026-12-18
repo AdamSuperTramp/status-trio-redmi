@@ -1,8 +1,9 @@
+import ServiceManagement
 import CoreBluetooth
 import CoreLocation
 import Foundation
 
-/// Only the updater supplies a nonce. Never ask for access during a check.
+/// Only the updater supplies a nonce. Registration requires a separate opt-in flag.
 @MainActor
 enum UpdateCheck {
     static func scheduleIfRequested() {
@@ -27,11 +28,18 @@ enum UpdateCheck {
             case .notDetermined: bluetooth = "notDetermined"
             @unknown default: bluetooth = "unknown"
             }
-            let result = [
+            var result = [
                 "location": location, "bluetooth": bluetooth,
                 "login": String(describing: SystemLaunchAtLoginService().status),
                 "pid": String(ProcessInfo.processInfo.processIdentifier)
             ]
+            if args.contains("--enable-panel-low-power") {
+                do {
+                    try PanelPowerService.register()
+                    result["lowPower"] = await PanelPowerService.request(nil) ? "verified" :
+                        "status-\(PanelPowerService.service.status.rawValue)"
+                } catch { result["lowPower"] = error.localizedDescription }
+            }
             let url = URL.cachesDirectory.appendingPathComponent("StatusTrio-\(nonce.uuidString).json")
             try? JSONEncoder().encode(result).write(to: url, options: .atomic)
         }

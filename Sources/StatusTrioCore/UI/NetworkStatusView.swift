@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct NetworkStatusView: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
+    @Environment(\.pairedSection) private var paired
     @EnvironmentObject private var localization: Localization
     var showsWiFiPowerControl = false
     var wifiPowerIsOn = false
@@ -39,27 +39,35 @@ struct NetworkStatusView: View {
     var body: some View {
         HStack(alignment: .center, spacing: PanelSummaryActionMetrics.actionSpacing) {
             Button(action: { activateRow() }) {
-                HStack(alignment: .center, spacing: 10) {
-                    PanelSymbolView(source: state.symbol)
-                        .foregroundStyle(state.tint.color(caution: .orange))
-                        .frame(
-                            width: PanelSummaryActionMetrics.hitTarget,
-                            height: PanelSummaryActionMetrics.hitTarget
-                        )
-                        .accessibilityHidden(true)
+                if paired {
+                    PairedSectionLabel(state: state,
+                        subtitle: showPowerFailure ? localization.string(.wifiPowerChangeFailed) : state.subtitle,
+                        chevron: showsDisclosureChevron, caution: .orange)
+                } else {
+                    HStack(alignment: .center, spacing: 10) {
+                        PanelSymbolView(source: state.symbol)
+                            .foregroundStyle(state.tint.color(caution: .orange))
+                            .frame(
+                                width: PanelSummaryActionMetrics.hitTarget,
+                                height: PanelSummaryActionMetrics.hitTarget
+                            )
+                            .accessibilityHidden(true)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(state.title)
-                            .font(.headline.weight(panelBoldText ? .semibold : .regular))
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        subtitle
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(state.title)
+                                .panelText(.name)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                            subtitle
+                        }
+                        Spacer()
                     }
-                    Spacer()
+                    .contentShape(Rectangle())
+                    .panelDestination(showsDisclosureChevron && !showsPowerToggle, verticalOffset: 0)
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PanelRowStyle())
+            .disabled(!showsDisclosureChevron && state.intent != .requestWiFiNameAccess && state.intent != .locationSettings)
             .accessibilityLabel(state.accessibilityLabel)
             .accessibilityValue(state.accessibilityValue)
 
@@ -67,28 +75,27 @@ struct NetworkStatusView: View {
                 powerToggle
             }
 
-            // The row already opens the page from its text; the chevron is its
-            // visual affordance. It stays a sibling so the power control can sit
-            // between the row content and it.
-            if showsDisclosureChevron {
+            // A separate power button must stay outside the navigation target.
+            if !paired && showsDisclosureChevron && showsPowerToggle {
                 Button(action: { activateRow() }) {
                     PanelActionGlyph(
                         systemName: "chevron.right",
                         font: .caption.weight(.semibold),
-                        size: PanelSummaryActionMetrics.actionSlot
+                        size: PanelSummaryActionMetrics.actionSlot,
+                        verticalOpticalOffset: -1
                     )
                 }
-                .buttonStyle(.plain)
+                .panelGlyphFeedback()
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
             }
 
-            if state.showsSettings {
+            if !showsDisclosureChevron && state.showsSettings {
                 Button(action: isWired ? onOpenNetworkSettings : onOpenWiFiSettings) {
                     PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
                 }
                 .labelStyle(.iconOnly)
-                .buttonStyle(.plain)
+                .panelGlyphFeedback()
                 .foregroundStyle(.secondary)
                 .help(localization.string(isWired ? .ethernetActionOpenSettings : .wifiActionOpenSettings))
                 .accessibilityLabel(
@@ -123,7 +130,7 @@ struct NetworkStatusView: View {
         } label: {
             PanelActionGlyph(systemName: "power", size: PanelSummaryActionMetrics.actionSlot)
         }
-        .buttonStyle(.plain)
+        .panelGlyphFeedback()
         .foregroundStyle(wifiPowerIsOn ? Color.accentColor : Color.secondary)
         .disabled(!wifiPowerCanSet)
         .help(
@@ -141,17 +148,17 @@ struct NetworkStatusView: View {
     private var subtitle: some View {
         if showPowerFailure {
             Text(localization.string(.wifiPowerChangeFailed))
-                .font(.caption)
+                .panelText(.note)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
         } else if state.subtitle == " " {
             Text(verbatim: " ")
-                .font(.caption)
+                .panelText(.note)
                 .accessibilityHidden(true)
         } else if !state.subtitle.isEmpty {
             Text(state.subtitle)
-                .font(.caption)
+                .panelText(.note)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(isWired ? .middle : .tail)

@@ -21,6 +21,15 @@ enum BluetoothDeviceActionState: Equatable, Sendable {
     case disconnecting
     /// The action did not take effect; the row shows this for a few seconds.
     case failed(BluetoothDeviceAction)
+
+    /// A visual preview only. Actions, grouping and battery data use the live device.
+    var pendingConnection: Bool? {
+        switch self {
+        case .connecting: true
+        case .disconnecting: false
+        case .failed: nil
+        }
+    }
 }
 
 /// What a row reports about a device: its connection, or what an action is doing
@@ -89,6 +98,26 @@ enum BluetoothDeviceActionPolicy {
         case .failed(.connect): .connectFailed
         case .failed(.disconnect): .disconnectFailed
         case nil: device.isConnected ? .connected : .notConnected
+        }
+    }
+}
+
+/// Keep the tap order while requests overlap. Always render fresh row values.
+struct BluetoothActionOrder {
+    private var ranks: [String: Int] = [:]
+
+    mutating func capture(_ ids: [String]) {
+        ranks = Dictionary(ids.enumerated().map { ($0.element, $0.offset) },
+                           uniquingKeysWith: { first, _ in first })
+    }
+
+    func rows<Row>(_ rows: [Row], id: KeyPath<Row, String>,
+                   actions: [String: BluetoothDeviceActionState]) -> [Row] {
+        guard !ranks.isEmpty, actions.values.contains(where: { $0.pendingConnection != nil }) else {
+            return rows
+        }
+        return rows.sorted {
+            ranks[$0[keyPath: id], default: Int.max] < ranks[$1[keyPath: id], default: Int.max]
         }
     }
 }

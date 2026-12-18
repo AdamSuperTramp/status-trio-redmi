@@ -1240,11 +1240,19 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
     }
 
     func setVolume(_ scalar: Double) {
+        setVolume(scalar, discreteWheel: false)
+    }
+
+    func setWheelVolume(_ scalar: Double) {
+        setVolume(scalar, discreteWheel: true)
+    }
+
+    private func setVolume(_ scalar: Double, discreteWheel: Bool) {
         guard lifecycle != .stopped else { return }
         if latestStatus.currentDevice?.uid == RedmiVolumeReader.uid {
             guard scalar.isFinite, latestStatus.canSetVolume, !displayAsleep else { return }
             let target = Int((min(1, max(0, scalar)) * 100).rounded())
-            redmiTarget = target
+            redmiTarget = RedmiVolumeTarget(level: target, wheel: discreteWheel)
             redmiValue = Double(target) / 100
             publishRedmi()
             readRedmiIfNeeded()
@@ -1435,7 +1443,7 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
         refresh()
     }
 
-    private var redmiTarget: Int?
+    private var redmiTarget: RedmiVolumeTarget?
     private var redmiMuted: Bool?
     private var redmiMutePending = false
     var redmiToggleMute: @Sendable () async -> RedmiVolumeReader.Reading? = {
@@ -1443,13 +1451,14 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
     }
     var redmiWrite: @Sendable (Int) async -> RedmiVolumeReader.Reading? = { await RedmiVolumeReader.read(target: $0) }
     private var redmiID: AudioDeviceID?
+    var redmiVolumeMemory = RedmiVolumeMemory()
     private var redmiValue: Double?
     private var redmiRequested = true
     private var redmiGeneration: UInt64 = 0
     private var redmiTask: Task<Void, Never>?
     private var redmiNextRead = ContinuousClock.now
     private var redmiKeyPending = false
-    private var redmiKeyDeadline = ContinuousClock.now
+    private var redmiCadence = RedmiVolumeCadence()
     nonisolated(unsafe) private var redmiObserver: NSObjectProtocol?
     // The notification never supplies a value, command or USB target.
     var redmiRead: @Sendable () async -> RedmiVolumeReader.Reading? = { await RedmiVolumeReader.read() }
@@ -1482,7 +1491,7 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
         redmiMuted = nil
         redmiMutePending = false
         redmiKeyPending = false
-        redmiKeyDeadline = .now
+        redmiCadence = RedmiVolumeCadence()
         redmiGeneration &+= 1
         redmiTask?.cancel()
         redmiID = nil
@@ -1513,7 +1522,7 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
         redmiRequested = false
         guard key || ContinuousClock.now >= redmiNextRead else { return }
         let generation = redmiGeneration
-        let deadline = redmiKeyDeadline
+        let deadline = redmiCadence.deadline(for: redmiTarget, otherPending: redmiKeyPending || redmiMutePending)
         redmiTask = Task { [weak self] in
             // Coalesce to one pending operation. No timer exists without an event.
             if key && deadline > .now { try? await Task.sleep(until: deadline, clock: .continuous) }
@@ -1524,6 +1533,12 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
                   self.latestStatus.currentDevice?.id == id, self.lifecycle == .running, !self.displayAsleep else {
                 self.readRedmiIfNeeded()
                 return
+            }
+            if let value { self.redmiVolumeMemory.save(value.scalar) }
+            // A reversal can land back on the value just confirmed by the display.
+            if let value, let pending = self.redmiTarget, pending.wheel,
+               !self.redmiMutePending, value.scalar == Double(pending.level) / 100 {
+                self.redmiTarget = nil
             }
             if self.redmiTarget == nil { self.redmiValue = value?.scalar }
             self.redmiMuted = value?.muted
@@ -1538,7 +1553,7 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
         guard !Task.isCancelled, generation == redmiGeneration, !displayAsleep,
               lifecycle == .running else { return nil }
         if redmiKeyPending || redmiMutePending || redmiTarget != nil {
-            redmiKeyDeadline = ContinuousClock.now.advanced(by: .milliseconds(200))
+            redmiCadence.started(redmiTarget, otherPending: redmiKeyPending || redmiMutePending)
         }
         redmiKeyPending = false
         if redmiMutePending {
@@ -1547,7 +1562,7 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
         }
         if let target = redmiTarget {
             redmiTarget = nil
-            return await redmiWrite(target)
+            return await redmiWrite(target.level)
         }
         return await redmiRead()
     }
@@ -2067,5 +2082,48 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
     private func teardown() {
         eventMonitor.stop()
         continuation.finish()
+    }
+}
+
+/// Only for the device list. Never restore a slider or enable writes from this value.
+struct RedmiVolumeMemory {
+    let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    private var key: String { "redmi.volume.lastConfirmed." + RedmiVolumeReader.uid }
+
+    var scalar: Double? {
+        guard let value = defaults.object(forKey: key) as? Double,
+              (0...1).contains(value) else { return nil }
+        return value
+    }
+
+    func save(_ value: Double) {
+        guard (0...1).contains(value), value != scalar else { return }
+        defaults.set(value, forKey: key)
+    }
+}
+
+struct RedmiVolumeTarget {
+    let level: Int
+    let wheel: Bool
+}
+
+/// Only consecutive discrete wheel writes may skip the 200 ms spacing.
+/// The monitor still serializes transport calls and keeps just the latest target.
+struct RedmiVolumeCadence {
+    private var last = ContinuousClock.now.advanced(by: .milliseconds(-200))
+    private var lastWasWheel = false
+
+    mutating func started(_ target: RedmiVolumeTarget?, otherPending: Bool, now: ContinuousClock.Instant = .now) {
+        lastWasWheel = target?.wheel == true && !otherPending
+        last = now
+    }
+
+    func deadline(for target: RedmiVolumeTarget?, otherPending: Bool) -> ContinuousClock.Instant {
+        lastWasWheel && target?.wheel == true && !otherPending ? last : last.advanced(by: .milliseconds(200))
     }
 }

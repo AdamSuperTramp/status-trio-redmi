@@ -1,8 +1,9 @@
 import Foundation
 
 struct BatteryIconOptions: Equatable, Hashable, Sendable {
-    /// What the top gap shows while on battery (not on power) — the level
-    /// percentage or nothing (#315).
+    static let defaultPercentageThreshold = 20
+    /// Exclusive upper bound for the on-battery conditional marker.
+    let percentageThreshold: Int
     let onBatteryMarker: BatteryTopMarker
     /// What the top gap shows while charging — percentage / bolt / plug / nothing.
     let chargingMarker: BatteryTopMarker
@@ -77,6 +78,7 @@ struct BatteryIconOptions: Equatable, Hashable, Sendable {
         textScale: Double = defaultTextScale,
         ringStrokeScale: Double = defaultRingStrokeScale,
         batteryStatusColors: BatteryStatusColors = .standard,
+        percentageThreshold: Int = defaultPercentageThreshold,
         onBatteryMarker: BatteryTopMarker? = nil,
         chargingMarker: BatteryTopMarker? = nil,
         connectedMarker: BatteryTopMarker? = nil,
@@ -84,6 +86,7 @@ struct BatteryIconOptions: Equatable, Hashable, Sendable {
         monochromeCharging: Bool? = nil
     ) {
         let legacyOnBattery: BatteryTopMarker = showsPercentage ? .percentage : .hidden
+        self.percentageThreshold = min(100, max(1, percentageThreshold))
         self.onBatteryMarker = onBatteryMarker ?? legacyOnBattery
         self.chargingMarker = chargingMarker
             ?? (showsChargingIndicator ? .bolt : legacyOnBattery)

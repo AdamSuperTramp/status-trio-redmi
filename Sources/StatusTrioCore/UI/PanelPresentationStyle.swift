@@ -3,13 +3,7 @@ import SwiftUI
 
 enum PanelSummaryActionMetrics {
     static let hitTarget: CGFloat = 24
-    /// Fixed horizontal slot for the leading (mute/input/brightness) glyph so
-    /// the volume, mic, and brightness sliders all start on the same x.
-    ///
-    /// The three panel rows use different SF Symbols (speaker / mic / sun) whose
-    /// natural ink widths differ; without a shared slot width the sliders'
-    /// leading edge drifts between rows. Equal slots keep every slider's
-    /// leading edge aligned.
+    /// Named brightness rows add a fixed label column after this icon.
     static let leadingGlyphSlot: CGFloat = 24
     /// One fixed square slot for every *trailing* action glyph in a summary row.
     ///
@@ -90,6 +84,55 @@ extension PanelTint {
     }
 }
 
+/// Shared by the single-column battery row and paired section labels.
+struct PanelSummarySymbol: View {
+    let state: PanelSummaryState
+    var size: CGFloat = 15
+
+    var body: some View {
+        if let gauge = state.batteryGauge {
+            battery(gauge)
+        } else {
+            PanelSymbolView(source: state.symbol, size: size)
+        }
+    }
+
+    private func battery(_ gauge: PanelBatteryGauge) -> some View {
+        let width = size * 1.32
+        let height = size * 0.71
+        let fill = width * CGFloat(gauge.progress)
+        let shell = RoundedRectangle(cornerRadius: height * 0.24, style: .continuous)
+        return HStack(spacing: size * 0.05) {
+            ZStack(alignment: .leading) {
+                shell.strokeBorder(lineWidth: 1).opacity(0.65)
+                Rectangle().frame(width: fill)
+            }
+            .frame(width: width, height: height, alignment: .leading)
+            .clipShape(shell)
+            // Cut the marker out of the fill and tint it over the empty part.
+            .overlay { marker(gauge.marker).blendMode(.destinationOut) }
+            .compositingGroup()
+            .overlay {
+                marker(gauge.marker)
+                    .frame(width: width, height: height)
+                    .mask(alignment: .trailing) { Rectangle().frame(width: width - fill) }
+            }
+            Capsule().frame(width: size * 0.09, height: height * 0.4)
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    @ViewBuilder
+    private func marker(_ marker: PanelBatteryGauge.Marker) -> some View {
+        if marker != .none {
+            Image(systemName: marker == .bolt ? "bolt.fill" : StatusIconGeometry.batteryPlugSymbolName)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size * 0.58, height: size * 0.55)
+        }
+    }
+}
+
 struct PanelSymbolView: View {
     let source: IconSymbolSource
     var size: CGFloat = 15
@@ -108,7 +151,13 @@ struct PanelSymbolView: View {
                     .font(.system(size: size, weight: weight))
             }
         case let .primitive(primitive):
-            Image(systemName: symbolName(for: primitive)).font(.system(size: size, weight: weight))
+            if primitive == .flip6 {
+                Image(nsImage: AudioArtwork.flip6).resizable().frame(width: size, height: size)
+            } else if primitive == .earClip {
+                Image(nsImage: AudioArtwork.earClip).resizable().frame(width: size, height: size)
+            } else {
+                Image(systemName: symbolName(for: primitive)).font(.system(size: size, weight: weight))
+            }
         }
     }
 
@@ -119,6 +168,7 @@ struct PanelSymbolView: View {
     private func symbolName(for primitive: IconPrimitive) -> String {
         switch primitive {
         case .earClip: "ear"
+        case .flip6: "hifispeaker.fill"
         case .wiredPort: "cable.connector"
         case .screenWedge: "display"
         case .arrowWedge: "arrow.left.and.right"
@@ -148,7 +198,7 @@ struct PanelDetailRowsView: View {
                                 .multilineTextAlignment(.trailing)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PanelRowStyle())
                         .textSelection(.enabled)
                         .accessibilityLabel("\(row.label): \(row.accessibilityValue)")
                     } else {

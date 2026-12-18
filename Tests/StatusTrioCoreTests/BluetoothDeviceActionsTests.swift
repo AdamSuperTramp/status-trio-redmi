@@ -2,15 +2,30 @@ import Foundation
 import XCTest
 @testable import StatusTrioCore
 
-/// Tapping a device row asks the system to connect or disconnect it. Nothing in
-/// this path flips a row optimistically: the report decides, the request only
-/// starts a wait that either sees the report change or fails.
+/// The badge previews intent while the controller waits for actual device state.
 @MainActor
 final class BluetoothDeviceActionsTests: XCTestCase {
     private let airPodsAddress = "AC:90:85:C2:9C:1F"
 
     private func makeDevice(isConnected: Bool, name: String = "AirPods", kind: BluetoothDeviceKind = .audio) -> BluetoothDevice {
         BluetoothDevice(id: airPodsAddress, name: name, kind: kind, isConnected: isConnected)
+    }
+
+    func testBadgePreviewsIntentAndFallsBackToLiveStateOnFailure() {
+        XCTAssertEqual(BluetoothDeviceActionState.connecting.pendingConnection, true)
+        XCTAssertEqual(BluetoothDeviceActionState.disconnecting.pendingConnection, false)
+        XCTAssertNil(BluetoothDeviceActionState.failed(.connect).pendingConnection)
+        XCTAssertNil(BluetoothDeviceActionState.failed(.disconnect).pendingConnection)
+    }
+
+    func testPendingOrderRetainsLiveRowsAndReleasesAfterFailureOrSuccess() {
+        var order = BluetoothActionOrder()
+        order.capture(["a", "b", "gone"])
+        let live = ["new", "b", "a"]
+        XCTAssertEqual(order.rows(live, id: \.self, actions: ["a": .disconnecting, "b": .connecting]),
+                       ["a", "b", "new"])
+        XCTAssertEqual(order.rows(live, id: \.self, actions: ["a": .failed(.disconnect)]), live)
+        XCTAssertEqual(order.rows(live, id: \.self, actions: [:]), live)
     }
 
     private func makeController(

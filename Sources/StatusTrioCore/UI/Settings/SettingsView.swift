@@ -70,7 +70,7 @@ struct SettingsView: View {
     enum Section: String, CaseIterable, Identifiable {
         case appIcon
         case battery
-        case keepAwake, mijia
+        case keepAwake, signalSources, mijia
         case network
         case bluetooth
         case audio
@@ -93,6 +93,7 @@ struct SettingsView: View {
             switch self {
             case .appIcon: return .symbol("macwindow.on.rectangle")
             case .battery: return .symbol(SymbolFallback.name("battery.100percent", "battery.100"))
+            case .signalSources: return .symbol("display.2")
             case .mijia: return .symbol("house.fill")
             case .keepAwake: return .symbol("square.grid.2x2.fill")
             case .network: return .symbol("wifi")
@@ -114,6 +115,7 @@ struct SettingsView: View {
             switch self {
             case .appIcon: return .indigo
             case .battery: return .green
+            case .signalSources: return .blue
             case .mijia: return .teal
             case .keepAwake: return .indigo
             case .network: return .blue
@@ -134,12 +136,13 @@ struct SettingsView: View {
             switch self {
             case .appIcon: return localization.string(.settingsTabAppIcon)
             case .battery: return localization.string(.settingsTabBattery)
+            case .signalSources: return localization.string(.signalSources)
             case .mijia: return localization.string(.mijia)
             case .keepAwake: return localization.string(.settingsPopupOrderQuickActions)
             case .network: return localization.string(.settingsTabNetwork)
             case .bluetooth: return localization.string(.settingsTabBluetooth)
             case .audio:   return localization.string(.settingsTabAudio)
-            case .brightness: return localization.string(.settingsTabBrightness)
+            case .brightness: return localization.string(.settingsPopupOrderBrightness)
             case .monitor: return localization.string(.settingsTabMonitor)
             case .collection: return localization.string(.settingsTabCollection)
             case .popover: return localization.string(.settingsTabPanel)
@@ -516,10 +519,12 @@ struct SettingsView: View {
                 previewIsDark: previewIsDarkBinding,
                 subtopic: subtopicIfSelectionMatches(.battery)
             )
+        case .signalSources:
+            SignalSettings(store: store)
         case .mijia:
             TerminalSettings(store: store)
         case .keepAwake:
-            QuickActionsSectionView(store: store)
+            QuickActionsSectionView(store: store, hasBattery: statusStore.snapshot.battery.isPresent)
         case .network:
             NetworkSectionView(
                 store: store,

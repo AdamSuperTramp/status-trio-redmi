@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class AppIconRingViewTests: XCTestCase {
     func testMarkerOptionLists() {
-        XCTAssertEqual(BatteryTopMarker.onBatteryOptions, [.percentage, .hidden])
+        XCTAssertEqual(BatteryTopMarker.onBatteryOptions, [.percentage, .belowThreshold, .hidden])
         XCTAssertEqual(BatteryTopMarker.onPowerOptions, [.percentage, .bolt, .plug, .hidden])
         XCTAssertEqual(BatteryTopMarker.noBatteryOptions, [.plug, .bolt, .hidden])
     }
@@ -28,6 +28,40 @@ final class AppIconRingViewTests: XCTestCase {
             ),
             .empty
         )
+    }
+
+    func testDigitsOnlyBelowThresholdOnBattery() {
+        let options = options(onBattery: .belowThreshold, charging: .bolt, connected: .plug)
+        func gap(_ level: Int?, charging: Bool = false, onPower: Bool = false) -> BatteryGapContent {
+            StatusMappings.batteryGapContent(
+                battery(charging: charging, onPower: onPower, level: level), options: options
+            )
+        }
+        XCTAssertEqual(gap(19), .percentage)
+        XCTAssertEqual(gap(20), .empty)
+        XCTAssertEqual(gap(21), .empty)
+        XCTAssertEqual(gap(nil), .empty)
+        XCTAssertEqual(gap(19, charging: true, onPower: true), .bolt)
+        XCTAssertEqual(gap(19, onPower: true), .plug)
+    }
+
+    func testCustomThresholdSurvivesReloadAndIconProjection() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(store.batteryPercentageThreshold, 20)
+        store.batteryOnBatteryMarker = .belowThreshold
+        store.batteryPercentageThreshold = 35
+        let restored = SettingsStore(defaults: suite.defaults)
+        let options = restored.derivedIconConfigurationFromSettings().legacyPresentationConfiguration.battery
+        XCTAssertEqual(options.onBatteryMarker, .belowThreshold)
+        XCTAssertEqual(options.percentageThreshold, 35)
+        XCTAssertEqual(StatusMappings.batteryGapContent(
+            battery(charging: false, onPower: false, level: 34), options: options
+        ), .percentage)
+        XCTAssertEqual(StatusMappings.batteryGapContent(
+            battery(charging: false, onPower: false, level: 35), options: options
+        ), .empty)
     }
 
     func testChargingStateUsesTheChargingMarker() {
@@ -132,9 +166,9 @@ final class AppIconRingViewTests: XCTestCase {
         )
     }
 
-    private func battery(charging: Bool, onPower: Bool) -> BatteryStatus {
+    private func battery(charging: Bool, onPower: Bool, level: Int? = 60) -> BatteryStatus {
         BatteryStatus(
-            rawPercentage: 60,
+            rawPercentage: level,
             isPresent: true,
             isCharging: charging,
             isCharged: false,

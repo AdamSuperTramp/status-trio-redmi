@@ -97,6 +97,9 @@ private func checkKeySync() async {
     let source = TestAudio()
     let reads = KeyTestReader()
     let monitor = VolumeMonitor(statusReader: source)
+    let suite = "RedmiKeySync." + UUID().uuidString
+    defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+    monitor.redmiVolumeMemory = RedmiVolumeMemory(defaults: UserDefaults(suiteName: suite)!)
     monitor.redmiRead = { await reads.read() }
     monitor.redmiWrite = { await reads.write($0) }
     monitor.setDetailsVisible(false)
@@ -136,6 +139,7 @@ private func checkKeySync() async {
     try? await Task.sleep(for: .milliseconds(140))
     await reads.check(4)
     precondition(last?.scalar == 0.51)
+    precondition(monitor.redmiVolumeMemory.scalar == 0.03)
     source.mi = true
     monitor.refresh()
     try? await Task.sleep(for: .milliseconds(180))
@@ -154,6 +158,7 @@ private func checkKeySync() async {
     for value in 10...70 { monitor.setVolume(Double(value)/100) }
     try? await Task.sleep(for: .milliseconds(450))
     precondition(last?.scalar == 0.70 && last?.canSetVolume == true)
+    precondition(monitor.redmiVolumeMemory.scalar == 0.70)
     let targets = await reads.targets
     precondition(targets == [70], "drag burst must collapse to the final value")
     source.mi = false

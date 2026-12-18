@@ -98,7 +98,7 @@ final class BatteryDetailsController: ObservableObject {
 
     private func startRefreshLoop() {
         refreshTask?.cancel()
-        let interval: Duration = options.showsAnyPower ? .seconds(2) : .seconds(15)
+        let interval: Duration = options.showsSystem ? .seconds(2) : .seconds(15)
         refreshTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 do { try await Task.sleep(for: interval, tolerance: .milliseconds(250)) }

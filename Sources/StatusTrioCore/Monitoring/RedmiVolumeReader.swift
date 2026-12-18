@@ -39,8 +39,41 @@ enum RedmiVolumeReader {
         await pairedQuery("settings list global | grep -E '^(atmosphere_light_|(xiaomi_)?picture_backlight=)'")
     }
 
-    private static func pairedQuery(_ command: String) async -> String? {
-        let deadline = ContinuousClock.now.advanced(by: lanUID == nil ? .milliseconds(1100) : .seconds(4))
+    private static func pairedUSBSerial() async -> String? {
+        guard case .exited(let usb) = await BoundedProcessInvocation.run(
+                executableURL: URL(fileURLWithPath: "/usr/sbin/ioreg"), arguments: ["-a","-p","IOUSB","-n","MiTV-MFFU1","-r","-d","1"],
+                timeout: .seconds(1), outputLimit: 65536),
+              let list = try? PropertyListSerialization.propertyList(from: usb, format: nil) as? [[String:Any]],
+              list.count == 1, let device = list.first,
+              device["USB Product Name"] as? String == "MiTV-MFFU1",
+              device["idVendor"] as? Int == 0x18D1, device["idProduct"] as? Int == 0x4EE7,
+              let serial = device["USB Serial Number"] as? String,
+              serial.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil,
+              let pin = try? String(contentsOfFile: NSHomeDirectory() + "/Projects/mac-control/.state/redmi-usb.sha256", encoding: .utf8),
+              SHA256.hash(data: Data(serial.utf8)).map({ String(format:"%02x", $0) }).joined() == pin.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        return serial
+    }
+
+    static func signalReading() async -> SignalReading {
+        let query = "{ dumpsys activity activities | grep 'topResumedActivity='; settings get system current_source_for_tvplayer; }"
+        if lanUID != nil {
+            guard let result = await pairedQuery(query, timeout: .seconds(8)) else { return .offline }
+            return .connected(SignalSource.parse(result))
+        }
+        guard let serial = await pairedUSBSerial() else { return .offline }
+        guard let result = await pairedQuery(query, verifiedSerial: serial) else { return .unavailable }
+        return .connected(SignalSource.parse(result))
+    }
+
+    static func signalReady() async -> Bool {
+        guard lanUID == nil else { return false }
+        return await pairedQuery("echo ready")?.trimmingCharacters(in: .whitespacesAndNewlines) == "ready"
+    }
+
+    private static func pairedQuery(
+        _ command: String, verifiedSerial: String? = nil, timeout: Duration? = nil
+    ) async -> String? {
+        let deadline = ContinuousClock.now.advanced(by: timeout ?? (lanUID == nil ? .milliseconds(1100) : .seconds(4)))
         func run(_ path: String, _ args: [String]) async -> Data? {
             let left = ContinuousClock.now.duration(to: deadline)
             guard !Task.isCancelled, left > .zero,
@@ -54,16 +87,11 @@ enum RedmiVolumeReader {
             guard let output = await run("/opt/homebrew/bin/python3", ["-B", helper, command]) else { return nil }
             return String(decoding: output, as: UTF8.self)
         }
-        guard let usb = await run("/usr/sbin/ioreg", ["-a","-p","IOUSB","-n","MiTV-MFFU1","-r","-d","1"]),
-              let list = try? PropertyListSerialization.propertyList(from: usb, format: nil) as? [[String:Any]],
-              list.count == 1, let device = list.first,
-              device["USB Product Name"] as? String == "MiTV-MFFU1",
-              device["idVendor"] as? Int == 0x18D1, device["idProduct"] as? Int == 0x4EE7,
-              let serial = device["USB Serial Number"] as? String,
-              serial.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil,
-              let pin = try? String(contentsOfFile: NSHomeDirectory() + "/Projects/mac-control/.state/redmi-usb.sha256", encoding: .utf8),
-              SHA256.hash(data: Data(serial.utf8)).map({ String(format:"%02x", $0) }).joined() == pin.trimmingCharacters(in: .whitespacesAndNewlines),
-              let data = await run("/opt/homebrew/bin/adb", ["-s", serial, "shell",
+        let serial: String
+        if let verifiedSerial { serial = verifiedSerial }
+        else if let paired = await pairedUSBSerial() { serial = paired }
+        else { return nil }
+        guard let data = await run("/opt/homebrew/bin/adb", ["-s", serial, "shell",
                 #"test "$(getprop ro.product.model)" = MiTV-MFFU1 && test "$(getprop ro.build.version.incremental)" = OS3.0.120.0.UFFMAMN && "# +
                 command])
         else { return nil }

@@ -121,12 +121,16 @@ struct BluetoothDetailsView: View {
     let onBack: () -> Void
     let onOpenSettings: () -> Void
     let onRequestAuthorization: () -> Void
+    var onSetPower: (Bool) -> Void = { _ in }
+    @State private var expanded = false
+    @State private var confirmingOff = false
     let onOpenPermissionSettings: () -> Void
 
     @EnvironmentObject private var localization: Localization
     @Environment(\.statusPanelVisibility) private var panelVisibility
     @State private var isPanelVisible = false
     @StateObject private var nearby = BluetoothPanelDiscovery()
+    @State private var actionOrder = BluetoothActionOrder()
     private let batteryToken = "redmi.bluetooth.details"
 
     private var isPoweredOff: Bool {
@@ -140,9 +144,10 @@ struct BluetoothDetailsView: View {
     }
     private var known: [BluetoothDevice] {
         guard !isPoweredOff, controller.availability == .available else { return [] }
-        return BluetoothDeviceListPresentation.uniquelyIdentifiedDevices(controller.devices.filter {
+        let live = BluetoothDeviceListPresentation.uniquelyIdentifiedDevices(controller.devices.filter {
             !$0.isUnpairedGhost && !$0.isReadOverTheAir
         })
+        return actionOrder.rows(live, id: \.id, actions: controller.deviceActionStates)
     }
 
     private var nearbyNames: [String] {
@@ -157,14 +162,24 @@ struct BluetoothDetailsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 16) {
-                Button(action: onBack) { Image(systemName: "chevron.left") }
-                    .accessibilityLabel(localization.string(.commonBack))
-                Text(localization.string(.bluetoothTitle)).font(.headline)
-                Spacer()
-                Button(action: { refreshPage() }) { Image(systemName: "arrow.clockwise") }
-                    .accessibilityLabel(localization.string(.bluetoothRefresh))
-                    .disabled(controller.authorization != .allowed)
+            let power = BluetoothRadioPowerPresentation.make(
+                power: radioPower.power, isChanging: radioPower.isChanging,
+                failure: radioPower.failure, localization: localization
+            )
+            NavigationBackRow(accessibilityLabel: localization.string(.commonBack),
+                              title: localization.string(.bluetoothTitle),
+                              action: onBack) {
+                Toggle(localization.string(.bluetoothTitle), isOn: Binding(get: { power.isOn }, set: { enabled in
+                    if !enabled && BluetoothRadioPowerPolicy.requiresConfirmation(beforeTurningOff: controller.devices) {
+                        confirmingOff = true
+                    } else { onSetPower(enabled) }
+                }))
+                .labelsHidden().panelSwitch()
+                .disabled(!power.toggleEnabled || controller.authorization != .allowed)
+                .accessibilityValue(power.accessibilityValue)
+            }
+            if radioPower.failure != nil, let error = power.subtitle {
+                Text(error).panelText(.note).foregroundStyle(.secondary)
             }
             if controller.authorization == .notDetermined {
                 Button(localization.string(.bluetoothActionRequestAuthorization), action: onRequestAuthorization)
@@ -175,18 +190,23 @@ struct BluetoothDetailsView: View {
             } else if canScan {
                 group("已连接", "Connected", devices: known.filter(\.isConnected))
                 group("已配对未连接", "Paired, Not Connected", devices: known.filter { !$0.isConnected })
-                Text(BluetoothPanelStrings.text("附近可发现", "Nearby Discoverable", localization))
-                    .font(.caption).foregroundStyle(.secondary)
-                ForEach(nearbyNames, id: \.self) { name in Label(name, systemImage: "dot.radiowaves.left.and.right") }
-                if nearby.isScanning {
-                    HStack {
-                        ProgressView().controlSize(.small)
-                        Text(BluetoothPanelStrings.text("正在查找设备…", "Finding devices…", localization))
-                            .foregroundStyle(.secondary)
+                PanelDisclosure(title: BluetoothPanelStrings.text("其他蓝牙设备", "Other Devices", localization),
+                                expanded: expanded) {
+                    expanded.toggle()
+                    if expanded && isPanelVisible && canScan { nearby.start() } else { nearby.stop() }
+                }
+                if expanded {
+                    ForEach(nearbyNames, id: \.self) { name in Label(name, systemImage: "dot.radiowaves.left.and.right") }
+                    if nearby.isScanning {
+                        HStack {
+                            ProgressView().controlSize(.small)
+                            Text(BluetoothPanelStrings.text("正在查找设备…", "Finding devices…", localization))
+                                .foregroundStyle(.secondary)
+                        }
+                    } else if nearbyNames.isEmpty {
+                        Text(BluetoothPanelStrings.text("未发现附近设备", "No nearby devices found", localization))
+                            .panelText(.note).foregroundStyle(.secondary)
                     }
-                } else if nearbyNames.isEmpty {
-                    Text(BluetoothPanelStrings.text("未发现附近设备", "No nearby devices found", localization))
-                        .font(.caption).foregroundStyle(.secondary)
                 }
             } else if radioPower.power == .unknown {
                 Text(localization.string(.bluetoothInitializing)).foregroundStyle(.secondary)
@@ -194,9 +214,13 @@ struct BluetoothDetailsView: View {
                 Text(localization.string(.bluetoothUnavailable)).foregroundStyle(.secondary)
             }
             Divider()
-            Button(localization.string(.bluetoothActionOpenSettings), action: onOpenSettings)
+            PanelSettingsLink(title: localization.string(.bluetoothActionOpenSettings),
+                              action: onOpenSettings)
         }
-        .buttonStyle(.plain)
+        .alert(localization.string(.bluetoothPowerOffConfirmTitle), isPresented: $confirmingOff) {
+            Button(localization.string(.commonCancel), role: .cancel) {}
+            Button(localization.string(.bluetoothPowerOffConfirmAction), role: .destructive) { onSetPower(false) }
+        } message: { Text(localization.string(.bluetoothPowerOffConfirmMessage)) }
         .onReceive(panelVisibility) { visible in
             // The visibility publisher replays its value when SwiftUI resubscribes.
             // Ignore replays so discovery updates cannot start another discovery.
@@ -205,7 +229,7 @@ struct BluetoothDetailsView: View {
             if visible { refreshPage() } else { stop() }
         }
         .onChange(of: canScan) { enabled in
-            if enabled { startDiscoveryIfNeeded() } else { stop() }
+            if enabled { refreshKnownDevices() } else { stop() }
         }
         .onDisappear {
             isPanelVisible = false
@@ -214,6 +238,7 @@ struct BluetoothDetailsView: View {
     }
 
     private func stop() {
+        expanded = false
         nearby.stop()
         controller.releaseBatteryLevels(batteryToken)
     }
@@ -222,20 +247,19 @@ struct BluetoothDetailsView: View {
         guard isPanelVisible, controller.authorization == .allowed else { return }
         nearby.stop()
         radioPower.refresh()
-        startDiscoveryIfNeeded()
+        refreshKnownDevices()
     }
 
-    private func startDiscoveryIfNeeded() {
+    private func refreshKnownDevices() {
         guard isPanelVisible, canScan, !nearby.isScanning else { return }
         controller.refreshFromUser()
         if showsBatteryLevels { controller.requestBatteryLevels(batteryToken) }
-        nearby.start()
     }
 
     @ViewBuilder
     private func group(_ zh: String, _ en: String, devices: [BluetoothDevice]) -> some View {
         if !devices.isEmpty {
-            Text(BluetoothPanelStrings.text(zh, en, localization)).font(.caption).foregroundStyle(.secondary)
+            Text(BluetoothPanelStrings.text(zh, en, localization)).panelText(.note).foregroundStyle(.secondary)
             ForEach(devices) { device in
                 let address = BluetoothBatteryReader.normalizedAddress(device.id)
                 BluetoothDeviceRow(
@@ -244,7 +268,10 @@ struct BluetoothDetailsView: View {
                     actionState: controller.deviceActionStates[address],
                     isConfirmingDisconnect: controller.pendingDisconnectConfirmation == address
                         && BluetoothDeviceActionPolicy.requiresConfirmation(for: device),
-                    onPerformAction: { controller.performDeviceAction(for: device) },
+                    onPerformAction: {
+                        actionOrder.capture(known.map(\.id))
+                        controller.performDeviceAction(for: device)
+                    },
                     onRequestDisconnect: { controller.requestDisconnectConfirmation(for: device) },
                     onCancelDisconnect: { controller.cancelDisconnectConfirmation() }
                 )

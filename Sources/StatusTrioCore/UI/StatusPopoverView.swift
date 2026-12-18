@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 struct StatusPopoverView: View {
@@ -20,7 +21,6 @@ struct StatusPopoverView: View {
     let requestWiFiNameAccess: () -> Void
     let requestBluetoothAuthorization: () -> Void
     let openBatterySettings: () -> Void
-    let openAppBatterySettings: () -> Void
     let openWiFiSettings: () -> Void
     let openNetworkSettings: () -> Void
     let openSharingSettings: () -> Void
@@ -30,7 +30,6 @@ struct StatusPopoverView: View {
     let openSettings: () -> Void
     let openSoundSettings: () -> Void
     let openSoundInputSettings: () -> Void
-    var openDisplaySettings: () -> Void = {}
     let openKeyboardSettings: () -> Void
     let quit: () -> Void
     /// The footer's Actions menu closes the panel before opening another window.
@@ -63,6 +62,7 @@ struct StatusPopoverView: View {
             }
         ) {
             routeContent
+                .buttonStyle(PanelRowStyle())
                 // Inside the panel there must be exactly one scroller. The
                 // detail pages and Bluetooth lists keep their own scroll views
                 // for other hosts, but disable them here.
@@ -73,7 +73,7 @@ struct StatusPopoverView: View {
         .environment(\.panelCardSurfaceStyle, PanelCardSurfaceStyle.resolve(panel.effectivePanelBackgroundStyle))
         .environment(\.statusPanelDetailHost, host == .detail)
         .environment(\.statusPanelInstanceDetailOnly, host == .primary && panel.isInstanceDetailOnly)
-        .frame(width: 330)
+        .frame(width: PanelLayout.width)
         .environment(\.statusPanelBoldTextEnabled, panel.statusPanelBoldTextEnabled)
         .environment(\.statusPanelMediumTextEnabled, panel.statusPanelMediumTextEnabled)
     }
@@ -92,9 +92,9 @@ struct StatusPopoverView: View {
                 }
             }
         }
-        .padding(.top, host == .detail ? 8 : 14)
-        .padding(.horizontal, 14)
-        .padding(.bottom, 14)
+        .padding(.top, host == .detail ? 8 : PanelLayout.end)
+        .padding(.horizontal, PanelLayout.side)
+        .padding(.bottom, PanelLayout.end)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -114,16 +114,19 @@ struct StatusPopoverView: View {
                     state: panel.batteryDetails,
                     onBack: detailBackAction,
                     onOpenBatterySettings: openBatterySettings,
-                    onOpenAppBatterySettings: openAppBatterySettings,
                     onCopyValue: { copyValue($0) },
                     onAppear: { panel.actions.batteryDetailsAppeared() },
-                    lowPowerMode: panel.store.lowPowerMode,
-                    showsLowPowerControl: false,
-                    highPowerMode: panel.store.highPowerMode,
-                    showsHighPowerControl: false,
+                    layout: panel.batteryLayout,
+                    percentage: panel.store.popupSnapshot.battery.rawPercentage,
+                    showsLowPowerControl: panel.batteryLayout.showsSwitch && panel.store.popupSnapshot.battery.isPresent,
                     isConnectedToPower:
                         panel.store.popupSnapshot.battery.isConnectedToPower
                 )
+                .background {
+                    if panel.batteryLayout.showsSwitch && panel.store.popupSnapshot.battery.isPresent {
+                        PanelLowPowerRefresh(store: panel.store)
+                    }
+                }
             case .bluetooth:
                 BluetoothDetailsView(
                     controller: panel.store.bluetoothDevices,
@@ -132,6 +135,7 @@ struct StatusPopoverView: View {
                     onBack: detailBackAction,
                     onOpenSettings: openBluetoothSettings,
                     onRequestAuthorization: requestBluetoothAuthorization,
+                    onSetPower: { panel.actions.setBluetoothPower($0) },
                     onOpenPermissionSettings: openBluetoothPermissionSettings
                 )
             case .wifi:
@@ -193,13 +197,25 @@ struct StatusPopoverView: View {
     }
 
     private var summary: some View {
-        let sections = displayedSections
-        return VStack(alignment: .leading, spacing: 12) {
-            ForEach(sections) { section in
-                if section == .quickActions || section == .mijia {
+        let rows = panel.settings.panelColumns.rows(panel.settings.popupSectionOrder,
+                                                   visible: Set(displayedSections))
+        return VStack(alignment: .leading, spacing: PanelLayout.dividerGap) {
+            ForEach(rows) { row in
+                let section = row.left
+                if let right = row.right {
+                    PanelColumnsLayout(percent: row.percent) {
+                        popupSection(section).frame(maxWidth: .infinity)
+                        Color.clear.allowsHitTesting(false)
+                        popupSection(right).frame(maxWidth: .infinity)
+                    }
+                    .environment(\.pairedSection, true)
+                    if row.sections.contains(.battery), let bar = panel.battery.powerInfoBar, !bar.isEmpty {
+                        PowerInfoBarView(state: bar)
+                    }
+                } else if section == .quickActions || section == .mijia {
                     VStack(alignment: .leading, spacing: 7) {
                         Label(localization.string(section.titleKey), systemImage: section.systemImage)
-                            .font(.system(size: 12, weight: .semibold))
+                            .panelText(.heading)
                             .foregroundStyle(.secondary)
                         popupSection(section)
                     }
@@ -208,7 +224,7 @@ struct StatusPopoverView: View {
                     popupSection(section)
                 }
 
-                if section != sections.last {
+                if row != rows.last {
                     Divider()
                 }
             }
@@ -228,25 +244,61 @@ struct StatusPopoverView: View {
                 panel.actions.volumeListDisappeared()
             }
         }
-        .onDisappear { panel.actions.volumeListDisappeared() }
+        .onReceive(devices.$items.map { $0.contains(where: \.enabled) }.removeDuplicates()) {
+            hasTerminalDevices = $0
+        }
+        .onReceive(layoutMetrics.visibilityPublisher) { visible in
+            signalPanelVisible = visible
+            signals.present(visible && wantsSignals)
+        }
+        .onChange(of: wantsSignals) { enabled in signals.present(enabled && signalPanelVisible) }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            signals.refresh()
+        }
+        .onReceive(DistributedNotificationCenter.default().publisher(
+            for: Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.signalChanged"),
+            object: "org.hammerspoon.Hammerspoon" as NSString
+        ).debounce(for: .milliseconds(350), scheduler: RunLoop.main)) { _ in
+            signals.refresh()
+        }
+        .onDisappear {
+            signals.present(false)
+            panel.actions.volumeListDisappeared()
+        }
     }
 
-    /// The summary sections actually rendered: the brightness section is
-    /// dropped when every display is hidden, so no empty section or dangling
-    /// separator is left behind (#241).
-    @ObservedObject private var devices = TerminalStore.shared
+    @StateObject private var signals = SignalMonitor()
+    @State private var signalPanelVisible = false
+    @AppStorage("signal.items") private var signalData = Data()
+    @AppStorage("signal.hide") private var hideDisconnected = true
+    private var signalItems: [SignalItem] { SignalItem.decode(signalData).filter(\.enabled) }
+    private var wantsSignals: Bool {
+        panel.displayedSummarySections.contains(.signalSources) && !signalItems.isEmpty
+    }
+
+    private let devices = TerminalStore.shared
+    @State private var hasTerminalDevices = !TerminalStore.shared.visible.isEmpty
+    private var panelQuickActions: [QuickActionID] {
+        panel.settings.quickActionIDs.filter {
+            $0.availableInPanel(hasBattery: panel.store.popupSnapshot.battery.isPresent)
+        }
+    }
+
     private var displayedSections: [PopupSection] {
         panel.displayedSummarySections.filter { section in
-            if section == .mijia { return !devices.visible.isEmpty }
+            if section == .signalSources {
+                return wantsSignals && (!hideDisconnected || signals.reading != .offline || signals.failed)
+            }
+            if section == .mijia { return hasTerminalDevices }
             guard section == .quickActions else { return true }
             // Drop the whole grid when the user turned every action off, or
             // when the only enabled actions cannot be backed by this Mac.
             return QuickActionTilePresentation.hasVisibleAction(
-                actions: panel.settings.quickActionIDs.filter { $0.availableWithoutHelper },
+                actions: panelQuickActions,
                 control: panel.store.sleepControl,
-                lowPowerMode: panel.store.lowPowerMode,
+                lowPowerMode: PanelLowPowerClient.controller,
                 highPowerMode: panel.store.highPowerMode,
-                controlsLowPowerMode: false
+                controlsLowPowerMode: panelQuickActions.contains(.lowPowerMode)
             )
         }
     }
@@ -265,23 +317,30 @@ struct StatusPopoverView: View {
                 highPowerMode: panel.store.highPowerMode,
                 isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower
             )
+        case .signalSources:
+            SignalCard(monitor: signals, items: signalItems)
         case .mijia:
             TerminalCard(devices: devices)
         case .quickActions:
             QuickActionsCardView(
                 control: panel.store.sleepControl,
-                lowPowerMode: panel.store.lowPowerMode,
+                lowPowerMode: PanelLowPowerClient.controller,
                 highPowerMode: panel.store.highPowerMode,
                 appearance: panel.store.appearance,
                 nightShift: panel.store.nightShift,
                 sessionActions: panel.store.sessionActions,
-                actions: panel.settings.quickActionIDs.filter { $0.availableWithoutHelper },
+                actions: panelQuickActions,
                 columns: panel.settings.quickActionColumns,
                 tileHeight: panel.settings.quickActionTileHeight,
-                controlsLowPowerMode: false,
-                helperIsReady: false,
+                controlsLowPowerMode: panelQuickActions.contains(.lowPowerMode),
+                helperIsReady: PanelPowerService.available,
                 isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower
             )
+            .background {
+                if panelQuickActions.contains(.lowPowerMode) {
+                    PanelLowPowerRefresh(store: panel.store)
+                }
+            }
         case .network:
             WiFiPowerSummaryView(panel: panel,
                 state: panel.network,
@@ -340,10 +399,9 @@ struct StatusPopoverView: View {
             BrightnessControlsView(
                 state: panel.brightness,
                 actions: panel.actions,
-                scrollTargets: scrollTargets,
-                onOpenDisplaySettings: openDisplaySettings,
-                fillColor: levelSliderFillColor
+                scrollTargets: scrollTargets
             )
+            .defaultAppStorage(panel.settings.defaults)
         case .audioInput:
             AudioInputControlsView(
                 state: panel.audioInput,
@@ -392,8 +450,14 @@ struct StatusPopoverView: View {
 }
 
 private struct WiFiPowerSummaryView: View {
-    @ObservedObject var panel: StatusPanelViewModel
-    @ObservedObject private var store: SystemStatusStore
+    private struct Controls: Equatable {
+        let radio: WiFiState
+        let changing, failed, enabled, confirm: Bool
+    }
+
+    private let store: SystemStatusStore
+    private let settings: SettingsStore
+    @State private var controls: Controls
     let state: PanelSummaryState
     let onOpenWiFiDetails: (Bool) -> Void
     let onOpenWiredDetails: () -> Void
@@ -403,7 +467,11 @@ private struct WiFiPowerSummaryView: View {
     let onOpenLocationSettings: () -> Void
 
     init(panel: StatusPanelViewModel, state: PanelSummaryState, onOpenWiFiDetails: @escaping (Bool) -> Void, onOpenWiredDetails: @escaping () -> Void, onRequestNameAccess: @escaping () -> Void, onOpenWiFiSettings: @escaping () -> Void, onOpenNetworkSettings: @escaping () -> Void, onOpenLocationSettings: @escaping () -> Void) {
-        self.panel = panel
+        self.settings = panel.settings
+        _controls = State(initialValue: Controls(
+            radio: panel.store.popupSnapshot.wifi.state, changing: panel.store.wifiPowerIsChanging,
+            failed: panel.store.wifiPowerFailed, enabled: panel.settings.showsWiFiPowerControl,
+            confirm: panel.settings.confirmsWiFiPowerOff))
         self.store = panel.store
         self.state = state
         self.onOpenWiFiDetails = onOpenWiFiDetails
@@ -417,20 +485,30 @@ private struct WiFiPowerSummaryView: View {
     var body: some View {
         NetworkStatusView(
             showsWiFiPowerControl: WiFiPowerControlVisibility.showsSummaryToggle(
-                state: store.popupSnapshot.wifi.state,
-                isEnabled: panel.settings.showsWiFiPowerControl
+                state: controls.radio,
+                isEnabled: controls.enabled
             ),
-            wifiPowerIsOn: WiFiPowerControlVisibility.isRadioOn(state: store.popupSnapshot.wifi.state),
-            wifiPowerCanSet: !store.wifiPowerIsChanging,
+            wifiPowerIsOn: WiFiPowerControlVisibility.isRadioOn(state: controls.radio),
+            wifiPowerCanSet: !controls.changing,
             wifiPowerRequiresConfirmation: WiFiPowerTogglePolicy.requiresConfirmation(
-                for: store.popupSnapshot.wifi.state,
-                confirmsPowerOff: panel.settings.confirmsWiFiPowerOff
+                for: controls.radio,
+                confirmsPowerOff: controls.confirm
             ),
-            wifiPowerFailed: store.wifiPowerFailed,
+            wifiPowerFailed: controls.failed,
             onSetWiFiPower: { store.setWiFiPower($0) },
             state: state, onOpenWiFiDetails: onOpenWiFiDetails, onOpenWiredDetails: onOpenWiredDetails,
             onRequestNameAccess: onRequestNameAccess, onOpenWiFiSettings: onOpenWiFiSettings,
             onOpenNetworkSettings: onOpenNetworkSettings, onOpenLocationSettings: onOpenLocationSettings
         )
+        .onReceive(Publishers.CombineLatest3(
+            store.$popupSnapshot.map(\.wifi.state).removeDuplicates(),
+            Publishers.CombineLatest(store.$wifiPowerIsChanging, store.$wifiPowerFailed),
+            Publishers.CombineLatest(settings.$showsWiFiPowerControl, settings.$confirmsWiFiPowerOff)
+        ).map { radio, operation, preferences in
+            Controls(radio: radio, changing: operation.0, failed: operation.1,
+                     enabled: preferences.0, confirm: preferences.1)
+        }.removeDuplicates()) { next in
+            if controls != next { controls = next }
+        }
     }
 }

@@ -19,6 +19,10 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
     case lockScreen
     case screenSaver
     case cleanScreen
+    case showHiddenFiles
+    case demoMode
+    case keyboardLight
+    case cleanKeyboard
 
     var id: Self { self }
 
@@ -40,7 +44,8 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
     /// unchecked by default, so an existing panel does not grow new tiles until
     /// the user asks for them.
     static let optionalOrder: [QuickActionID] = [
-        .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen
+        .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen,
+        .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard
     ]
 
     /// Every registered action in list order: defaults first, then optionals.
@@ -59,6 +64,10 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lockScreen: .quickActionsActionLockScreen
         case .screenSaver: .quickActionsActionScreenSaver
         case .cleanScreen: .personalCleanScreen
+        case .showHiddenFiles: .personalShowHiddenFiles
+        case .demoMode: .personalDemoMode
+        case .keyboardLight: .personalKeyboardLight
+        case .cleanKeyboard: .personalCleanKeyboard
         }
     }
 
@@ -75,6 +84,10 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lockScreen: .quickActionsActionLockScreenShort
         case .screenSaver: .quickActionsActionScreenSaverShort
         case .cleanScreen: .personalCleanScreen
+        case .showHiddenFiles: .personalShowHiddenFiles
+        case .demoMode: .personalDemoMode
+        case .keyboardLight: .personalKeyboardLight
+        case .cleanKeyboard: .personalCleanKeyboard
         }
     }
 
@@ -90,6 +103,10 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lockScreen: .quickActionsActionLockScreenDescription
         case .screenSaver: .quickActionsActionScreenSaverDescription
         case .cleanScreen: .personalCleanScreenHelp
+        case .showHiddenFiles: .personalShowHiddenFilesHelp
+        case .demoMode: .personalDemoModeHelp
+        case .keyboardLight: .personalKeyboardLightHelp
+        case .cleanKeyboard: .personalCleanKeyboardHelp
         }
     }
 
@@ -106,6 +123,10 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lockScreen: "lock.fill"
         case .screenSaver: "sparkles"
         case .cleanScreen: "display"
+        case .showHiddenFiles: "folder.badge.gearshape"
+        case .demoMode: "rectangle.on.rectangle"
+        case .keyboardLight: "light.max"
+        case .cleanKeyboard: "keyboard"
         }
     }
 
@@ -113,7 +134,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .keepScreenAwake, .keepSystemAwake, .lidSleepOff: .keepAwake
         case .lowPowerMode, .highPowerMode: .powerMode
-        case .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen: .system
+        case .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen, .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard: .system
         }
     }
 
@@ -124,7 +145,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .appearanceMode: .appearanceToggle
         case .nightShift: .instantToggle
         case .lockScreen, .screenSaver: .momentaryCommand
-        case .cleanScreen: .instantToggle
+        case .cleanScreen, .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard: .instantToggle
         }
     }
 
@@ -242,7 +263,8 @@ enum QuickActionConfiguration {
 }
 
 extension QuickActionID {
-    var availableWithoutHelper: Bool {
-        self != .lidSleepOff && self != .lowPowerMode && self != .highPowerMode
+    func availableInPanel(hasBattery: Bool) -> Bool {
+        if self == .lowPowerMode || self == .keyboardLight { return hasBattery }
+        return self != .lidSleepOff && self != .highPowerMode
     }
 }

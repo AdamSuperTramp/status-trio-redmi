@@ -240,47 +240,154 @@ struct PopoverSectionView: View {
         }
     }
 
+    @State private var editingSection: PopupSection?
+    private var chinese: Bool { localization.resolvedLanguage == .simplifiedChinese }
+    private var rows: [PanelRow] { store.panelColumns.rows(store.popupSectionOrder) }
+
     private var popupOrderGroup: some View {
         SettingsGroup(
-            localization.string(.settingsPopupOrder),
+            chinese ? "模块布局" : "Module layout",
             titleHint: localization.string(.settingsReorderHint),
-            footnote: localization.string(.settingsPopupOrderDescription)
+            footnote: chinese ? "拖动整行排序。点击齿轮设置并排显示，隐藏一侧时另一侧自动占满整行。"
+                              : "Drag rows to reorder. Use the gear to pair modules. A single visible module fills its row."
         ) {
             SettingsCustomRow {
                 List {
-                    ForEach(store.popupSectionOrder) { section in
-                        HStack(alignment: .center, spacing: 8) {
-                            Toggle("", isOn: visibilityBinding(for: section))
-                                .labelsHidden()
+                    ForEach(rows) { row in
+                        HStack(spacing: 6) {
+                            ForEach(row.sections) { section in
+                                if section == row.right { Divider() }
+                                Toggle(isOn: visibilityBinding(for: section)) {
+                                    HStack(spacing: 5) {
+                                        popupSectionIcon(section)
+                                            .foregroundStyle(.secondary)
+                                            .frame(width: 18, height: 18)
+                                        Text(localization.string(section.titleKey)).lineLimit(1)
+                                    }
+                                }
                                 .toggleStyle(.checkbox)
-                                .accessibilityLabel(localization.string(section.titleKey))
-
-                            popupSectionIcon(section)
-                                .foregroundStyle(.secondary)
-                                .frame(width: 18, height: 18, alignment: .center)
-
-                            Text(localization.string(section.titleKey))
-                                .font(.system(size: 13))
                                 .frame(maxWidth: .infinity, alignment: .leading)
-
-                            PanelActionGlyph(
-                                systemName: "line.3.horizontal",
-                                font: .caption,
-                                size: 18
-                            )
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
+                            }
+                            if PanelColumns.eligible.contains(row.left) {
+                                Button {
+                                    editingSection = editingSection == row.left ? nil : row.left
+                                } label: {
+                                    Image(systemName: "gearshape")
+                                        .foregroundStyle(editingSection == row.left ? Color.accentColor : Color.secondary)
+                                }
+                                .buttonStyle(.borderless)
+                                .help(chinese ? "编辑行布局" : "Edit row layout")
+                            }
+                            PanelActionGlyph(systemName: "line.3.horizontal", font: .caption, size: 18)
+                                .foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
                         }
                         .padding(.vertical, 3)
                     }
                     .onMove { source, destination in
-                        store.movePopupSections(fromOffsets: source, toOffset: destination)
+                        var moved = rows
+                        moved.move(fromOffsets: source, toOffset: destination)
+                        store.setPanelRows(moved)
                     }
                 }
                 .listStyle(.inset)
                 .frame(height: popupOrderListHeight)
             }
+            if let row = rows.first(where: { $0.left == editingSection }) {
+                SettingsCustomRow { rowEditor(row) }
+            }
+            SettingsCustomRow {
+                Button(chinese ? "恢复默认并排布局" : "Reset column layout") {
+                    editingSection = nil
+                    store.panelColumns = PanelColumns()
+                }
+                .help(chinese ? "恢复电池和网络 35:65 并排，保留模块顺序和显示开关。"
+                              : "Pair battery and network at 35:65. Keep module order and visibility.")
+            }
         }
+    }
+
+    private func replace(_ row: PanelRow, with replacement: PanelRow) {
+        var updated = rows
+        guard let index = updated.firstIndex(of: row) else { return }
+        let released = row.sections.filter { !replacement.sections.contains($0) }
+        updated.replaceSubrange(index...index, with: [replacement] + released.map { PanelRow(left: $0) })
+        updated.removeAll { $0 != replacement && replacement.sections.contains($0.left) }
+        store.setPanelRows(updated)
+        editingSection = replacement.left
+    }
+
+    private func rowEditor(_ row: PanelRow) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let right = row.right {
+                HStack {
+                    moduleMenu(row, left: true, current: row.left)
+                    Button {
+                        replace(row, with: PanelRow(left: right, right: row.left, percent: 100 - row.percent))
+                    } label: { Image(systemName: "arrow.left.arrow.right") }
+                    .help(chinese ? "交换左右" : "Swap sides")
+                    moduleMenu(row, left: false, current: right)
+                }
+                PanelColumnsLayout(percent: row.percent) {
+                    previewCell(row.left, percent: row.percent)
+                    Rectangle().fill(Color.primary.opacity(0.14)).frame(width: 1).padding(.vertical, 2)
+                    previewCell(right, percent: 100 - row.percent)
+                }
+                Slider(value: Binding(get: { Double(row.percent) }, set: { value in
+                    guard let current = rows.first(where: { $0.left == row.left && $0.right == right }) else { return }
+                    replace(current, with: PanelRow(left: row.left, right: right, percent: Int(value.rounded())))
+                }), in: 30...70, step: 1)
+                .accessibilityLabel(chinese ? "左侧宽度百分比" : "Left width percentage")
+                HStack {
+                    ForEach([30, 35, 40, 50], id: \.self) { percent in
+                        Button("\(percent):\(100 - percent)") {
+                            replace(row, with: PanelRow(left: row.left, right: right, percent: percent))
+                        }
+                    }
+                    Spacer()
+                    Button(chinese ? "拆分为两行" : "Split rows") {
+                        replace(row, with: PanelRow(left: row.left))
+                    }
+                }
+                .controlSize(.small)
+            } else {
+                let choices = store.panelColumns.available.filter { $0 != row.left }
+                HStack {
+                    Text(localization.string(row.left.titleKey))
+                    if choices.isEmpty {
+                        Text(chinese ? "请先拆分其他并排行" : "Split another pair first")
+                    } else {
+                        Menu(chinese ? "选择右侧模块" : "Choose right module") {
+                            ForEach(choices) { section in
+                                Button(localization.string(section.titleKey)) {
+                                    replace(row, with: PanelRow(left: row.left, right: section))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func moduleMenu(_ row: PanelRow, left: Bool, current: PopupSection) -> some View {
+        Menu(localization.string(current.titleKey)) {
+            ForEach([current] + store.panelColumns.available) { section in
+                Button(localization.string(section.titleKey)) {
+                    replace(row, with: PanelRow(left: left ? section : row.left,
+                                                right: left ? row.right : section, percent: row.percent))
+                }
+                .disabled(section == current)
+            }
+        }
+    }
+
+    private func previewCell(_ section: PopupSection, percent: Int) -> some View {
+        Text("\(localization.string(section.titleKey)) \(percent)%")
+            .font(.caption).lineLimit(1).minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity, minHeight: 28)
+            .background(Color.accentColor.opacity(0.13), in: RoundedRectangle(cornerRadius: 6))
     }
 
     private func visibilityBinding(for section: PopupSection) -> Binding<Bool> {
@@ -310,7 +417,7 @@ struct PopoverSectionView: View {
     }
 
     private var popupOrderListHeight: CGFloat {
-        min(max(CGFloat(store.popupSectionOrder.count) * 32 + 12, 48), 180)
+        min(max(CGFloat(rows.count) * 32 + 12, 48), 180)
     }
 }
 

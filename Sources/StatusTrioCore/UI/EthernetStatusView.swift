@@ -4,7 +4,6 @@ import SwiftUI
 /// while the address belongs in the details panel. A restricted path adds one
 /// clause to the subtitle.
 struct EthernetStatusView: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @EnvironmentObject private var localization: Localization
     @ObservedObject var primaryLink: PrimaryLinkController
     /// A property of the path rather than of the port, so it is passed in from
@@ -22,26 +21,21 @@ struct EthernetStatusView: View {
                     EthernetStatusIcon()
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
-                            .font(.headline.weight(panelBoldText ? .semibold : .regular))
+                            .panelText(.name)
                             .lineLimit(1)
                             .truncationMode(.tail)
                         Text(subtitle)
-                            .font(.caption)
+                            .panelText(.note)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
                     Spacer()
-                    PanelActionGlyph(
-                        systemName: "chevron.right",
-                        font: .caption.weight(.semibold),
-                        size: PanelSummaryActionMetrics.actionSlot
-                    )
-                        .foregroundStyle(.tertiary)
                 }
                 .contentShape(Rectangle())
+                .panelDestination()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PanelRowStyle())
             .accessibilityLabel(title)
             .accessibilityValue(subtitle)
 
@@ -49,7 +43,7 @@ struct EthernetStatusView: View {
                 PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
+            .panelGlyphFeedback()
             .foregroundStyle(.secondary)
             .help(localization.string(.ethernetActionOpenSettings))
             .accessibilityLabel(localization.string(.ethernetActionOpenSettings))

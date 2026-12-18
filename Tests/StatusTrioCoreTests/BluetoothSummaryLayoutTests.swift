@@ -713,25 +713,22 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
                 showsList: false,
                 maxVisibleDevices: 5,
                 order: []
-            )
+            ),
+            onOpenDetails: {}
         )
         defer { controller.deactivate() }
 
         let bluetooth = try XCTUnwrap(SummaryActionAlignmentProbe(bluetoothHosting))
-        let bluetoothActions = bluetooth.trailingGlyphRects(count: 3, minimumX: 150)
-        XCTAssertEqual(bluetoothActions.count, 3, "power, refresh and Settings must render")
-
+        let bluetoothActions = bluetooth.trailingGlyphRects(count: 3, minimumX: 248)
         let wifi = try renderWiFiRow()
-        let wifiActions = wifi.trailingGlyphRects(count: 3, minimumX: 150)
-        XCTAssertEqual(wifiActions.count, 3, "power, chevron and Settings must render")
-
-        guard bluetoothActions.count == 3, wifiActions.count == 3 else { return }
-
-        // Both clusters are right-anchored: gear, middle button, then power.
-        let names = ["gear", "middle action", "power"]
+        let wifiActions = wifi.trailingGlyphRects(count: 3, minimumX: 248)
+        XCTAssertEqual(bluetoothActions.count, 2)
+        XCTAssertEqual(wifiActions.count, 2)
+        guard bluetoothActions.count == 2, wifiActions.count == 2 else { return }
+        let names = ["chevron", "power"]
         let bluetoothColumns = Array(bluetoothActions.reversed())
         let wifiColumns = Array(wifiActions.reversed())
-        for index in 0..<3 {
+        for index in 0..<2 {
             XCTAssertEqual(
                 bluetoothColumns[index].midX, wifiColumns[index].midX, accuracy: 0.5,
                 "the \(names[index]) must sit in the same column on the Wi-Fi and Bluetooth rows"
@@ -795,7 +792,8 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         showsAppleDevicesAndBattery: Bool = false,
         showsPowerControl: Bool = true,
         radioPower: BluetoothRadioPower = .on,
-        pinnedDevice: BluetoothDevice? = nil
+        pinnedDevice: BluetoothDevice? = nil,
+        onOpenDetails: (() -> Void)? = nil
     ) async throws -> (NSView, BluetoothDeviceController) {
         let suite = "StatusTrioCoreTests.BluetoothSummary.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -890,7 +888,8 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
             onRequestAuthorization: {},
             onOpenBluetoothSettings: {},
             onOpenBluetoothPermissionSettings: {},
-            onSetRadioPower: { _ in }
+            onSetRadioPower: { _ in },
+            onOpenDetails: onOpenDetails
         )
         .padding(14)
         .frame(width: 330)

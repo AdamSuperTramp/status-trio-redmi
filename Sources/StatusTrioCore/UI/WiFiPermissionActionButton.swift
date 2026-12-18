@@ -39,6 +39,6 @@ struct WiFiPermissionActionButton: View {
                     .stroke(Color.primary.opacity(0.12), lineWidth: 1)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelRowStyle())
     }
 }

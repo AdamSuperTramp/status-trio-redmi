@@ -27,14 +27,10 @@ enum BluetoothDeviceRowExternalStatusPresentation {
 /// so the two surfaces cannot drift, and a device the report carries no level
 /// for simply draws no battery text.
 ///
-/// The controller owns connection state and disconnect confirmation. The row
-/// delays only the visual feedback for short operations.
-///
-/// A connected device is drawn the way Apple marks the control in use: its glyph
-/// on a solid accent tile, its name in semibold. That is what says "connected" —
-/// the row does not also spell it out or repeat it with a checkmark, which leaves
-/// its trailing space to the battery level and to whatever an action is doing.
+/// Only the badge previews the requested state. Delay the progress label
+/// to avoid flashing it during quick operations.
 struct BluetoothDeviceRow: View {
+    @Environment(\.colorScheme) private var panelScheme
     @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @EnvironmentObject private var localization: Localization
     let device: BluetoothDevice
@@ -80,17 +76,17 @@ struct BluetoothDeviceRow: View {
                 name
                 Spacer(minLength: 8)
                 Text(localization.string(.bluetoothActionConfirmDisconnect))
-                    .font(.caption)
+                    .panelText(.note)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Button(localization.string(.bluetoothActionDisconnect), action: onPerformAction)
-                    .buttonStyle(.plain)
+                    .buttonStyle(PanelRowStyle())
                     .font(.caption.weight(panelBoldText ? .semibold : .regular))
                     .foregroundStyle(.red)
                     .lineLimit(1)
                 Button(localization.string(.bluetoothActionCancel), action: onCancelDisconnect)
-                    .buttonStyle(.plain)
-                    .font(.caption)
+                    .buttonStyle(PanelRowStyle())
+                    .panelText(.note)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -99,7 +95,8 @@ struct BluetoothDeviceRow: View {
             Button(action: { handleTap() }) {
                 rowContent(status)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PanelRowStyle())
+            .disabled(isActionInFlight)
             .task(id: actionState) {
                 visibleWorkingState = nil
                 guard isActionInFlight else { return }
@@ -156,15 +153,15 @@ struct BluetoothDeviceRow: View {
             if let externalBatteryStatus {
                 if let text = externalStatusText(for: externalBatteryStatus) {
                     Text(text)
-                        .font(.caption.monospacedDigit())
+                        .panelText(.value)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .accessibilityHidden(true)
                 }
             } else {
                 batteryText
-                trailingStatus(status)
             }
+            trailingStatus(status)
         }
         .contentShape(Rectangle())
     }
@@ -196,7 +193,7 @@ struct BluetoothDeviceRow: View {
 
     /// The row's trailing edge. Only a state the row has to say in words (an action
     /// in flight, a failure) draws here; a plain connected device shows nothing,
-    /// because the left badge's solid accent tile already says "connected" and a
+    /// because the left badge's solid green tile already says "connected" and a
     /// checkmark would only repeat it. Both layouts place this text at the trailing
     /// edge, vertically centred on the row: it belongs to the whole device, not to
     /// the name's line alone.
@@ -208,19 +205,28 @@ struct BluetoothDeviceRow: View {
     }
 
     /// The device's glyph in the section's own icon column. A connected device is
-    /// drawn the way Apple marks the control in use — a solid accent fill with a
+    /// drawn the way Apple marks the control in use — a solid green fill with a
     /// white glyph — rather than a faint accent tint under an accent glyph, which
     /// read as low-contrast whenever the accent was dark or pale.
     private var badge: some View {
-        ZStack {
+        let highlighted = actionState?.pendingConnection ?? device.isConnected
+        return ZStack {
             Circle()
                 .fill(
-                    device.isConnected
-                        ? Color.accentColor
+                    highlighted
+                        ? WiFiConnectedMarkerPalette.resolved(dark: panelScheme == .dark).color
                         : Color.secondary.opacity(0.14)
                 )
-            Image(systemName: BluetoothDeviceRowIcon.symbolName(for: device))
-                .foregroundStyle(device.isConnected ? Color.white : Color.secondary)
+            Group {
+                if AudioCenterGlyph.automaticArtwork(for: device.name) == .flip6 {
+                    Image(nsImage: AudioArtwork.flip6).resizable().frame(width: 19, height: 19)
+                } else if let icon = FreeClipIcon(matches: device.isFreeClip2) {
+                    icon
+                } else {
+                    Image(systemName: BluetoothDeviceRowIcon.symbolName(for: device))
+                }
+            }
+            .foregroundStyle(highlighted ? Color.white : Color.secondary)
         }
         .frame(
             width: BluetoothPanelMetrics.iconColumnWidth,
@@ -231,7 +237,8 @@ struct BluetoothDeviceRow: View {
 
     private var name: some View {
         Text(device.name)
-            .font(.body.weight(device.isConnected && panelBoldText ? .semibold : .regular))
+            .panelText(.name)
+            .help(device.name)
             .lineLimit(1)
             .truncationMode(.tail)
     }
@@ -270,7 +277,7 @@ struct BluetoothDeviceRow: View {
             batteryLevels: batteryLevels
         ) {
             BluetoothBatteryLevelText.drawn(segments)
-                .font(.caption.monospacedDigit())
+                .panelText(.value)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 // The glyph is drawn inside the text run and carries no label of
@@ -281,7 +288,7 @@ struct BluetoothDeviceRow: View {
             // Same line height as the real level text so the row does not resize
             // when the fresh battery reading replaces this bar.
             Text(verbatim: "100%")
-                .font(.caption.monospacedDigit())
+                .panelText(.value)
                 .hidden()
                 .overlay(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 3, style: .continuous)
@@ -318,6 +325,7 @@ struct BluetoothDeviceRow: View {
     /// `Text` run and has no label of its own: a combined element would otherwise
     /// announce the case's percentage with nothing saying what it belongs to.
     private var rowAccessibilityValue: String {
+        if actionState != nil { return stateAccessibilityValue }
         if let externalBatteryStatus {
             return BluetoothDeviceRowExternalStatusPresentation.accessibilityValue(
                 externalBatteryStatus,
@@ -364,7 +372,7 @@ struct BluetoothDeviceRow: View {
             ProgressView()
                 .controlSize(.small)
             Text(text)
-                .font(.caption)
+                .panelText(.note)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
@@ -373,7 +381,7 @@ struct BluetoothDeviceRow: View {
 
     private func failureLabel(_ text: String) -> some View {
         Text(text)
-            .font(.caption)
+            .panelText(.note)
             .foregroundStyle(.red)
             .lineLimit(1)
     }
@@ -381,10 +389,7 @@ struct BluetoothDeviceRow: View {
     /// Whether an action is already running for this device. A failure that is
     /// still on screen is not in flight: tapping it retries.
     private var isActionInFlight: Bool {
-        switch actionState {
-        case .connecting, .disconnecting: true
-        case .failed, .none: false
-        }
+        actionState?.pendingConnection != nil
     }
 
     private var actionHelp: String {

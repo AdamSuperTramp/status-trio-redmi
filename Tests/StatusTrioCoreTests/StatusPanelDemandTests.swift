@@ -338,6 +338,7 @@ final class StatusPanelDemandTests: XCTestCase {
             $0 == .failed
         }
         panel.actions.wifiDetailsOpened()
+        panel.actions.refreshWiFi() // The user expanded Other Networks.
         await fulfillment(of: [scanFailed], timeout: 1)
         scanFailedCancellable.cancel()
 

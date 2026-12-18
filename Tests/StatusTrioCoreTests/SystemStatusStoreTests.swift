@@ -157,6 +157,9 @@ final class SystemStatusStoreTests: XCTestCase {
         XCTAssertEqual(vpn.refreshCount, 0)
 
         store.setPopoverVisible(true)
+        XCTAssertEqual(vpn.startCount, 0)
+        store.setVPNRowVisible(true)
+        store.setPopoverVisible(true)
         XCTAssertEqual(vpn.startCount, 1)
         XCTAssertEqual(vpn.refreshCount, 1)
 
@@ -170,6 +173,8 @@ final class SystemStatusStoreTests: XCTestCase {
         XCTAssertEqual(vpn.startCount, 2)
         XCTAssertEqual(vpn.refreshCount, 2)
 
+        store.setVPNRowVisible(false)
+        XCTAssertEqual(vpn.stopCount, 2)
         store.stop()
         XCTAssertEqual(vpn.stopCount, 2)
     }

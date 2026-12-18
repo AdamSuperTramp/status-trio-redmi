@@ -141,24 +141,10 @@ struct MiddleIconSettingsGroup: View {
             title: localization.string(.settingsMiddleIconSize),
             subtitle: localization.string(.settingsMiddleIconSizeDescription)
         ) {
-            HStack(spacing: 8) {
-                Slider(
-                    value: Binding(
-                        get: { store.wifiSymbolScale },
-                        set: { store.setWiFiSymbolScaleFromSlider(round($0 * 20) / 20) }
-                    ),
-                    in: SettingsStore.wifiSymbolScaleRange
-                )
-                .frame(width: 130)
-                .controlSize(.small)
-                .accessibilityLabel(localization.string(.settingsMiddleIconSize))
-                .accessibilityValue("\(Int(round(store.wifiSymbolScale * 100)))%")
-
-                Text("\(Int(round(store.wifiSymbolScale * 100)))%")
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, alignment: .trailing)
-            }
+            CenterSizeSlider(value: Binding(
+                get: { store.wifiSymbolScale },
+                set: { store.setWiFiSymbolScaleFromSlider($0) }
+            ))
         }
     }
 
@@ -623,5 +609,36 @@ private enum MiddleIconPreviewScene {
             configuration: configuration,
             now: now
         )
+    }
+}
+
+struct CenterSizeSlider: View {
+    @Binding var value: Double
+    @EnvironmentObject private var localization: Localization
+
+    static func label(_ scale: Double) -> String {
+        "\(Int((scale * 100).rounded()))%"
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Slider(value: Binding(
+                get: { value },
+                set: { raw in
+                    let steps = 1 / IconCenterSizingPolicy.percentageStep
+                    let snapped = (raw * steps).rounded() / steps
+                    if snapped != value { value = snapped }
+                }
+            ), in: IconCenterSizingPolicy.percentageRange)
+            .frame(width: 130)
+            .controlSize(.small)
+            .accessibilityLabel(localization.string(.settingsMiddleIconSize))
+            .accessibilityValue(Self.label(value))
+
+            Text(Self.label(value))
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .frame(width: 44, alignment: .trailing)
+        }
     }
 }

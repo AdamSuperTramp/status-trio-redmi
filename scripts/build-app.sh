@@ -243,7 +243,8 @@ bash "$ROOT/scripts/verify-platform-version.sh" "$CONTENTS/Helpers/StatusTrioAir
 bash "$ROOT/scripts/verify-platform-version.sh" "$CONTENTS/Helpers/libAirPodsAudioContext.dylib" "$DECLARED_MINOS"
 
 SIGNING_IDENTITY="${CODE_SIGN_IDENTITY:--}"
-SIGNING_ARGS=(--force --deep --sign "$SIGNING_IDENTITY")
+# Sign from the inside out to preserve the helper identifier and hardened runtime.
+SIGNING_ARGS=(--force --sign "$SIGNING_IDENTITY")
 if [[ "$SIGNING_IDENTITY" != "-" ]]; then
     if [[ "${STATUS_TRIO_LOCAL_SIGNING:-0}" == 1 ]]; then
         SIGNING_ARGS+=(--timestamp=none)
@@ -266,6 +267,18 @@ if [[ "$CONFIGURATION" == "release" ]]; then
 fi
 
 build_phase app-codesign
+# Only a stable local signing identity can opt in to the power service.
+if [[ "${STATUS_TRIO_LOCAL_SIGNING:-0}" == 1 && "$SIGNING_IDENTITY" =~ ^[A-Fa-f0-9]{40}$ ]]; then
+    power_id=com.lingsmbp.StatusTrio.dev.redmiair.lowpower
+    [[ "$power_id" == "$BUNDLE_ID.lowpower" ]] || exit 1
+    power_bin="$CONTENTS/Helpers/StatusTrioLowPower"
+    mkdir -p "$CONTENTS/Library/LaunchDaemons"
+    cp "$ROOT/Support/LowPower/$power_id.plist" "$CONTENTS/Library/LaunchDaemons/"
+    /usr/libexec/PlistBuddy -c "Add :STLowPowerSigner string $SIGNING_IDENTITY" "$CONTENTS/Info.plist"
+    xcrun --sdk "$SDKROOT" clang "${LAUNCHER_ARCHS[@]}" -mmacosx-version-min="$CORE_MINOS" -Os -fobjc-arc -fblocks \
+        "-DTRIO_PIN=\"$SIGNING_IDENTITY\"" "$ROOT/Support/LowPower/main.m" -framework Foundation -framework IOKit -o "$power_bin"
+    codesign "${SIGNING_ARGS[@]}" --options runtime --identifier "$power_id" "$power_bin"
+fi
 codesign "${SIGNING_ARGS[@]}" "$CORE_LIBRARY"
 while IFS= read -r -d '' mobile_library; do
     codesign "${SIGNING_ARGS[@]}" "$mobile_library"

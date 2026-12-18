@@ -92,7 +92,7 @@ struct VolumeControlsView: View {
                             .foregroundStyle(state.muted ? Color.red : Color.secondary)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .panelGlyphFeedback()
                     .disabled(!state.canMute)
                     .help(state.muteHelp)
                     .accessibilityLabel(state.muteHelp)
@@ -116,13 +116,17 @@ struct VolumeControlsView: View {
                         .background(VolumeControlScrollTarget(targets: scrollTargets))
 
                     Text(percentageText)
-                        .font(.caption.monospacedDigit())
+                        .panelText(.value)
                         .foregroundStyle(.secondary)
-                        .frame(minWidth: 34, alignment: .trailing)
+                        .frame(minWidth: PanelLayout.valueWidth, alignment: .trailing)
                         .accessibilityHidden(true)
 
-                    settingsButton
                 }
+                .contentShape(Rectangle())
+                .contextMenu {
+                    Button(localization.string(.volumeActionOpenSettings), action: onOpenSoundSettings)
+                }
+                .accessibilityAction(named: Text(localization.string(.volumeActionOpenSettings))) { onOpenSoundSettings() }
             }
 
             if state.showsDeviceList && hasDeviceListContent {
@@ -169,7 +173,7 @@ struct VolumeControlsView: View {
                 .foregroundStyle(.secondary)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .panelGlyphFeedback()
         .help(localization.string(.volumeActionOpenSettings))
         .accessibilityLabel(localization.string(.volumeActionOpenSettings))
     }

@@ -493,17 +493,19 @@ struct BluetoothDevice: Identifiable, Equatable, Sendable {
         return airPodsModel != nil || name.lowercased().contains("airpods")
     }
 
-    /// Whether the device speaks HUAWEI's vendor SPP noise-control protocol.
-    ///
-    /// Exclude FreeClip 2 by its reported model ID or its Bluetooth name.
+    static func matchesFreeClip2(_ name: String) -> Bool {
+        name.range(of: #"\bfreeclip[\s-]*2\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    var isFreeClip2: Bool {
+        kind.isAudio && ((vendorID == 0x027D && productID == 0x4113) || Self.matchesFreeClip2(name))
+    }
+
+    /// FreeClip 2 does not support the HUAWEI SPP noise-control protocol.
     /// Eligibility for other models is provisional until the SPP query succeeds.
     var isHuaweiAudio: Bool {
-        guard kind.isAudio else { return false }
-        if vendorID == 0x027D, productID == 0x4113 { return false }
+        guard kind.isAudio, !isFreeClip2 else { return false }
         let lowered = name.lowercased()
-        guard lowered.range(of: #"\bfreeclip[\s-]*2\b"#, options: .regularExpression) == nil else {
-            return false
-        }
         if let vendorID { return vendorID == 0x027D }
         return lowered.contains("freebuds")
             || lowered.contains("freelace")

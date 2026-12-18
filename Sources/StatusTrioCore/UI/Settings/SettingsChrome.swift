@@ -74,12 +74,12 @@ struct SettingsGroup<Content: View>: View {
             if let title {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(title)
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(PanelText.heading.font())
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 8)
                     if let titleHint {
                         Text(titleHint)
-                            .font(.system(size: 11))
+                            .font(PanelText.note.font())
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -101,7 +101,7 @@ struct SettingsGroup<Content: View>: View {
 
             if let footnote {
                 Text(footnote)
-                    .font(.system(size: 11))
+                    .font(PanelText.note.font())
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 2)
@@ -118,12 +118,12 @@ struct SettingsHintRow: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "info.circle")
-                .font(.system(size: 11))
+                .font(PanelText.note.font())
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
 
             Text(text)
-                .font(.system(size: 11))
+                .font(PanelText.note.font())
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -259,7 +259,7 @@ struct SettingsRow<Leading: View, Trailing: View>: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13, weight: .regular))
+                    .font(PanelText.name.font())
                 if let subtitle {
                     // The link is concatenated onto the description rather than
                     // stacked beside it, so it flows with the sentence and
@@ -269,7 +269,7 @@ struct SettingsRow<Leading: View, Trailing: View>: View {
                             + (subtitleStatus.map { Text(" ") + $0 } ?? Text(""))
                             + (subtitleLink.map { Text(" ") + $0 } ?? Text(""))
                     )
-                        .font(.system(size: 11))
+                        .font(PanelText.note.font())
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .onTapGesture {
@@ -658,7 +658,7 @@ struct SettingsVisualChoicePicker<Option: Hashable & Identifiable, Preview: View
             if let footnoteText {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "exclamationmark.circle")
-                        .font(.system(size: 11))
+                        .font(PanelText.note.font())
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
 
@@ -767,7 +767,7 @@ struct SettingsPictureRow<T: Hashable & Identifiable, Leading: View, Preview: Vi
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 13, weight: .regular))
+                        .font(PanelText.name.font())
                     if let subtitle {
                         subtitleText(subtitle)
                     }
@@ -965,10 +965,10 @@ struct SettingsCustomRow<Leading: View, Content: View>: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
-                            .font(.system(size: 13, weight: .regular))
+                            .font(PanelText.name.font())
                         if let subtitle {
                             Text(subtitle)
-                                .font(.system(size: 11))
+                                .font(PanelText.note.font())
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -1164,7 +1164,7 @@ enum SettingsSidebarMetrics {
     static let subtopicRowHeight: CGFloat = 26
     /// Gap between two folder blocks (folder row plus its pages). Kept in the
     /// 2–4 pt band so the list reads denser than the old 6 pt layout.
-    static let categoryGroupSpacing: CGFloat = 4
+    static let categoryGroupSpacing: CGFloat = 2
     /// Vertical breathing room around the pinned app-wide group at the bottom.
     static let pinnedGroupVerticalPadding: CGFloat = 6
     /// Leading inset of the hairline between the scrolling folders and the

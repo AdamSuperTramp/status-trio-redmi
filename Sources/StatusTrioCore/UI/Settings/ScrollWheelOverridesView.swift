@@ -14,7 +14,7 @@ struct ScrollWheelOverridesView: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
                 Text(localization.string(.scrollOverridesTitle))
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(PanelText.heading.font())
                     .foregroundStyle(.secondary)
                 Button {
                     store.scrollWheelOverrides.append(ScrollWheelOverride(percent: store.popupScrollWheelStepPercent))
@@ -78,7 +78,8 @@ struct ScrollWheelOverridesView: View {
                     set: { value in update(entry.id) { $0.percent = (value * 2).rounded() / 2 } }
                 ), in: SettingsStore.popupScrollWheelStepPercentRange)
                 Text("\(entry.percent, specifier: "%.1f")%")
-                    .monospacedDigit().frame(width: 48, alignment: .trailing)
+                    .font(PanelText.value.font()).foregroundStyle(.secondary)
+                    .frame(width: 48, alignment: .trailing)
             }
         }
         .padding(.horizontal, SettingsMetrics.rowPaddingH)

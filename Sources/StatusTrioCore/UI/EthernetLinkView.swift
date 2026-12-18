@@ -25,14 +25,14 @@ struct EthernetLinkView: View {
 
             Divider()
             VStack(alignment: .leading, spacing: 6) {
-                Button(localization.string(.ethernetActionOpenSettings), action: onOpenNetworkSettings)
-                    .buttonStyle(.plain)
+                PanelSettingsLink(title: localization.string(.ethernetActionOpenSettings),
+                                  action: onOpenNetworkSettings)
 
                 // Internet Sharing needs root to toggle and has no public API, so
                 // this hands the user to the Sharing pane rather than writing the
                 // system's network configuration from the app.
-                Button(localization.string(.networkActionShareInternet), action: onOpenSharingSettings)
-                    .buttonStyle(.plain)
+                PanelSettingsLink(title: localization.string(.networkActionShareInternet),
+                                  action: onOpenSharingSettings)
                     .help(localization.string(.networkActionShareInternetHelp))
             }
         }

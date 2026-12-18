@@ -2,7 +2,7 @@ import Foundation
 
 enum PopupSection: String, CaseIterable, Identifiable, Sendable {
     case battery
-    case quickActions, mijia
+    case quickActions, signalSources, mijia
     case network
     case vpn
     case bluetooth
@@ -17,6 +17,7 @@ enum PopupSection: String, CaseIterable, Identifiable, Sendable {
     var titleKey: LocalizationKey {
         switch self {
         case .battery: .settingsPopupOrderBattery
+        case .signalSources: .signalSources
         case .mijia: .mijia
         case .quickActions: .settingsPopupOrderQuickActions
         case .network: .settingsPopupOrderNetwork
@@ -33,6 +34,7 @@ enum PopupSection: String, CaseIterable, Identifiable, Sendable {
     var systemImage: String {
         switch self {
         case .battery: SymbolFallback.name("battery.100percent", "battery.100")
+        case .signalSources: "display.2"
         case .mijia: "house.fill"
         case .quickActions: "square.grid.2x2"
         case .network: "wifi"

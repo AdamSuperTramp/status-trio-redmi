@@ -1,9 +1,8 @@
 import SwiftUI
 
 struct WiFiNetworkListView: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
-    @EnvironmentObject private var localization: Localization
     @Environment(\.colorScheme) private var colorScheme
+    @EnvironmentObject private var localization: Localization
     let state: WiFiPanelState
     let onBack: () -> Void
     let onRequestNameAccess: () -> Void
@@ -26,27 +25,33 @@ struct WiFiNetworkListView: View {
     /// second one on top of it.
     @Environment(\.statusPanelManagesScrolling) private var statusPanelManagesScrolling
 
+    @State private var expanded = false
     @State private var confirmingPowerOff = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            header
-            Toggle(
-                localization.string(.wifiPower),
-                isOn: Binding(
-                    get: { state.powerIsOn },
-                    set: { requested in
-                        // Turning off while associated asks first, unless the
-                        // user turned the confirmation setting off (#305).
-                        if !requested && wifiPowerRequiresConfirmation {
-                            confirmingPowerOff = true
-                        } else {
-                            onSetPower(requested)
+            NavigationBackRow(accessibilityLabel: localization.string(.commonBack),
+                              title: localization.string(.wifiTitle),
+                              action: onBack) {
+                Toggle(
+                    localization.string(.wifiPower),
+                    isOn: Binding(
+                        get: { state.powerIsOn },
+                        set: { requested in
+                            // Turning off while associated asks first, unless the
+                            // user turned the confirmation setting off (#305).
+                            if !requested && wifiPowerRequiresConfirmation {
+                                confirmingPowerOff = true
+                            } else {
+                                onSetPower(requested)
+                            }
                         }
-                    }
+                    )
                 )
-            )
-            .disabled(!state.canSetPower)
+                .labelsHidden().panelSwitch()
+                .disabled(!state.canSetPower)
+            }
+            .onChange(of: state.powerIsOn) { _ in expanded = false }
             .alert(
                 localization.string(.wifiPowerOffConfirmTitle),
                 isPresented: $confirmingPowerOff
@@ -69,47 +74,20 @@ struct WiFiNetworkListView: View {
             }
 
             Divider()
-            Text(localization.string(.wifiActionSwitchingHint))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Button(localization.string(.wifiActionOpenSettings), action: onOpenWiFiSettings)
-                .buttonStyle(.plain)
-                .accessibilityLabel(localization.string(.wifiActionOpenSettings))
-            // Internet Sharing can share from the Wi-Fi connection too, so this
-            // is offered here and not only on the wired details page.
-            Button(localization.string(.networkActionShareInternet), action: onOpenSharingSettings)
-                .buttonStyle(.plain)
-                .help(localization.string(.networkActionShareInternetHelp))
+            PanelSettingsLink(title: localization.string(.wifiActionOpenSettings),
+                              action: onOpenWiFiSettings)
+                .contextMenu { Button(localization.string(.networkActionShareInternet), action: onOpenSharingSettings) }
         }
     }
 
     private var networkSections: some View {
         VStack(alignment: .leading, spacing: 10) {
-            personalHotspotSection
-            knownNetworksSection
-            otherNetworksSection
-            stateMessage(
-                hasVisibleNetworks: !state.personalHotspotRows.isEmpty
-                    || !state.knownRows.isEmpty
-                    || !state.otherRows.isEmpty
-            )
-        }
-    }
-
-    private var header: some View {
-        HStack(alignment: .center, spacing: 8) {
-            NavigationBackRow(
-                accessibilityLabel: localization.string(.commonBack),
-                title: localization.string(.wifiTitle),
-                action: onBack
-            )
-            Button(action: onRefresh) {
-                PanelActionGlyph(systemName: "arrow.clockwise")
+            if state.powerIsOn {
+                personalHotspotSection
+                knownNetworksSection
+                otherNetworksSection
             }
-            .buttonStyle(.plain)
-            .disabled(!state.canRefresh)
-            .accessibilityLabel(localization.string(.wifiRefresh))
+            stateMessage
         }
     }
 
@@ -133,7 +111,10 @@ struct WiFiNetworkListView: View {
             ForEach(state.knownRows, id: \.key) { row in
                 networkRow(row)
             }
-            if state.showsConnectionDetails {
+            if state.showsConnectionDetails && !state.personalHotspotRows.contains(where: \.selected) {
+                if !state.knownRows.contains(where: \.selected) {
+                    Button(state.detail.title) { showsDetailsBinding.wrappedValue.toggle() }.buttonStyle(PanelRowStyle())
+                }
                 detailsToggle
             }
         }
@@ -141,8 +122,11 @@ struct WiFiNetworkListView: View {
 
     @ViewBuilder
     private var otherNetworksSection: some View {
-        if !state.otherRows.isEmpty {
-            sectionTitle(localization.string(.wifiOtherNetworks))
+        PanelDisclosure(title: localization.string(.wifiOtherNetworks), expanded: expanded) {
+            expanded.toggle()
+            if expanded { onRefresh() }
+        }
+        if expanded {
             ForEach(state.otherRows, id: \.key) { row in
                 networkRow(row)
             }
@@ -151,8 +135,6 @@ struct WiFiNetworkListView: View {
 
     @ViewBuilder
     private var detailsToggle: some View {
-        WiFiDetailsToggleRow(isExpanded: showsDetailsBinding)
-
         if showsDetails {
             WiFiDetailsView(
                 state: state,
@@ -178,17 +160,12 @@ struct WiFiNetworkListView: View {
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
-            .font(.caption.weight(panelBoldText ? .semibold : .regular))
+            .panelText(.heading)
             .foregroundStyle(.secondary)
     }
 
     @ViewBuilder
     private var stateMessage: some View {
-        EmptyView()
-    }
-
-    @ViewBuilder
-    private func stateMessage(hasVisibleNetworks _: Bool) -> some View {
         if let message = state.message {
             switch state.messageIntent {
             case .requestWiFiNameAccess:
@@ -204,39 +181,33 @@ struct WiFiNetworkListView: View {
                     action: onOpenLocationSettings
                 )
             default:
-                HStack(spacing: 8) {
-                    if state.isScanning { ProgressView().controlSize(.small) }
-                    Text(message)
+                if expanded || message != localization.string(.wifiNoNetworks) {
+                    HStack(spacing: 8) {
+                        if state.isScanning { ProgressView().controlSize(.small) }
+                        Text(message)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
         }
     }
 
-    private var connectedMarkerColor: Color {
-        WiFiConnectedMarkerPalette.resolved(dark: colorScheme == .dark).color
-    }
-
     private func networkRow(_ row: PanelWiFiNetworkRow) -> some View {
         Button {
-            if row.opensSettings { onOpenWiFiSettings() }
+            if row.selected && state.showsConnectionDetails { showsDetailsBinding.wrappedValue.toggle() }
+            else if row.opensSettings { onOpenWiFiSettings() }
         } label: {
             HStack(alignment: .center, spacing: 10) {
-                if row.selected {
-                    Image(systemName: "checkmark")
-                        .frame(width: 16, height: 16, alignment: .center)
-                        .foregroundStyle(connectedMarkerColor)
-                        .opacity(row.opensSettings ? 1 : 0)
-                        // The button's accessibility label already says
-                        // "Connected"; the marker is decoration.
-                        .accessibilityHidden(true)
-                } else {
-                    Image(systemName: "wifi")
-                        .frame(width: 16, height: 16, alignment: .center)
-                        .foregroundStyle(.secondary)
-                }
+                Image(systemName: row.signalSystemImage ?? "wifi")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(row.selected ? Color.white : Color.secondary)
+                    .frame(width: 24, height: 24)
+                    .background(row.selected ? WiFiConnectedMarkerPalette.resolved(dark: colorScheme == .dark).color : Color.secondary.opacity(0.12), in: Circle())
+                    .accessibilityHidden(true)
                 Text(row.name)
+                    .panelText(.name)
+                    .help(row.name)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Spacer(minLength: 8)
@@ -247,35 +218,11 @@ struct WiFiNetworkListView: View {
                         .frame(width: 16, height: 16, alignment: .center)
                         .accessibilityHidden(true)
                 }
-                if let systemImage = row.signalSystemImage {
-                    Image(systemName: systemImage)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 16, height: 16, alignment: .center)
-                        .accessibilityHidden(true)
-                } else {
-                    PanelSymbolView(source: row.signalSymbol, size: 14, weight: .regular)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 16, height: 16, alignment: .center)
-                        .accessibilityHidden(true)
-                }
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .disabled(!row.opensSettings)
-        .overlay(alignment: .leading) {
-            if row.selected && !row.opensSettings {
-                // A disabled button dims its whole label, but connection state
-                // is not a control — draw the marker again outside that dimming.
-                // Keep this frame and leading alignment in sync with the marker
-                // inside the label above.
-                Image(systemName: "checkmark")
-                    .frame(width: 16, height: 16, alignment: .center)
-                    .foregroundStyle(connectedMarkerColor)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        }
+        .buttonStyle(PanelRowStyle())
+        .disabled(!row.opensSettings && !(row.selected && state.showsConnectionDetails))
         .accessibilityLabel(row.accessibilityLabel)
     }
 }
@@ -294,7 +241,7 @@ private struct WiFiDetailsView: View {
             Button(showsMore ? state.showLessTitle : state.showMoreTitle) {
                 showsMore.toggle()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PanelRowStyle())
         }
         .padding(.leading, 26)
         .font(.caption)

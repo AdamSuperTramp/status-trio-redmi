@@ -37,6 +37,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "battery.marker.connected",
         "battery.marker.noBattery",
         "battery.marker.onBattery",
+        "battery.marker.percentageThreshold",
         "battery.powerFlow.enabled",
         "battery.powerInfoBar.enabled",
         "battery.refreshInterval.onBattery",
@@ -60,6 +61,9 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "bluetooth.listeningMode.previewLanguage",
         "bluetooth.maxVisibleDevices",
         "brightness.betterDisplay.combined",
+        "battery.detail.layout",
+        "brightness.lamp.show",
+        "brightness.lamp.wheelStep",
         "brightness.sliderMatchesBrightnessThickness",
         "general.appearance",
         "general.iconSize",
@@ -390,6 +394,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .string(store.batteryConnectedMarker.rawValue)
         case "battery.marker.noBattery":
             return .string(store.batteryNoBatteryMarker.rawValue)
+        case "battery.marker.percentageThreshold":
+            return .number(Double(store.batteryPercentageThreshold))
         case "battery.marker.onBattery":
             return .string(store.batteryOnBatteryMarker.rawValue)
         case "battery.refreshInterval.onBattery":
@@ -420,6 +426,11 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .string(store.bluetoothListeningModePreviewLanguage)
         case "bluetooth.maxVisibleDevices":
             return .number(Double(store.maxVisibleBluetoothDevices))
+        case "battery.detail.layout": return .string(store.batteryLayout.encoded)
+        case "brightness.lamp.show":
+            return .bool(store.showsRedmiLamp)
+        case "brightness.lamp.wheelStep":
+            return .number(Double(store.redmiLampWheelStep))
         case "brightness.sliderMatchesBrightnessThickness":
             return .bool(store.panelLevelSliderMatchesBrightnessThickness)
         case "hardware.ssd.includeExternalInPercent":
@@ -725,6 +736,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .string(let raw) = value, let parsed = BatteryTopMarker(rawValue: raw) { store.batteryConnectedMarker = parsed }
         case "battery.marker.noBattery":
             if case .string(let raw) = value, let parsed = BatteryTopMarker(rawValue: raw) { store.batteryNoBatteryMarker = parsed }
+        case "battery.marker.percentageThreshold":
+            if let number = Self.number(value), (1...100).contains(number) { store.batteryPercentageThreshold = Int(number.rounded()) }
         case "battery.marker.onBattery":
             if case .string(let raw) = value, let parsed = BatteryTopMarker(rawValue: raw) { store.batteryOnBatteryMarker = parsed }
         case "battery.refreshInterval.onBattery":
@@ -755,6 +768,14 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .string(let text) = value { store.bluetoothListeningModePreviewLanguage = text }
         case "bluetooth.maxVisibleDevices":
             if let number = Self.number(value) { store.maxVisibleBluetoothDevices = Int(number) }
+        case "battery.detail.layout":
+            if case .string(let raw) = value, let layout = BatteryDetailLayout(raw) { store.batteryLayout = layout }
+        case "brightness.lamp.show":
+            if case .bool(let flag) = value { store.showsRedmiLamp = flag }
+        case "brightness.lamp.wheelStep":
+            if let number = Self.number(value), let step = Int(exactly: number), (1...5).contains(step) {
+                store.redmiLampWheelStep = step
+            }
         case "brightness.sliderMatchesBrightnessThickness":
             if case .bool(let flag) = value { store.panelLevelSliderMatchesBrightnessThickness = flag }
         case "hardware.ssd.includeExternalInPercent":

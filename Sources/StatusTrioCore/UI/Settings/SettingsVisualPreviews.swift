@@ -283,6 +283,8 @@ struct RingStrokeStylePreview: View {
                     textScale: store.batterySymbolScale * BatteryIconOptions.defaultTextScale,
                     ringStrokeScale: style.scale,
                     batteryStatusColors: store.batteryStatusColors,
+                    percentageThreshold: store.batteryPercentageThreshold,
+
                     onBatteryMarker: store.batteryOnBatteryMarker,
                     chargingMarker: store.batteryChargingMarker,
                     connectedMarker: store.batteryConnectedMarker,

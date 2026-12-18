@@ -80,7 +80,7 @@ struct MenuBarRowCanvasView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text(title)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(PanelText.heading.font())
                     .foregroundStyle(.secondary)
 
                 Text("\(elements.count) \(L(.menuBarEditorItems))")

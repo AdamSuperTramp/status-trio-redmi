@@ -104,7 +104,7 @@ struct MenuBarElementInspectorView: View {
             switch element.content {
             case .text:
                 Text(L(.menuBarEditorText))
-                    .font(.system(size: 13))
+                    .font(PanelText.name.font())
                 TextField(L(.menuBarEditorText), text: Binding(
                     get: {
                         if case .text(let value) = element.content { return value }
@@ -150,7 +150,7 @@ struct MenuBarElementInspectorView: View {
     private func fontRow(_ element: MenuBarElement) -> some View {
         HStack(spacing: 10) {
             Text(L(.menuBarEditorFontFamily))
-                .font(.system(size: 13))
+                .font(PanelText.name.font())
             Spacer(minLength: 8)
             MenuBarFontFamilyPicker(
                 localization: localization,
@@ -173,7 +173,7 @@ struct MenuBarElementInspectorView: View {
     private func colorRow(_ element: MenuBarElement) -> some View {
         HStack(spacing: 10) {
             Text(L(.menuBarEditorColor))
-                .font(.system(size: 13))
+                .font(PanelText.name.font())
 
             Spacer(minLength: 8)
 

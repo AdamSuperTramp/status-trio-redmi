@@ -106,9 +106,6 @@ struct CompactSummaryInfoBar: View {
     let items: [HardwareSummaryMetricPresentation]
     var onSelect: ((HardwareSummaryMetric) -> Void)? = nil
 
-    @State private var hoveredMetric: HardwareSummaryMetric?
-    @Environment(\.panelCardSurfaceStyle) private var panelCardStyle
-
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.metric) { index, item in
@@ -134,18 +131,7 @@ struct CompactSummaryInfoBar: View {
                     .padding(.horizontal, 4)
                     .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
-            .buttonStyle(.plain)
-            .overlay {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(panelCardStyle == .solid
-                          ? Color.primary.opacity(hoveredMetric == item.metric ? 0.06 : 0)
-                          : Color.white.opacity(hoveredMetric == item.metric ? 0.08 : 0))
-                    .allowsHitTesting(false)
-            }
-            .onHover { inside in
-                if inside { hoveredMetric = item.metric }
-                else if hoveredMetric == item.metric { hoveredMetric = nil }
-            }
+            .buttonStyle(PanelRowStyle(compact: true))
         } else {
             HardwareSummaryMetricCell(item: item)
                 .padding(.horizontal, 4)

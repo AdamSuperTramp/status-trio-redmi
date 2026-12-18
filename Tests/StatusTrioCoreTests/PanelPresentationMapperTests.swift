@@ -4,6 +4,25 @@ import XCTest
 
 @MainActor
 final class PanelPresentationMapperTests: XCTestCase {
+    func testPanelGaugeSharesRingScaleWithoutChangingThePercentage() {
+        let localization = makeLocalization(.english)
+        let cases: [(Int, Bool, Bool, Double, PanelBatteryGauge.Marker)] = [
+            (10, true, true, 0.125, .bolt),
+            (20, true, true, 0.25, .bolt),
+            (40, false, true, 0.5, .plug),
+            (80, false, true, 1, .plug),
+            (90, true, true, 1, .bolt),
+            (80, false, false, 0.8, .none),
+            (10, false, false, 0.1, .none)
+        ]
+        for (level, charging, pluggedIn, progress, marker) in cases {
+            let status = makeBattery(percentage: level, isCharging: charging, isConnectedToPower: pluggedIn)
+            let row = PanelPresentationMapper.battery(status, fullThreshold: 80, localization: localization)
+            XCTAssertEqual(row.batteryGauge, PanelBatteryGauge(progress: progress, marker: marker))
+            XCTAssertEqual(row.title, "\(level)%")
+        }
+    }
+
     func testAbsentBatteryHasNoDetailAction() {
         let localization = makeLocalization(.english)
         let battery = BatteryStatus(
@@ -19,6 +38,7 @@ final class PanelPresentationMapperTests: XCTestCase {
         XCTAssertEqual(row.intent, .none)
         XCTAssertFalse(row.showsSettings)
         XCTAssertEqual(row.symbol, .symbol(name: "battery.slash", variableValue: nil, fallback: nil))
+        XCTAssertNil(row.batteryGauge)
         XCTAssertEqual(row.title, "Power · Unavailable")
         XCTAssertEqual(row.subtitle, "No battery")
         XCTAssertEqual(row.tint, .secondary)

@@ -314,10 +314,7 @@ enum AudioPanelMapper {
                 helpText: device.isCurrent
                     ? localization.format(.commonLabelValue, name, localization.string(.volumeOutputCurrent))
                     : localization.format(.volumeOutputSwitchTo, name),
-                volumeText: device.volume.flatMap { value in
-                    guard value.isFinite else { return nil }
-                    return value.formatted(.percent.precision(.fractionLength(0)).locale(localization.resolvedLanguage.locale))
-                },
+                volumeText: outputVolumeText(device, isPreview: isPreview, locale: localization.resolvedLanguage.locale),
                 listeningModeAddress: control?.address,
                 listeningMode: control?.presentation,
                 listeningModeUnavailableText: listeningUnavailable ? localization.format(
@@ -336,6 +333,18 @@ enum AudioPanelMapper {
                 expectsBluetoothListeningControl: expectsVendorListeningControl
             )
         }
+    }
+
+    static func outputVolumeText(
+        _ device: AudioOutputDevice, isPreview: Bool, locale: Locale,
+        memory: RedmiVolumeMemory = RedmiVolumeMemory()
+    ) -> String? {
+        if !isPreview, device.uid == RedmiVolumeReader.uid {
+            let live = device.isCurrent ? readableScalar(device.volume) : nil
+            return percentage(live ?? memory.scalar, locale: locale)
+        }
+        guard let value = device.volume, value.isFinite else { return nil }
+        return percentage(value, locale: locale)
     }
 
     private static func inputRows(

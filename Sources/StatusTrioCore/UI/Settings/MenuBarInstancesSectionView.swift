@@ -80,7 +80,7 @@ struct MenuBarInstancesSectionView: View {
         VStack(spacing: 0) {
             HStack(spacing: 7) {
                 Text(L(.menuBarEditorInstances))
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(PanelText.heading.font())
                     .foregroundStyle(.secondary)
 
                 Text("\(listModel.instances.count)")

@@ -58,6 +58,23 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(update(False), 2)
         self.swap.assert_called_once()
 
+    def test_pending_power_approval_keeps_new_version(self):
+        self.status["lowPower"] = "status-2"
+        self.assertEqual(update(False), 2)
+        self.swap.assert_called_once()
+
+    def test_verified_power_service_passes(self):
+        self.status["lowPower"] = "verified"
+        self.assertEqual(update(False), 0)
+
+    def test_power_helper_is_on_demand_only(self):
+        name = "com.lingsmbp.StatusTrio.dev.redmiair.lowpower"
+        path = Path(__file__).resolve().parents[1] / "Support/LowPower" / (name + ".plist")
+        self.assertEqual(plistlib.loads(path.read_bytes()), {
+            "Label": name, "BundleProgram": "Contents/Helpers/StatusTrioLowPower",
+            "MachServices": {name: True}
+        })
+
     def test_login_change_and_preferences(self):
         self.assertEqual(update(False), 0)
         self.status["login"] = "notRegistered"

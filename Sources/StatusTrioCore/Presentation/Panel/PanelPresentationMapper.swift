@@ -4,6 +4,7 @@ import Foundation
 enum PanelPresentationMapper {
     static func battery(
         _ status: BatteryStatus,
+        fullThreshold: Int = BatteryIconOptions.defaultFullThreshold,
         powerSample: SystemPowerSample? = nil,
         inputPower: SystemPowerSample? = nil,
         batteryPower: BatteryPowerSample? = nil,
@@ -60,13 +61,17 @@ enum PanelPresentationMapper {
                 : title,
             subtitle: subtitle,
             measurements: nil,
-            symbol: .symbol(name: batterySymbolName(status), variableValue: nil, fallback: nil),
+            symbol: .symbol(name: status.isPresent ? "battery.0" : "battery.slash", variableValue: nil, fallback: nil),
             tint: batteryTint(status),
             accessibilityLabel: title,
             accessibilityValue: subtitle,
             showsSettings: canOpenDetails,
             intent: canOpenDetails ? .batteryDetails : .none,
-            powerInfoBar: infoBar
+            powerInfoBar: infoBar,
+            batteryGauge: status.isPresent ? PanelBatteryGauge(
+                progress: StatusMappings.batteryProgress(status, fullThreshold: fullThreshold),
+                marker: status.isCharging ? .bolt : (status.isConnectedToPower ? .plug : .none)
+            ) : nil
         )
     }
 
@@ -570,18 +575,6 @@ enum PanelPresentationMapper {
             showsSettings: true,
             intent: intent
         )
-    }
-
-    private static func batterySymbolName(_ battery: BatteryStatus) -> String {
-        guard battery.isPresent else { return "battery.slash" }
-        if battery.isCharging || battery.isConnectedToPower { return "battery.100.bolt" }
-        return switch battery.percentage {
-        case 88...100: "battery.100"
-        case 63..<88: "battery.75"
-        case 38..<63: "battery.50"
-        case 13..<38: "battery.25"
-        default: "battery.0"
-        }
     }
 
     private static func batteryTint(_ battery: BatteryStatus) -> PanelTint {

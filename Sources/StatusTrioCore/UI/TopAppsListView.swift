@@ -36,7 +36,7 @@ struct TopAppsListView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(localization.string(titleKey))
-                        .font(.subheadline)
+                        .panelText(.heading)
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 8)
                     refreshCountdown
@@ -147,7 +147,8 @@ struct TopAppsListView: View {
             } label: {
                 HStack(alignment: .center, spacing: 6) {
                     Text(row.name)
-                        .font(.caption)
+                        .panelText(.name)
+                        .help(row.name)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 6)
@@ -157,8 +158,7 @@ struct TopAppsListView: View {
                         memoryColumns(row)
                     } else {
                         Text(valueText(row.value))
-                            .font(.caption)
-                            .monospacedDigit()
+                            .panelText(.value)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
@@ -166,7 +166,7 @@ struct TopAppsListView: View {
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PanelRowStyle())
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 2)
@@ -193,7 +193,7 @@ struct TopAppsListView: View {
                     .frame(width: 16, height: 16)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .panelGlyphFeedback()
             .help(localization.format(.appForceQuitAction, target.displayName))
             .accessibilityLabel(localization.format(.appForceQuitAction, target.displayName))
         } else {

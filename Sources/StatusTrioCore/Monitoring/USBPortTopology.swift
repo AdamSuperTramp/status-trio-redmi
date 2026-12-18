@@ -82,14 +82,22 @@ enum USBPortTopologyReader {
     static func read() -> USBPortTopology {
         let usbCPorts = services(IOServiceNameMatching("Port-USB-C"), portNode)
         let devices = services(IOServiceMatching("IOUSBHostDevice"), deviceNode)
+        return USBPortTopology.make(usbCPorts: usbCPorts, devices: devices, inputPort: inputPort())
+    }
+
+    static func inputPortType() -> String? {
+        guard let type = inputPort()?.typeDescription, !type.isEmpty else { return nil }
+        return type
+    }
+
+    private static func inputPort() -> USBPortTopology.PortNode? {
         // The adapter's winning source option marks the port the Mac is
         // drawing from; the power-source feature sits under that port.
-        let inputPort = services(IOServiceMatching("IOPortFeaturePowerSource")) { entry in
+        return services(IOServiceMatching("IOPortFeaturePowerSource")) { entry in
             property(entry, "WinningPowerSourceOption") == nil
                 ? nil
                 : ancestor(of: entry, maxDepth: 3, where: portNode)
         }.first
-        return USBPortTopology.make(usbCPorts: usbCPorts, devices: devices, inputPort: inputPort)
     }
 
     private static func portNode(_ entry: io_registry_entry_t) -> USBPortTopology.PortNode? {

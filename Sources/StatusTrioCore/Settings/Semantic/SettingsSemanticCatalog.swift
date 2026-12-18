@@ -705,9 +705,9 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
-        pref("battery.thresholds.full", "满电阈值", "battery", .number, "电池达到该百分比时视为满电（仅用于显示，不等于系统充电上限）。") { d in
-            d.uiPath = "设置 › 电池 › 满电阈值"
-            d.range = SettingsNumericRange(min: 0, max: 100)
+        pref("battery.thresholds.full", "电量满格基准", "battery", .number, "接电时圆环和面板电池图标按此值计算填充比例，电量数字始终显示实际值。") { d in
+            d.uiPath = "设置 › 图标与菜单栏 › 顶部圆弧 › 电量满格基准"
+            d.range = SettingsNumericRange(min: 50, max: 100)
             d.unit = "%"
             d.storageKey = "batteryFullThreshold"
             d.accessPolicy = .transferable
@@ -828,8 +828,8 @@ enum SettingsSemanticCatalog {
         },
 
         // ---- Brightness ----
-        pref("brightness.betterDisplay.combined", "BetterDisplay 合并亮度", "brightness", .boolean, "使用 BetterDisplay 的合并亮度控制。仅在检测到 BetterDisplay 时可见。") { d in
-            d.uiPath = "设置 › 亮度 › BetterDisplay"
+        pref("brightness.betterDisplay.combined", "BetterDisplay 合并亮度", "brightness", .boolean, "保留已有 BetterDisplay 组合亮度配置，亮度与灯光页不再提供此开关。") { d in
+            d.uiPath = "兼容设置（无界面入口）"
             d.storageKey = "useBetterDisplayCombinedBrightness"
             d.visibleWhen = .capability("integration.betterDisplay")
             d.accessPolicy = .profileSafe
@@ -892,8 +892,16 @@ enum SettingsSemanticCatalog {
         },
         pref("battery.marker.onBattery", "使用电池时标记", "battery", .enumeration, "使用电池时电量环顶部的标记样式。") { d in
             d.uiPath = "设置 › 电池 › 标记 › 使用电池"
-            d.options = [opt("percentage", "百分比"), opt("bolt", "闪电"), opt("plug", "插头"), opt("hidden", "隐藏")]
+            d.options = [opt("percentage", "电量数字"), opt("belowThreshold", "低于指定电量时显示"), opt("hidden", "隐藏")]
             d.storageKey = "batteryOnBatteryMarker"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
+        pref("battery.marker.percentageThreshold", "电量数字显示阈值", "battery", .number, "使用电池并选择低于指定电量时显示时，仅在电量低于此值时显示数字。") { d in
+            d.uiPath = "设置 › 图标与菜单栏 › 顶部圆弧 › 使用电池"
+            d.range = SettingsNumericRange(min: 1, max: 100)
+            d.unit = "%"
+            d.storageKey = "batteryPercentageThreshold"
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
         },
         pref("battery.marker.charging", "充电标记", "battery", .enumeration, "充电时电量环顶部的标记样式。") { d in
             d.uiPath = "设置 › 电池 › 标记 › 充电"
@@ -991,6 +999,19 @@ enum SettingsSemanticCatalog {
         pref("audio.spatialControls.enabled", "显示空间音频控件", "audio", .boolean, "显示空间音频（Spatial Audio）控制。") { d in
             d.uiPath = "设置 › 音量 › 空间音频"
             d.storageKey = "showsSpatialAudioControls"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
+        pref("battery.detail.layout", "电池详情页显示", "battery", .string, "低电量开关可见性与电池参数顺序。首项 on/off，后续 + 显示、- 隐藏，以逗号分隔。") { d in
+            d.uiPath = "设置 › 电池 › 详情页显示"
+            d.storageKey = "batteryDetailLayout"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
+        pref("brightness.lamp.show", "显示屏下灯", "brightness", .boolean, "连接米家显示器时独立显示屏下灯控制。") { d in
+            d.uiPath = "设置 › 亮度与灯光 › 屏下灯"
+            d.storageKey = "showsRedmiLamp"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
+        pref("brightness.lamp.wheelStep", "屏下灯滚轮步长", "brightness", .number, "每格滚轮调节的屏下灯档数，默认 1 档。") { d in
+            d.uiPath = "设置 › 亮度与灯光 › 屏下灯"
+            d.range = SettingsNumericRange(min: 1, max: 5)
+            d.storageKey = "redmiLampWheelStep"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("brightness.sliderMatchesBrightnessThickness", "滑块匹配亮度条粗细", "brightness", .boolean, "面板音量滑块粗细匹配亮度条。") { d in
             d.uiPath = "设置 › 亮度 › 滑块粗细"
@@ -1157,7 +1178,7 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 麦克风 › 隐藏设备"; d.storageKey = "hiddenInputDeviceUIDs"; d.accessPolicy = sensitiveDescribed
         },
         pref("brightness.hiddenDisplays", "隐藏的显示器", "brightness", .set, "按显示器 ID 隐藏的亮度设备（设备标识属敏感信息）。") { d in
-            d.uiPath = "设置 › 亮度 › 隐藏显示器"; d.storageKey = "hiddenBrightnessDisplayIDs"; d.accessPolicy = sensitiveDescribed
+            d.uiPath = "设置 › 亮度与灯光 › 已连接的显示器"; d.storageKey = "hiddenBrightnessDisplayIDs"; d.accessPolicy = sensitiveDescribed
         },
         pref("battery.statusColors", "电池状态颜色", "battery", .object, "各电量状态的自定义颜色（放电/充电/已连接/低电量/高电量/严重）；复合设置，含 batteryStatusColors.* 子键。") { d in
             d.uiPath = "设置 › 电池 › 状态颜色"; d.storageKey = "batteryStatusColors.discharging"; d.accessPolicy = describedNotWritable
@@ -1199,6 +1220,9 @@ enum SettingsSemanticCatalog {
         },
         pref("panel.levelSliderColor", "面板滑块颜色", "panel", .taggedUnion, "面板音量/亮度滑块的颜色（自动或自定义）。") { d in
             d.uiPath = "设置 › 状态面板 › 滑块颜色"; d.storageKey = "panelLevelSliderColor"; d.accessPolicy = describedNotWritable
+        },
+        pref("panel.columns", "面板双列布局", "panel", .string, "并排显示的模块及左列宽度百分比。") { d in
+            d.uiPath = "设置 › 状态面板 › 模块布局"; d.storageKey = "panelColumns"; d.accessPolicy = describedNotWritable
         },
         pref("panel.sectionOrder", "面板模块顺序", "panel", .orderedList, "状态面板模块的显示顺序。") { d in
             d.uiPath = "设置 › 状态面板 › 模块顺序"; d.storageKey = "popupSectionOrder"; d.accessPolicy = describedNotWritable

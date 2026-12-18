@@ -3,6 +3,22 @@ import XCTest
 
 @MainActor
 final class LowPowerModeControllerTests: XCTestCase {
+    func testPanelUsesMatchingBatteryDataAndCoalescesVerification() async {
+        let client = FakeLowPowerModeClient(reads: false)
+        let controller = LowPowerModeController(client: client, initialIsLowPowerMode: false)
+        controller.setEnabled(true)
+        controller.syncPanel(batteryMode: true, systemMode: true)
+        await settle()
+        XCTAssertTrue(controller.isLowPowerMode)
+        XCTAssertEqual(client.readCallCount, 0)
+        controller.syncPanel(batteryMode: true, systemMode: false)
+        controller.syncPanel(batteryMode: true, systemMode: false)
+        await waitUntil { !controller.isLowPowerMode }
+        XCTAssertEqual(client.readCallCount, 1)
+        controller.syncPanel(batteryMode: false, systemMode: false, powerSourceChanged: true)
+        await waitUntil { client.readCallCount == 2 }
+    }
+
     func testOptOutBeforeAQueuedReadPreventsHelperContact() async {
         let client = FakeLowPowerModeClient(reads: true)
         let controller = LowPowerModeController(client: client, initialIsLowPowerMode: false)

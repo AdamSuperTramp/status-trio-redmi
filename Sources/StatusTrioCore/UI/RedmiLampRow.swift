@@ -3,106 +3,144 @@ import SwiftUI
 
 struct RedmiLampRow: View {
     @Environment(\.statusPanelVisibility) private var panelVisibility
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var model: RedmiLampModel
     let targets: PopoverScrollTargets
     let tint: Color
-    private let modes = ["照明", "同色", "纯色", "七彩", "关闭"]
-    private let colors: [Color] = [.blue, .yellow, .cyan, .green, .orange]
-    private let names = ["冰蓝", "流金", "天青", "草地", "日落"]
+    @EnvironmentObject private var localization: Localization
+    private var chinese: Bool { localization.resolvedLanguage == .simplifiedChinese }
+    private var lampName: String { localization.string(.lampName) }
+    @AppStorage(LampPalette.key) private var data = Data()
+    @ObservedObject private var preview = LampPreview.shared
+    private var palette: LampPalette { LampPalette.decode(data) }
+    private var modes: [String] { LampPalette.modeNames(chinese: chinese) }
+
+    private func select(_ mode: Int) {
+        let p = palette
+        model.edit(independent: p.independent) { lamp in
+            let next = mode == 4 || p.enabledModes.contains(mode) ? mode : (p.visibleModes.first ?? 0)
+            lamp.select(next)
+            if next == 2, !p.enabled.contains(lamp.color) { lamp.color = p.colors.first ?? 0 }
+        }
+    }
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
+        VStack(spacing: 1) {
+            HStack(spacing: PanelLayout.gap) {
+                let on = model.state?.enabled == true
                 Button {
-                    model.edit { $0.select($0.enabled ? 4 : $0.last) }
+                    if let state = model.state { select(state.enabled ? 4 : state.last) }
                 } label: {
-                    let on = model.state?.enabled == true
                     PanelActionGlyph(systemName: on ? "lightbulb.fill" : "lightbulb",
                                      font: .system(size: 15, weight: .medium))
                         .foregroundStyle(on ? tint : Color.secondary)
-                        .frame(width: PanelSummaryActionMetrics.leadingGlyphSlot, height: 30)
+                        .frame(width: PanelSummaryActionMetrics.leadingGlyphSlot, height: 22)
+                        .background {
+                            Circle()
+                                .fill(on ? tint.opacity(0.22) : Color.primary.opacity(0.10))
+                                .background {
+                                    Circle()
+                                        .fill(tint)
+                                        .blur(radius: 5)
+                                        .opacity(on ? 0.32 : 0)
+                                }
+                                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: on)
+                                .allowsHitTesting(false)
+                        }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .panelGlyphFeedback()
                 .disabled(model.state == nil)
-                .help(model.state?.enabled == true ? "关闭屏下灯" : "开启屏下灯")
+                .accessibilityLabel(chinese ? (on ? "关闭屏下灯" : "开启屏下灯") : (on ? "Turn off lamp" : "Turn on lamp"))
+
+                Button(action: { disclose() }) {
+                    PanelLevelLabel(.lamp, detail: summary)
+                        .frame(height: PanelSummaryActionMetrics.actionSlot)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PanelRowStyle(compact: true))
+                .disabled(model.state == nil && !model.failed)
+                .accessibilityValue(summary)
+                .contextMenu { refreshButton }
 
                 if let state = model.state, state.manual {
                     PanelLevelSlider(
                         value: Binding(get: { state.scalar }, set: { value in
+                            guard state.manual else { return }
                             model.edit(coalesce: true) { $0.level = Int((min(1, max(0, value)) * 14).rounded()) }
                         }),
-                        label: "屏下灯 · " + modes[state.mode], tint: tint,
-                        accessibilityLabel: "屏下灯亮度", accessibilityValue: "\(state.level + 1)/15",
-                        onEditingChanged: { editing in if !editing { model.flush() } }
+                        isEnabled: true,
+                        tint: tint,
+                        accessibilityLabel: lampName,
+                        accessibilityValue: "\(state.level + 1)/15",
+                        onEditingChanged: { editing in if !editing { model.flush() } },
+                        height: PanelLevelSliderMetrics.compactSlotHeight
                     )
-                    .frame(height: PanelLevelSliderMetrics.controlHeight)
                     .background(LevelSliderScrollTarget(targets: targets, target: .lamp))
-                    Text("\(state.level + 1)/15")
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        .frame(minWidth: 34, alignment: .trailing)
                 } else {
-                    Button(action: { disclose() }) {
-                        HStack {
-                            Text("屏下灯")
-                            Spacer()
-                            Text(summary).foregroundStyle(.secondary)
-                        }.font(.callout).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                    Text(summary)
+                        .panelText(.note)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 Button(action: { disclose() }) {
                     PanelActionGlyph(systemName: model.failed ? "arrow.clockwise" :
                         (model.expanded ? "chevron.up" : "chevron.down"),
                         size: PanelSummaryActionMetrics.actionSlot)
-                        .foregroundStyle(.secondary).contentShape(Rectangle())
-                }.buttonStyle(.plain).help(model.failed ? "重新读取屏下灯" : "屏下灯模式")
+                        .foregroundStyle(.secondary)
+                        .frame(width: PanelLayout.valueWidth)
+                        .contentShape(Rectangle())
+                }
+                .panelGlyphFeedback()
+                .disabled(model.state == nil && !model.failed)
+                .accessibilityLabel(model.failed ? summary : lampName)
+                .contextMenu { refreshButton }
             }
             if model.expanded, let state = model.state {
                 VStack(spacing: 8) {
-                    Picker("模式", selection: Binding<Int?>(get: { state.enabled ? state.mode : nil }, set: { mode in
-                        if let mode { model.edit { $0.select(mode) } }
+                    Picker(chinese ? "模式" : "Mode", selection: Binding<Int?>(get: { palette.enabledModes.contains(state.mode) ? state.mode : nil }, set: { mode in
+                        if let mode { select(mode) }
                     })) {
-                        ForEach([0,2,1,3], id: \.self) { index in Text(modes[index]).tag(Optional(index)) }
+                        ForEach(palette.visibleModes, id: \.self) { index in Text(modes[index]).tag(Optional(index)) }
                     }.labelsHidden().pickerStyle(.segmented)
-                    if state.mode == 0 {
-                        Picker("色温", selection: Binding(get: { state.temperature }, set: { temp in
+                    if state.mode == 0, palette.enabledModes.contains(0) {
+                        Picker(chinese ? "色温" : "Temperature", selection: Binding(get: { state.temperature }, set: { temp in
                             model.edit { $0.temperature = temp }
                         })) {
                             Text("2700K").tag(0)
                             Text("4000K").tag(1)
                             Text("6500K").tag(2)
                         }.labelsHidden().pickerStyle(.segmented)
-                    } else if state.mode == 2 {
-                        HStack(spacing: 4) {
-                            ForEach(names.indices, id: \.self) { i in
-                                Button {
-                                    model.edit { $0.color = i }
-                                } label: {
-                                    VStack(spacing: 4) {
-                                        Circle().fill(colors[i]).frame(width: 16, height: 16)
-                                            .overlay {
-                                                if i == state.color {
-                                                    Circle().stroke(Color.accentColor, lineWidth: 2).padding(-3)
-                                                }
-                                            }
-                                        Text(names[i]).font(.caption2)
-                                    }.frame(maxWidth: .infinity).padding(.vertical, 4).contentShape(Rectangle())
-                                }.buttonStyle(.plain).accessibilityAddTraits(i == state.color ? .isSelected : [])
-                            }
+                    } else if state.mode == 2, palette.enabledModes.contains(2) {
+                        LampColorGrid(palette: palette, chinese: chinese, selected: state.color) { id in
+                            model.edit(independent: palette.independent) { $0.color = id }
                         }
                     }
-                }.padding(.leading, PanelSummaryActionMetrics.leadingGlyphSlot + 10)
+                }.padding(.top, 6).padding(.leading, PanelSummaryActionMetrics.leadingGlyphSlot + 10)
             }
         }
+        .disabled(preview.color != nil)
         .onReceive(panelVisibility) { visible in
             if visible { model.openPanel() } else { model.closePanel() }
         }
         .onDisappear { model.closePanel() }
     }
 
+    private var refreshButton: some View {
+        Button(chinese ? "刷新屏下灯" : "Refresh Lamp") { model.refresh() }
+    }
+
     private var summary: String {
-        guard let state = model.state else { return model.failed ? "未确认，点按刷新" : "读取中…" }
-        return state.mode == 1 ? "屏幕同色" : state.mode == 3 ? "七彩梦境" : "已关闭"
+        if let state = model.state {
+            if state.mode == 2 {
+                let name = palette.name(state.color, chinese: chinese)
+                return state.color < 5 ? name : name + (chinese ? "（记忆）" : " (saved)")
+            }
+            return modes[state.mode]
+        }
+        if model.failed { return chinese ? "点按重试" : "Retry" }
+        return chinese ? "读取中…" : "Loading…"
     }
 
     private func disclose() {

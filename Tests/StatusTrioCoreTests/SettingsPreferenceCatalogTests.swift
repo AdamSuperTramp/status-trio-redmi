@@ -54,9 +54,10 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "appIconPlacement", "dockIconBackgroundPreference", "panelBackgroundStyle",
                 "statusTrioAppearance",
                 "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
+                "batteryDetailLayout", "showsRedmiLamp", "redmiLampWheelStep",
                 "popupPanelScrollWheelAdjustsSliders",
                 "quickActionColumns", "quickActionTileHeight",
-                "menuBarRightClickAction", "iconSize", "batteryOnBatteryMarker",
+                "menuBarRightClickAction", "iconSize", "batteryOnBatteryMarker", "batteryPercentageThreshold",
                 "batteryChargingMarker", "batteryConnectedMarker", "batteryNoBatteryMarker",
                 "showsBatteryPowerFlow", "showsBatteryPowerInfoBar", "showsHighEnergyApps",
                 "showsPanelDetailsAlongside", "showsPanelOnHover", "panelOpenAnimation",
@@ -81,7 +82,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "volumeDisplayStyle", "ringStrokeStyle", "hardwareBackgroundHistoryEnabled", "hardwareCPUUsageRefreshSeconds", "hardwareGPUUsageRefreshSeconds", "hardwareMemoryRefreshSeconds", "hardwareNetworkRefreshSeconds", "hardwareTemperatureRefreshSeconds", "hardwareDiskRefreshSeconds", "hardwareCPUFrequencyRefreshSeconds", "hardwareDiskCapacityRefreshSeconds", "hardwareTopAppsRefreshSeconds", "hardwareUIRefreshIntervalSeconds", "hardwareCPUUsageForegroundRefreshSeconds", "hardwareCPUUsageBackgroundRefreshSeconds", "hardwareCPUFrequencyForegroundRefreshSeconds", "hardwareCPUFrequencyBackgroundRefreshSeconds", "hardwareGPUUsageForegroundRefreshSeconds", "hardwareGPUUsageBackgroundRefreshSeconds", "hardwareMemoryForegroundRefreshSeconds", "hardwareMemoryBackgroundRefreshSeconds", "hardwareNetworkForegroundRefreshSeconds", "hardwareNetworkBackgroundRefreshSeconds", "hardwareDiskForegroundRefreshSeconds", "hardwareDiskBackgroundRefreshSeconds", "hardwareDiskCapacityForegroundRefreshSeconds", "hardwareDiskCapacityBackgroundRefreshSeconds", "hardwareTemperatureForegroundRefreshSeconds", "hardwareTemperatureBackgroundRefreshSeconds", "hardwareFanForegroundRefreshSeconds", "hardwareFanBackgroundRefreshSeconds", "hardwareHistoryWindowMinutes", "hardwareDownloadCapMbps", "hardwareUploadCapMbps", "hardwareSpeedUnitStyle", "hardwareTemperatureUnitStyle", "hardwareNetworkChartFixedScale", "showsHardwareRings", "showsHardwareSummaryRow", "showsHardwareTopApps", "enabledHardwareRingSlots", "enabledHardwareSummaryMetrics", "memoryRingDisplayMode", "ssdRingDisplayMode", "hardwareRingSplitGapProgress", "hardwareTemperatureMonitoringEnabled", "cpuRingCenterContent", "gpuRingCenterContent", "refreshIntervalOnBatterySeconds",
                 "refreshIntervalOnPowerSeconds", "maxVisibleOutputDevices", "alwaysShowsAllOutputDevices",
                 "maxVisibleInputDevices", "alwaysShowsAllInputDevices", "showsBluetoothDeviceList",
-                "maxVisibleBluetoothDevices", "hidesGhostBluetoothDevices", "popupSectionOrder",
+                "maxVisibleBluetoothDevices", "hidesGhostBluetoothDevices", "panelColumns", "popupSectionOrder",
                 "enabledPopupSections", "useBetterDisplayCombinedBrightness",
                 "popupPanelScrollAdjustsVolume", "returnsToSummaryOnOpen",
                 "popupVolumeNaturalScrolling", "popupVolumeScrollFeedbackOverride", "popupScrollWheelStepPercent", "menuBarInstances",
@@ -515,11 +516,11 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
     func testDetailPresentationPreferencesRoundTrip() {
         withStore { store, defaults in
             XCTAssertFalse(store.showsPanelDetailsAlongside)
-            XCTAssertTrue(store.restoresPanelDetailsOnOpen)
+            XCTAssertFalse(store.restoresPanelDetailsOnOpen)
 
             let initial = SettingsPreferenceCatalog.snapshot(store)
             XCTAssertEqual(initial["showsPanelDetailsAlongside"], .bool(false))
-            XCTAssertEqual(initial["returnsToSummaryOnOpen"], .bool(false))
+            XCTAssertEqual(initial["returnsToSummaryOnOpen"], .bool(true))
 
             store.showsPanelDetailsAlongside = true
             store.restoresPanelDetailsOnOpen = false
@@ -563,7 +564,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
 
     func testDetailReopenToggleInvertsLegacyPreference() {
         withStore { store, _ in
-            XCTAssertTrue(store.restoresPanelDetailsOnOpen)
+            XCTAssertFalse(store.restoresPanelDetailsOnOpen)
             store.restoresPanelDetailsOnOpen = false
             XCTAssertTrue(store.returnsToSummaryOnOpen)
 

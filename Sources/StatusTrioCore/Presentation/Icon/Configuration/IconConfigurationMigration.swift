@@ -82,6 +82,13 @@ enum IconConfigurationMigration {
         )
         value.appearance.batteryStatusColors = BatteryStatusColorsConfiguration(legacy.battery.batteryStatusColors)
         value.appearance.bluetoothIconColor = BluetoothIconColorConfiguration(legacy.bluetooth.iconColor)
+        if legacy.battery.onBatteryMarker == .belowThreshold {
+            value.behaviors.batteryMarkers = BatteryMarkerBehavior(
+                onBattery: .belowThreshold, charging: legacy.battery.chargingMarker,
+                connected: legacy.battery.connectedMarker, noBattery: legacy.battery.noBatteryMarker,
+                percentageThreshold: legacy.battery.percentageThreshold
+            )
+        }
         value.behaviors.splitGapProgress = legacy.battery.splitGapProgress
         // Keep the legacy Wi-Fi multiplier: normalization resets
         // networkCenter.wifiScale, so store it on the centre appearance whose
@@ -201,6 +208,8 @@ extension IconConfigurationV1 {
                 textScale: behaviors.systemBatteryRing.textScale,
                 ringStrokeScale: appearance.outerRing.strokeScale,
                 batteryStatusColors: appearance.batteryStatusColors.colors,
+                percentageThreshold: behaviors.batteryMarkers.percentageThreshold ?? BatteryIconOptions.defaultPercentageThreshold,
+
                 onBatteryMarker: behaviors.batteryMarkers == .classic ? nil : behaviors.batteryMarkers.onBattery,
                 chargingMarker: behaviors.batteryMarkers == .classic ? nil : behaviors.batteryMarkers.charging,
                 connectedMarker: behaviors.batteryMarkers == .classic ? nil : behaviors.batteryMarkers.connected,
