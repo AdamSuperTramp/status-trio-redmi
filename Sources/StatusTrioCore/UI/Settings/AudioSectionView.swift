@@ -325,7 +325,8 @@ struct AudioSectionView: View {
     private var inputDeviceOrderGroup: some View {
         SettingsGroup(
             localization.string(.settingsAudioInputOrderTitle),
-            titleHint: localization.string(.settingsReorderHint)
+            titleHint: localization.string(.settingsReorderHint),
+            footnote: localization.string(.settingsAudioInputLockFootnote)
         ) {
             SettingsCustomRow(
                 "mic",
@@ -370,7 +371,15 @@ struct AudioSectionView: View {
                                     guard let uid = device.uid else { return }
                                     store.setInputDeviceHidden(uid, hidden: hidden)
                                 },
-                                editAlias: aliasTarget.map { target in { editingAlias = target } }
+                                editAlias: aliasTarget.map { target in { editingAlias = target } },
+                                showsInputLock: device.uid.map {
+                                    store.inputLockButtonDeviceUIDs.contains($0)
+                                } ?? false,
+                                setShowsInputLock: device.uid.map { uid -> (Bool) -> Void in
+                                    { visible in
+                                        store.setInputLockButtonVisible(visible, for: uid)
+                                    }
+                                }
                             ) {
                                 AudioOutputDeviceIconView(
                                     source: AudioPanelMapper.iconSource(for: device)
@@ -684,6 +693,8 @@ private struct AudioDeviceOrderRow<Icon: View>: View {
     let canHide: Bool
     let setHidden: (Bool) -> Void
     let editAlias: (() -> Void)?
+    var showsInputLock: Bool? = nil
+    var setShowsInputLock: ((Bool) -> Void)? = nil
     @ViewBuilder let icon: Icon
 
     var body: some View {
@@ -723,6 +734,22 @@ private struct AudioDeviceOrderRow<Icon: View>: View {
                 .buttonStyle(.borderless)
                 .help(localization.string(.settingsAudioAliasEdit))
                 .accessibilityLabel(localization.string(.settingsAudioAliasEdit))
+            }
+
+            if let showsInputLock, let setShowsInputLock {
+                Button {
+                    setShowsInputLock(!showsInputLock)
+                } label: {
+                    Image(systemName: showsInputLock ? "lock.fill" : "lock")
+                        .frame(width: 20, height: 20)
+                        .foregroundStyle(showsInputLock ? Color.accentColor : Color.secondary)
+                }
+                .buttonStyle(.borderless)
+                .help(localization.string(.settingsAudioInputLockToggle))
+                .accessibilityLabel(localization.string(.settingsAudioInputLockToggle))
+                .accessibilityValue(localization.string(
+                    showsInputLock ? .settingsAudioInputLockShowOn : .settingsAudioInputLockShowOff
+                ))
             }
 
             PanelActionGlyph(

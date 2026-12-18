@@ -50,6 +50,13 @@ struct PanelAudioDeviceRow: Equatable, Identifiable, Sendable {
     var displayName: String { alias ?? name }
 
     var id: PanelAudioDeviceID { key }
+
+    /// Input-only lock affordances. Output rows and older callers keep the
+    /// defaults below, so they never gain a lock button by accident.
+    var showsInputLock = false
+    var isInputLocked = false
+    var canToggleInputLock = true
+    var inputLockHelp = ""
 }
 
 struct AudioOutputListPreferences: Equatable, Sendable {

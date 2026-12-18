@@ -1447,6 +1447,48 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(listed.compactMap(\.uid), ["usb", "built-in", "airpods"])
     }
 
+    func testInputLockTargetAndButtonSourcesPersistIndependently() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let builtIn = AudioInputDevice(id: 1, uid: "built-in", name: "MacBook Pro Microphone")
+        let usb = AudioInputDevice(id: 2, uid: "usb", name: "USB Mic")
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertNil(store.inputLockTarget)
+        XCTAssertEqual(store.inputLockPreferences, .unlocked)
+
+        store.setInputLockButtonVisible(true, for: "built-in")
+        store.setInputLockButtonVisible(true, for: "usb")
+        store.toggleInputLock(for: builtIn)
+        XCTAssertEqual(store.inputLockTarget?.uid, "built-in")
+        XCTAssertEqual(store.inputLockTarget?.name, "MacBook Pro Microphone")
+        XCTAssertEqual(store.inputLockButtonDeviceUIDs, ["built-in", "usb"])
+        XCTAssertTrue(store.inputLockPreferences.isTarget("built-in"))
+        XCTAssertTrue(store.inputLockPreferences.showsLockButton(for: "built-in"))
+        XCTAssertTrue(store.inputLockPreferences.showsLockButton(for: "usb"))
+
+        store.setInputLockButtonVisible(false, for: "built-in")
+        XCTAssertEqual(
+            store.inputLockTarget?.uid,
+            "built-in",
+            "hiding the lock button must not silently release an active lock"
+        )
+        XCTAssertTrue(store.inputLockPreferences.showsLockButton(for: "built-in"))
+
+        let reloaded = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(reloaded.inputLockTarget, store.inputLockTarget)
+        XCTAssertEqual(reloaded.inputLockButtonDeviceUIDs, ["usb"])
+
+        reloaded.toggleInputLock(for: builtIn)
+        XCTAssertNil(reloaded.inputLockTarget)
+        XCTAssertEqual(reloaded.inputLockButtonDeviceUIDs, ["usb"])
+
+        reloaded.toggleInputLock(for: usb)
+        XCTAssertEqual(reloaded.inputLockTarget?.uid, "usb")
+        reloaded.clearInputLock()
+        XCTAssertNil(SettingsStore(defaults: suite.defaults).inputLockTarget)
+    }
+
     func testInputDeviceMovesIgnoreOutOfRangeOffsets() {
         let suite = makeSuite()
         defer { clear(suite) }

@@ -7,6 +7,8 @@ final class StatusPanelActions {
     private let selectOutputDevice: (AudioOutputDevice) -> Void
     private let inputDevices: () -> [AudioInputDevice]
     private let selectInputDevice: (AudioInputDevice) -> Void
+    private let toggleInputLockCommand: (AudioInputDevice) -> Void
+    private let clearInputLockCommand: () -> Void
     private let setVolumeCommand: (Double) -> Void
     private let beginVolumeCommand: () -> Void
     private let finishVolumeCommand: () -> Void
@@ -65,6 +67,8 @@ final class StatusPanelActions {
         selectOutput: @escaping (AudioOutputDevice) -> Void = { _ in },
         inputDevices: @escaping () -> [AudioInputDevice] = { [] },
         selectInput: @escaping (AudioInputDevice) -> Void = { _ in },
+        toggleInputLock: @escaping (AudioInputDevice) -> Void = { _ in },
+        clearInputLock: @escaping () -> Void = {},
         setVolume: @escaping (Double) -> Void = { _ in },
         beginVolumeAdjustment: @escaping () -> Void = {},
         finishVolumeAdjustment: @escaping () -> Void = {},
@@ -113,6 +117,8 @@ final class StatusPanelActions {
         self.selectOutputDevice = selectOutput
         self.inputDevices = inputDevices
         self.selectInputDevice = selectInput
+        self.toggleInputLockCommand = toggleInputLock
+        self.clearInputLockCommand = clearInputLock
         self.setVolumeCommand = setVolume
         self.beginVolumeCommand = beginVolumeAdjustment
         self.finishVolumeCommand = finishVolumeAdjustment
@@ -168,6 +174,8 @@ final class StatusPanelActions {
             selectOutput: { device in store.selectOutputDevice(device) },
             inputDevices: { store.liveInput.devices },
             selectInput: { device in store.selectInputDevice(device.id) },
+            toggleInputLock: { device in settings.toggleInputLock(for: device) },
+            clearInputLock: { settings.clearInputLock() },
             setVolume: { scalar in store.setVolume(scalar) },
             beginVolumeAdjustment: { store.beginVolumeAdjustment() },
             finishVolumeAdjustment: { store.finishVolumeAdjustment() },
@@ -313,6 +321,20 @@ final class StatusPanelActions {
             $0.id == key.id && (key.uid == nil || $0.uid == key.uid)
         }) else { return }
         selectInputDevice(device)
+    }
+
+    func toggleInputLock(_ key: PanelAudioDeviceID) {
+        guard let device = inputDevices().first(where: {
+            $0.id == key.id && (key.uid == nil || $0.uid == key.uid)
+        }),
+        let uid = device.uid?.trimmingCharacters(in: .whitespacesAndNewlines),
+        !uid.isEmpty
+        else { return }
+        toggleInputLockCommand(device)
+    }
+
+    func clearInputLock() {
+        clearInputLockCommand()
     }
 
     func refreshBluetooth() { refreshBluetoothCommand() }

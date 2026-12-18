@@ -124,6 +124,19 @@ final class AudioInputControlsViewTests: XCTestCase {
         )
     }
 
+    func testInputLockUsesASiblingButtonAndOffersUnlockWhenTheTargetIsMissing() throws {
+        let sourceURL = packageRoot
+            .appendingPathComponent("Sources/StatusTrioCore/UI/AudioInputControlsView.swift")
+        let source = try String(contentsOf: sourceURL, encoding: .utf8)
+
+        XCTAssertTrue(source.contains("private func deviceRow(_ row: PanelAudioDeviceRow) -> some View"))
+        XCTAssertTrue(source.contains("actions.toggleInputLock(row.key)"))
+        XCTAssertTrue(source.contains("actions.clearInputLock()"))
+        XCTAssertTrue(source.contains("state.inputLockUnavailableText"))
+        XCTAssertTrue(source.contains("row.showsInputLock"))
+        XCTAssertTrue(source.contains("row.canToggleInputLock"))
+    }
+
     private var packageRoot: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

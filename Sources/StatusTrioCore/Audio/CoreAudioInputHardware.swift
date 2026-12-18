@@ -367,6 +367,14 @@ private final class CoreAudioInputObservation: AudioInputObservation, @unchecked
         event: .defaultChanged,
         bindingToken: nil
       )
+      // Optional recovery cue: an older/restricted HAL that cannot deliver this
+      // listener must not disable the two essential observations above.
+      _ = try? add(
+        objectID: systemObjectID,
+        address: Self.address(selector: kAudioHardwarePropertyServiceRestarted),
+        event: .serviceRestarted,
+        bindingToken: nil
+      )
     } catch {
       stop()
       throw error

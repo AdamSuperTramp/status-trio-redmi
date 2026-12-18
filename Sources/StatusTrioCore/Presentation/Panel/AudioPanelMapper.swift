@@ -154,6 +154,7 @@ enum AudioPanelMapper {
     static func input(
         _ status: AudioInputStatus,
         deviceList: AudioInputListPreferences = .default,
+        lockPreferences: AudioInputLockPreferences = .unlocked,
         localization: Localization
     ) -> AudioInputPanelState {
         let presentation = AudioInputPresentation(
@@ -167,8 +168,28 @@ enum AudioPanelMapper {
             currentID: status.defaultDeviceID,
             preferences: deviceList,
             locale: presentation.locale,
-            unknownName: unknownName
+            unknownName: unknownName,
+            keepingUID: lockPreferences.target?.uid
         )
+        let lockTargetAvailable = lockPreferences.target.map { target in
+            status.devices.contains { $0.uid == target.uid }
+        } ?? false
+        let lockTargetName = lockPreferences.target.map { target in
+            let liveName = orderedDevices.first { $0.uid == target.uid }?.name
+            return AudioDeviceAlias.displayName(
+                systemName: liveName ?? target.name,
+                uid: target.uid,
+                aliases: aliasesByUID,
+                unknownName: unknownName
+            )
+        }
+        let inputLockUnavailableText: String? = {
+            guard lockPreferences.target != nil, !lockTargetAvailable else { return nil }
+            return localization.format(
+                .audioInputLockedUnavailable,
+                lockTargetName ?? unknownName
+            )
+        }()
         let rows = inputRows(
             orderedDevices,
             currentID: status.defaultDeviceID,
@@ -176,6 +197,9 @@ enum AudioPanelMapper {
             unknownName: unknownName,
             locale: presentation.locale,
             aliasesByUID: aliasesByUID,
+            lockPreferences: lockPreferences,
+            lockTargetAvailable: lockTargetAvailable,
+            lockTargetName: lockTargetName ?? unknownName,
             localization: localization
         )
         let name = inputDefaultName(
@@ -236,7 +260,8 @@ enum AudioPanelMapper {
             expandLabel: localization.string(.audioInputExpand),
             collapseLabel: localization.string(.audioInputCollapse),
             sliderLabel: localization.string(.audioInputVolume),
-            completedScalarRequestID: status.completedScalarRequestID
+            completedScalarRequestID: status.completedScalarRequestID,
+            inputLockUnavailableText: inputLockUnavailableText
         )
     }
 
@@ -395,6 +420,9 @@ enum AudioPanelMapper {
         unknownName: String,
         locale: Locale,
         aliasesByUID: [String: String] = [:],
+        lockPreferences: AudioInputLockPreferences = .unlocked,
+        lockTargetAvailable: Bool = false,
+        lockTargetName: String = "",
         localization: Localization
     ) -> [PanelAudioDeviceRow] {
         devices.enumerated().map { index, device in
@@ -420,6 +448,9 @@ enum AudioPanelMapper {
                 ? localization.format(.audioInputDevicePosition, index + 1)
                 : nil
             let selected = device.id == currentID
+            let inputLocked = lockPreferences.isTarget(device.uid)
+            let selectionBlocked = lockPreferences.isLocked && lockTargetAvailable && !inputLocked
+            let showsInputLock = lockPreferences.showsLockButton(for: device.uid)
             let current = selected ? localization.string(.audioInputCurrent) : nil
             let label = AudioInputPresentation.deviceAccessibilityLabel(
                 name: accessibleName,
@@ -434,11 +465,21 @@ enum AudioPanelMapper {
                 alias: alias,
                 symbol: iconSource(for: device),
                 selected: selected,
-                enabled: !isBusy,
+                enabled: !isBusy && !selectionBlocked,
                 accessibilityLabel: label,
-                helpText: selected
-                    ? localization.format(.commonLabelValue, accessibleName, localization.string(.audioInputCurrent))
-                    : localization.format(.audioInputSwitchTo, accessibleName)
+                helpText: selectionBlocked
+                    ? localization.format(.audioInputLockedSwitchBlocked, lockTargetName)
+                    : (selected
+                        ? localization.format(.commonLabelValue, accessibleName, localization.string(.audioInputCurrent))
+                        : localization.format(.audioInputSwitchTo, accessibleName)),
+                showsInputLock: showsInputLock,
+                isInputLocked: showsInputLock && inputLocked,
+                canToggleInputLock: !isBusy,
+                inputLockHelp: showsInputLock
+                    ? (inputLocked
+                        ? localization.string(.audioInputUnlock)
+                        : localization.format(.audioInputLockTo, displayName))
+                    : ""
             )
         }
     }
@@ -551,7 +592,8 @@ struct AudioInputPresentation {
         currentID: AudioDeviceID?,
         preferences: AudioInputListPreferences,
         locale: Locale,
-        unknownName: String
+        unknownName: String,
+        keepingUID: String? = nil
     ) -> [AudioInputDevice] {
         ordered(
             devices,
@@ -561,7 +603,9 @@ struct AudioInputPresentation {
             unknownName: unknownName
         )
         .filter {
-            $0.id == currentID || !AudioDeviceOrder.isHidden(uid: $0.uid, in: preferences.hiddenUIDs)
+            $0.id == currentID
+                || $0.uid == keepingUID
+                || !AudioDeviceOrder.isHidden(uid: $0.uid, in: preferences.hiddenUIDs)
         }
     }
 

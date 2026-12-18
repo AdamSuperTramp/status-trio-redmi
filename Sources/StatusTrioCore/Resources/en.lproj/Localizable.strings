@@ -207,6 +207,10 @@
 "settings.audio.inputOrderDescription" = "Input devices appear in the panel by default. Drag to reorder; uncheck one to hide it. The current input always stays visible.";
 "settings.audio.inputOrderEmpty" = "No input devices available.";
 "settings.audio.inputOrderSectionOff" = "Turn on Audio Input in Status Panel › Displayed Items to reorder or hide input devices.";
+"settings.audio.inputLockToggle" = "Show lock button in status panel";
+"settings.audio.inputLockFootnote" = "Use the lock icon at the end of a device row to choose whether that input's lock button appears in the status panel. While locked, changes to the system default input are switched back; an unavailable target is kept and waits; unlocking does not restore the pre-lock device.";
+"settings.audio.inputLockShowOn" = "On";
+"settings.audio.inputLockShowOff" = "Off";
 "settings.audio.roleColors.title" = "Panel Colors";
 "settings.audio.roleColors.footnote" = "Bluetooth, audio output, and audio input each use their own color. Changes apply immediately.";
 "settings.audio.roleColors.bluetooth.title" = "Bluetooth";
@@ -476,6 +480,12 @@
 "audioInput.refreshFailed" = "Could not refresh input device status.";
 "audioInput.timedOut" = "Input device control timed out.";
 "audioInput.refreshing" = "Refreshing input devices…";
+"audioInput.lockTo" = "Lock to %@";
+"audioInput.unlock" = "Unlock";
+"audioInput.locked" = "Locked";
+"audioInput.unlocked" = "Unlocked";
+"audioInput.lockedUnavailable" = "Locked to %@, but this input device is unavailable.";
+"audioInput.lockedSwitchBlocked" = "Locked to %@. Unlock it before switching input devices.";
 "accessibility.status" = "%@, %@, %@";
 "accessibility.battery" = "Battery %d%%";
 "accessibility.volume" = "Volume %@";

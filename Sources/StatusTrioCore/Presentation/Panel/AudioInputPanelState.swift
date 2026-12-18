@@ -54,6 +54,10 @@ struct AudioInputPanelState: Equatable, Sendable {
     let collapseLabel: String
     let sliderLabel: String
     let completedScalarRequestID: UUID?
+    /// Shown when the locked target is not currently available. The lock stays
+    /// remembered, and selecting another input is allowed only as a temporary
+    /// system choice until the target returns.
+    let inputLockUnavailableText: String?
 
     /// A readable level or a selected current input keeps the slider usable even
     /// while the device list is still loading.

@@ -450,6 +450,8 @@ final class SettingsStore: ObservableObject {
     static let hiddenOutputDeviceUIDsDefaultsKey = "hiddenOutputDeviceUIDs"
     static let inputDeviceOrderDefaultsKey = "inputDeviceOrder"
     static let hiddenInputDeviceUIDsDefaultsKey = "hiddenInputDeviceUIDs"
+    static let inputLockTargetDefaultsKey = "inputLockTarget.v1"
+    static let inputLockButtonDeviceUIDsDefaultsKey = "inputLockButtonDeviceUIDs"
     static let outputDeviceAliasesDefaultsKey = "outputDeviceAliases"
     static let inputDeviceAliasesDefaultsKey = "inputDeviceAliases"
     static let externalVolumeConfigurationsDefaultsKey = "externalVolumeConfigurations.v1"
@@ -2509,6 +2511,31 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// The input source the panel currently holds fixed. The UID is identity;
+    /// the cached name is only used to label a temporarily unavailable target.
+    @Published private(set) var inputLockTarget: AudioInputLockTarget? {
+        didSet {
+            guard let inputLockTarget,
+                  let data = try? JSONEncoder().encode(inputLockTarget)
+            else {
+                defaults.removeObject(forKey: Self.inputLockTargetDefaultsKey)
+                return
+            }
+            defaults.set(data, forKey: Self.inputLockTargetDefaultsKey)
+        }
+    }
+
+    /// Input-device UIDs that opted in to showing a lock button in the panel.
+    /// This is only a display choice; `inputLockTarget` is the active lock.
+    @Published private(set) var inputLockButtonDeviceUIDs: Set<String> {
+        didSet {
+            defaults.set(
+                inputLockButtonDeviceUIDs.sorted(),
+                forKey: Self.inputLockButtonDeviceUIDsDefaultsKey
+            )
+        }
+    }
+
     /// User-visible names for audio output devices, keyed by Core Audio UID.
     /// Display-only and local to this Mac; never used for device matching.
     @Published private(set) var outputDeviceAliases: [String: String] {
@@ -3000,6 +3027,13 @@ final class SettingsStore: ObservableObject {
         )
     }
 
+    var inputLockPreferences: AudioInputLockPreferences {
+        AudioInputLockPreferences(
+            target: inputLockTarget,
+            showsLockButtonsForUIDs: inputLockButtonDeviceUIDs
+        )
+    }
+
     /// The Settings order list, in the saved order. Hidden devices keep their
     /// place here; only the status panel filters them out.
     func orderedOutputDevices(_ devices: [AudioOutputDevice]) -> [AudioOutputDevice] {
@@ -3112,6 +3146,43 @@ final class SettingsStore: ObservableObject {
             hiddenInputDeviceUIDs.insert(uid)
         } else {
             hiddenInputDeviceUIDs.remove(uid)
+        }
+    }
+
+    func setInputLockTarget(_ device: AudioInputDevice) {
+        guard let uid = device.uid?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !uid.isEmpty
+        else { return }
+        let target = AudioInputLockTarget(uid: uid, name: device.name)
+        guard inputLockTarget != target else { return }
+        inputLockTarget = target
+    }
+
+    func clearInputLock() {
+        guard inputLockTarget != nil else { return }
+        inputLockTarget = nil
+    }
+
+    func toggleInputLock(for device: AudioInputDevice) {
+        guard let uid = device.uid?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !uid.isEmpty
+        else { return }
+        if inputLockTarget?.uid == uid {
+            clearInputLock()
+        } else {
+            setInputLockTarget(device)
+        }
+    }
+
+    /// Shows or hides the lock affordance for one input source. Turning this
+    /// off never changes an already active lock.
+    func setInputLockButtonVisible(_ visible: Bool, for uid: String) {
+        let normalized = uid.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty else { return }
+        if visible {
+            inputLockButtonDeviceUIDs.insert(normalized)
+        } else {
+            inputLockButtonDeviceUIDs.remove(normalized)
         }
     }
 
@@ -3689,6 +3760,19 @@ final class SettingsStore: ObservableObject {
         let storedHiddenInputDeviceUIDs = Set(
             defaults.stringArray(forKey: Self.hiddenInputDeviceUIDsDefaultsKey) ?? []
         )
+        let storedInputLockTarget = defaults
+            .data(forKey: Self.inputLockTargetDefaultsKey)
+            .flatMap { try? JSONDecoder().decode(AudioInputLockTarget.self, from: $0) }
+            .flatMap { target -> AudioInputLockTarget? in
+                let uid = target.uid.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !uid.isEmpty else { return nil }
+                return AudioInputLockTarget(uid: uid, name: target.name)
+            }
+        let storedInputLockButtonDeviceUIDs = Set(
+            (defaults.stringArray(forKey: Self.inputLockButtonDeviceUIDsDefaultsKey) ?? [])
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+        )
         let storedOutputDeviceAliases = Self.decodedAudioDeviceAliases(
             defaults.data(forKey: Self.outputDeviceAliasesDefaultsKey)
         )
@@ -4262,6 +4346,8 @@ final class SettingsStore: ObservableObject {
         self.hiddenOutputDeviceUIDs = storedHiddenOutputDeviceUIDs
         self.inputDeviceOrder = storedInputDeviceOrder
         self.hiddenInputDeviceUIDs = storedHiddenInputDeviceUIDs
+        self.inputLockTarget = storedInputLockTarget
+        self.inputLockButtonDeviceUIDs = storedInputLockButtonDeviceUIDs
         self.outputDeviceAliases = storedOutputDeviceAliases
         self.inputDeviceAliases = storedInputDeviceAliases
         self.hiddenBrightnessDisplayIDs = storedHiddenBrightnessDisplayIDs

@@ -210,6 +210,10 @@
 "settings.audio.inputOrderDescription" = "输入设备默认显示在面板中。拖动可调整顺序，取消勾选即可隐藏；当前输入设备始终显示。";
 "settings.audio.inputOrderEmpty" = "无可用输入设备。";
 "settings.audio.inputOrderSectionOff" = "在“状态面板 › 显示项目”中打开“声音输入”后，即可调整输入设备的顺序或将其隐藏。";
+"settings.audio.inputLockToggle" = "在状态面板显示锁定按钮";
+"settings.audio.inputLockFootnote" = "用设备行右侧的锁图标决定是否在状态面板显示该输入源的锁定按钮。锁定后，系统更改默认输入时会切回目标；目标不可用时保持等待；解锁不会恢复锁定前的设备。";
+"settings.audio.inputLockShowOn" = "已开启";
+"settings.audio.inputLockShowOff" = "已关闭";
 "settings.audio.roleColors.title" = "面板配色";
 "settings.audio.roleColors.footnote" = "蓝牙、音频输出和音频输入分别使用自己的颜色；修改后立即生效。";
 "settings.audio.roleColors.bluetooth.title" = "蓝牙";
@@ -480,6 +484,12 @@
 "audioInput.refreshFailed" = "无法刷新输入设备状态。";
 "audioInput.timedOut" = "输入设备控制操作超时。";
 "audioInput.refreshing" = "正在刷新输入设备…";
+"audioInput.lockTo" = "锁定使用%@";
+"audioInput.unlock" = "解锁";
+"audioInput.locked" = "已锁定";
+"audioInput.unlocked" = "未锁定";
+"audioInput.lockedUnavailable" = "已锁定使用%@，但该输入设备当前不可用。";
+"audioInput.lockedSwitchBlocked" = "已锁定使用%@；解锁后才能切换输入设备。";
 "accessibility.status" = "%@，%@，%@";
 "accessibility.battery" = "电池 %d%%";
 "accessibility.volume" = "音量 %@";

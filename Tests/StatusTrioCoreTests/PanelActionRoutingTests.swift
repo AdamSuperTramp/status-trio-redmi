@@ -40,6 +40,27 @@ final class PanelActionRoutingTests: XCTestCase {
         XCTAssertEqual(selected.map(\.uid), ["replacement"])
     }
 
+    func testInputLockRoutesTheMatchingDeviceAndClearUnlocksOnce() {
+        var devices = [AudioInputDevice(id: AudioDeviceID(9), uid: "old", name: "Mic")]
+        var lockedUIDs: [String] = []
+        var clearRequests = 0
+        let actions = StatusPanelActions(
+            inputDevices: { devices },
+            toggleInputLock: { device in lockedUIDs.append(device.uid ?? "") },
+            clearInputLock: { clearRequests += 1 }
+        )
+        let oldKey = PanelAudioDeviceID(id: 9, uid: "old")
+
+        actions.toggleInputLock(oldKey)
+        devices = [AudioInputDevice(id: AudioDeviceID(9), uid: "replacement", name: "Mic")]
+        actions.toggleInputLock(oldKey)
+        actions.toggleInputLock(PanelAudioDeviceID(id: 9, uid: nil))
+        actions.clearInputLock()
+
+        XCTAssertEqual(lockedUIDs, ["old"])
+        XCTAssertEqual(clearRequests, 1)
+    }
+
     func testActionsClampFiniteScalarsFlushAndForwardEachCommandOnce() {
         var outputScalars: [Double] = []
         var inputScalars: [Double] = []

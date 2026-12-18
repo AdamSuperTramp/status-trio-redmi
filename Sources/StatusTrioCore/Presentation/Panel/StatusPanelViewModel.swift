@@ -41,6 +41,7 @@ private struct PanelSettingsFingerprint: Equatable {
     let bluetoothDeviceListOptions: BluetoothDeviceListOptions
     let outputDeviceListPreferences: AudioOutputListPreferences
     let inputDeviceListPreferences: AudioInputListPreferences
+    let inputLockPreferences: AudioInputLockPreferences
     let externalVolumeConfigurations: [String: ExternalVolumeConfiguration]
     let inputSourceMarkerStyle: InputSourceMarkerStyle
 
@@ -67,6 +68,7 @@ private struct PanelSettingsFingerprint: Equatable {
         bluetoothDeviceListOptions = settings.bluetoothDeviceListOptions
         outputDeviceListPreferences = settings.outputDeviceListPreferences
         inputDeviceListPreferences = settings.inputDeviceListPreferences
+        inputLockPreferences = settings.inputLockPreferences
         externalVolumeConfigurations = settings.externalVolumeConfigurations
         inputSourceMarkerStyle = settings.inputSourceMarkerStyle
     }
@@ -361,6 +363,7 @@ final class StatusPanelViewModel: ObservableObject {
         audioInput = AudioPanelMapper.input(
             store.liveInput,
             deviceList: settings.inputDeviceListPreferences,
+            lockPreferences: settings.inputLockPreferences,
             localization: localization
         )
         inputSource = InputSourcePanelMapper.map(
@@ -1105,6 +1108,7 @@ final class StatusPanelViewModel: ObservableObject {
         AudioPanelMapper.input(
             status,
             deviceList: settings.inputDeviceListPreferences,
+            lockPreferences: settings.inputLockPreferences,
             localization: localization
         )
     }
@@ -1906,7 +1910,8 @@ private extension AudioInputPanelState {
             expandLabel: expandLabel,
             collapseLabel: collapseLabel,
             sliderLabel: sliderLabel,
-            completedScalarRequestID: nil
+            completedScalarRequestID: nil,
+            inputLockUnavailableText: nil
         )
     }
 

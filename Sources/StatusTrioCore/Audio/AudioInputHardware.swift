@@ -68,6 +68,8 @@ enum AudioInputEvent: Sendable {
   case devicesChanged
   case defaultChanged
   case controlsChanged
+  /// coreaudiod restarted and may have reset the default input.
+  case serviceRestarted
 }
 
 protocol AudioInputObservation: Sendable {

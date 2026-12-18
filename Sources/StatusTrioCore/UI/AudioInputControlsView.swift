@@ -105,6 +105,30 @@ struct AudioInputControlsView: View {
             controls
             deviceList
 
+            if let unavailableText = state.inputLockUnavailableText {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.orange)
+                        .accessibilityHidden(true)
+                    Text(unavailableText)
+                        .panelText(.note)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button {
+                        actions.clearInputLock()
+                    } label: {
+                        Text(localization.string(.audioInputUnlock))
+                            .panelText(.note)
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .help(localization.string(.audioInputUnlock))
+                }
+            }
+
             if let error = state.errorText {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .panelText(.note)
@@ -277,54 +301,7 @@ struct AudioInputControlsView: View {
         if state.showsDeviceList && !state.rows.isEmpty {
             VStack(spacing: 2) {
                 ForEach(state.visibleRows(expanded: isDeviceListExpanded)) { row in
-                    Button {
-                        guard !row.selected else { return }
-                        actions.selectInput(row.key)
-                    } label: {
-                        HStack(spacing: 10) {
-                            ZStack {
-                                Circle()
-                                    .fill(
-                                        row.selected
-                                            ? selectionStyle.fill
-                                            : Color.secondary.opacity(0.14)
-                                    )
-                                AudioOutputDeviceIconView(source: row.symbol)
-                                    .foregroundStyle(
-                                        row.selected
-                                            ? selectionStyle.foreground
-                                            : Color.secondary
-                                    )
-                            }
-                            .frame(width: 24, height: 24)
-                            .opacity(
-                                PanelDeviceBadgeDimming.applies(
-                                    pathClosed: state.dimsDeviceBadges, rowEnabled: row.enabled
-                                )
-                                    ? PanelDeviceBadgeDimming.opacity : 1
-                            )
-                            .accessibilityHidden(true)
-
-                            Text(row.displayName)
-                                .panelText(.name)
-                                .help(row.helpText.isEmpty ? row.displayName : row.helpText)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        // Same vertical insets as the Bluetooth device row
-                        // (top 0 / bottom 5): 8pt first-row gap, matching rhythm.
-                        .padding(.bottom, 5)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PanelRowStyle())
-                    .disabled(!row.enabled)
-                    .help(row.helpText)
-                    .accessibilityLabel(row.accessibilityLabel)
-                    .accessibilityValue(
-                        state.dimsDeviceBadges ? localization.string(.volumeMuted) : ""
-                    )
-                    .accessibilityHint(row.selected ? "" : row.helpText)
+                    deviceRow(row)
                 }
 
                 if state.hasHiddenRows {
@@ -338,6 +315,86 @@ struct AudioInputControlsView: View {
         }
         // No devices: `controls` already shows the empty-device hint in the
         // slider's place, so the list must not repeat the same sentence (#378).
+    }
+
+    /// The select and lock actions are siblings, never nested buttons: the
+    /// lock must remain clickable for a source whose selection is blocked by
+    /// the active lock.
+    private func deviceRow(_ row: PanelAudioDeviceRow) -> some View {
+        HStack(spacing: 4) {
+            Button {
+                guard !row.selected else { return }
+                actions.selectInput(row.key)
+            } label: {
+                HStack(spacing: 10) {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                row.selected
+                                    ? selectionStyle.fill
+                                    : Color.secondary.opacity(0.14)
+                            )
+                        AudioOutputDeviceIconView(source: row.symbol)
+                            .foregroundStyle(
+                                row.selected
+                                    ? selectionStyle.foreground
+                                    : Color.secondary
+                            )
+                    }
+                    .frame(width: 24, height: 24)
+                    .opacity(
+                        PanelDeviceBadgeDimming.applies(
+                            pathClosed: state.dimsDeviceBadges, rowEnabled: row.enabled
+                        )
+                            ? PanelDeviceBadgeDimming.opacity : 1
+                    )
+                    .accessibilityHidden(true)
+
+                    Text(row.displayName)
+                        .panelText(.name)
+                        .help(row.helpText.isEmpty ? row.displayName : row.helpText)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PanelRowStyle())
+            .disabled(!row.enabled)
+            .help(row.helpText)
+            .accessibilityLabel(row.accessibilityLabel)
+            .accessibilityValue(
+                state.dimsDeviceBadges ? localization.string(.volumeMuted) : ""
+            )
+            .accessibilityHint(row.selected ? "" : row.helpText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if row.showsInputLock {
+                Button {
+                    actions.toggleInputLock(row.key)
+                } label: {
+                    PanelActionGlyph(
+                        systemName: row.isInputLocked ? "lock.fill" : "lock",
+                        font: .system(size: 12, weight: .semibold),
+                        size: PanelSummaryActionMetrics.hitTarget
+                    )
+                    .foregroundStyle(
+                        row.isInputLocked ? selectionStyle.fill : Color.secondary
+                    )
+                    .contentShape(Rectangle())
+                }
+                .panelGlyphFeedback()
+                .disabled(!row.canToggleInputLock)
+                .help(row.inputLockHelp)
+                .accessibilityLabel(row.inputLockHelp)
+                .accessibilityValue(
+                    localization.string(row.isInputLocked ? .audioInputLocked : .audioInputUnlocked)
+                )
+            }
+        }
+        // Same vertical insets as the Bluetooth device row
+        // (top 0 / bottom 5): 8pt first-row gap, matching rhythm.
+        .padding(.bottom, 5)
     }
 
     private var sliderValue: Binding<Double> {

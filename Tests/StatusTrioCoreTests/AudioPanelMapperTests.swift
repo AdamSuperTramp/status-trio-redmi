@@ -547,6 +547,103 @@ final class AudioPanelMapperTests: XCTestCase {
         XCTAssertTrue(state.showsDeviceList, "input keeps the list for a single row")
     }
 
+    func testInputLockKeepsHiddenTargetVisibleAndBlocksSelectionOfOtherRows() throws {
+        let localization = makeLocalization(.english)
+        let builtIn = AudioInputDevice(
+            id: AudioDeviceID(1),
+            uid: "built-in",
+            name: "MacBook Pro Microphone"
+        )
+        let airPods = AudioInputDevice(id: AudioDeviceID(2), uid: "airpods", name: "AirPods")
+        let usb = AudioInputDevice(id: AudioDeviceID(3), uid: "usb", name: "USB Mic")
+        let status = makeInputStatus(
+            devices: [builtIn, airPods, usb],
+            defaultDeviceID: airPods.id
+        )
+        let lock = AudioInputLockPreferences(
+            target: AudioInputLockTarget(uid: "built-in", name: builtIn.name),
+            showsLockButtonsForUIDs: ["usb"]
+        )
+
+        let state = AudioPanelMapper.input(
+            status,
+            deviceList: AudioInputListPreferences(hiddenUIDs: ["built-in"]),
+            lockPreferences: lock,
+            localization: localization
+        )
+        let targetRow = try XCTUnwrap(state.rows.first { $0.key.uid == "built-in" })
+        let selectedRow = try XCTUnwrap(state.rows.first { $0.key.uid == "airpods" })
+        let composedRow = try XCTUnwrap(state.rows.first { $0.key.uid == "usb" })
+
+        XCTAssertTrue(targetRow.showsInputLock)
+        XCTAssertTrue(targetRow.isInputLocked)
+        XCTAssertTrue(targetRow.enabled, "the locked target remains selectable in its own row")
+        XCTAssertEqual(targetRow.inputLockHelp, "Unlock")
+
+        XCTAssertTrue(selectedRow.selected)
+        XCTAssertFalse(selectedRow.enabled, "another current input cannot be selected while a target is locked")
+        XCTAssertTrue(selectedRow.helpText.contains("Locked to MacBook Pro Microphone"))
+        XCTAssertFalse(selectedRow.showsInputLock)
+
+        XCTAssertTrue(composedRow.showsInputLock, "the per-source display opt-in still exposes its lock")
+        XCTAssertFalse(composedRow.isInputLocked)
+        XCTAssertFalse(composedRow.enabled)
+        XCTAssertTrue(composedRow.canToggleInputLock, "changing the locked target stays available")
+        XCTAssertEqual(composedRow.inputLockHelp, "Lock to USB Mic")
+        XCTAssertNil(state.inputLockUnavailableText)
+    }
+
+    func testMissingInputLockTargetShowsNoticeWithoutBlockingOtherSelections() {
+        let localization = makeLocalization(.english)
+        let devices = [
+            AudioInputDevice(id: AudioDeviceID(1), uid: "airpods", name: "AirPods"),
+            AudioInputDevice(id: AudioDeviceID(2), uid: "usb", name: "USB Mic")
+        ]
+        let status = makeInputStatus(devices: devices, defaultDeviceID: devices[0].id)
+        let lock = AudioInputLockPreferences(
+            target: AudioInputLockTarget(uid: "built-in", name: "Air Mic")
+        )
+
+        let state = AudioPanelMapper.input(
+            status,
+            lockPreferences: lock,
+            localization: localization
+        )
+
+        XCTAssertEqual(
+            state.inputLockUnavailableText,
+            "Locked to Air Mic, but this input device is unavailable."
+        )
+        XCTAssertTrue(state.rows.allSatisfy(\.enabled))
+        XCTAssertFalse(state.rows.contains(where: \.isInputLocked))
+    }
+
+    func testUnlockedInputShowsLockButtonOnlyForOptedInSources() throws {
+        let localization = makeLocalization(.english)
+        let devices = [
+            AudioInputDevice(id: AudioDeviceID(1), uid: "built-in", name: "Built-in Mic"),
+            AudioInputDevice(id: AudioDeviceID(2), uid: "usb", name: "USB Mic")
+        ]
+        let status = makeInputStatus(devices: devices, defaultDeviceID: devices[0].id)
+
+        let state = AudioPanelMapper.input(
+            status,
+            lockPreferences: AudioInputLockPreferences(showsLockButtonsForUIDs: ["usb"]),
+            localization: localization
+        )
+        let builtInRow = try XCTUnwrap(state.rows.first { $0.key.uid == "built-in" })
+        let usbRow = try XCTUnwrap(state.rows.first { $0.key.uid == "usb" })
+
+        XCTAssertFalse(builtInRow.showsInputLock)
+        XCTAssertFalse(builtInRow.isInputLocked)
+        XCTAssertEqual(builtInRow.inputLockHelp, "")
+        XCTAssertTrue(usbRow.showsInputLock)
+        XCTAssertFalse(usbRow.isInputLocked)
+        XCTAssertEqual(usbRow.inputLockHelp, "Lock to USB Mic")
+        XCTAssertTrue(state.rows.allSatisfy(\.enabled))
+        XCTAssertNil(state.inputLockUnavailableText)
+    }
+
     func testInputRowsHonorTheVisibleLimitWithLocalExpansion() {
         let localization = makeLocalization(.english)
         let devices = (1...4).map {

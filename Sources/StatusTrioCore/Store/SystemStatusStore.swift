@@ -195,6 +195,7 @@ final class SystemStatusStore: ObservableObject {
     private let volumeMonitor: any VolumeMonitoring
     private let brightnessMonitor: any BrightnessMonitoring
     private let inputMonitor: (any AudioInputMonitoring)?
+    private let inputLock: (any AudioInputLockControlling)?
     private let volumeController: (any VolumeControlling)?
     private let volumeFeedback: (any VolumeFeedbackPlaying)?
     private let bluetoothProfilerCache: BluetoothProfilerReportCache
@@ -209,6 +210,7 @@ final class SystemStatusStore: ObservableObject {
     private var isVPNActiveForPopover = false
     private var inputUpdateTask: Task<Void, Never>?
     private var inputSettingsCancellable: AnyCancellable?
+    private var inputLockSettingsCancellable: AnyCancellable?
     private var externalVolumeSettingsCancellable: AnyCancellable?
     private weak var boundExternalVolumeSettings: SettingsStore?
     private var externalBrightnessSettingsCancellable: AnyCancellable?
@@ -348,6 +350,7 @@ final class SystemStatusStore: ObservableObject {
         volumeMonitor: any VolumeMonitoring,
         brightnessMonitor: any BrightnessMonitoring = BrightnessMonitor(),
         inputMonitor: (any AudioInputMonitoring)? = nil,
+        inputLock: (any AudioInputLockControlling)? = nil,
         volumeFeedback: (any VolumeFeedbackPlaying)? = VolumeFeedbackPlayer(),
         refreshInterval: Duration = .seconds(15),
         nameResolutionTimeout: Duration = .milliseconds(1500),
@@ -393,6 +396,11 @@ final class SystemStatusStore: ObservableObject {
         self.volumeMonitor = volumeMonitor
         self.brightnessMonitor = brightnessMonitor
         self.inputMonitor = inputMonitor
+        if let inputLock {
+            self.inputLock = inputLock
+        } else {
+            self.inputLock = AudioInputLockController()
+        }
         self.volumeController = volumeMonitor as? any VolumeControlling
         self.volumeFeedback = volumeFeedback
         self.refreshInterval = refreshInterval
@@ -693,6 +701,8 @@ final class SystemStatusStore: ObservableObject {
         isInputEnabled = false
         inputSettingsCancellable?.cancel()
         inputSettingsCancellable = nil
+        inputLockSettingsCancellable?.cancel()
+        inputLockSettingsCancellable = nil
         externalVolumeSettingsCancellable?.cancel()
         externalVolumeSettingsCancellable = nil
         brightnessScaleSettingsCancellable?.cancel()
@@ -738,6 +748,7 @@ final class SystemStatusStore: ObservableObject {
         inputUpdateTask?.cancel()
         inputUpdateTask = nil
         inputMonitor?.stop()
+        inputLock?.stop()
         stopVPNMonitoringForPopover()
 
         if let wakeObserver {
@@ -1503,6 +1514,7 @@ final class SystemStatusStore: ObservableObject {
         }
         volumeMonitor.recover()
         inputMonitor?.recover()
+        inputLock?.recover()
     }
 
     func setVPNRowVisible(_ visible: Bool) {
@@ -1584,6 +1596,12 @@ final class SystemStatusStore: ObservableObject {
             .removeDuplicates()
             .sink { [weak self] enabled in
                 self?.setInputEnabled(enabled)
+            }
+        inputLockSettingsCancellable = settings.$inputLockTarget
+            .map { $0?.uid }
+            .removeDuplicates()
+            .sink { [weak self] uid in
+                self?.inputLock?.setLockTarget(uid)
             }
     }
 

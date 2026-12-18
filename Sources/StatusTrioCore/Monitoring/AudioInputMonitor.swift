@@ -439,7 +439,7 @@ final class AudioInputMonitor: AudioInputMonitoring {
   ) {
     guard isEnabled, !isStopped, expected == sessionGeneration else { return }
     switch event {
-    case .devicesChanged, .defaultChanged, .controlsChanged:
+    case .devicesChanged, .defaultChanged, .controlsChanged, .serviceRestarted:
       isDirty = true
       let currentVisibility = visibilityGate.snapshot
       guard visibilityAtEvent.isInventoryVisible,
