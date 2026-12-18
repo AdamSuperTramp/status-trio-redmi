@@ -1489,6 +1489,47 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertNil(SettingsStore(defaults: suite.defaults).inputLockTarget)
     }
 
+    func testOutputLockTargetAndButtonSourcesPersistIndependently() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let speaker = AudioOutputDevice(
+            id: 1,
+            name: "Desk Speakers",
+            uid: "speaker",
+            isCurrent: false
+        )
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertNil(store.outputLockTarget)
+        XCTAssertEqual(store.outputLockPreferences, .unlocked)
+        XCTAssertNil(store.inputLockTarget)
+
+        store.setOutputLockButtonVisible(true, for: "speaker")
+        store.toggleOutputLock(for: speaker)
+        XCTAssertEqual(store.outputLockTarget?.uid, "speaker")
+        XCTAssertEqual(store.outputLockTarget?.name, "Desk Speakers")
+        XCTAssertEqual(store.outputLockButtonDeviceUIDs, ["speaker"])
+        XCTAssertTrue(store.outputLockPreferences.isTarget("speaker"))
+        XCTAssertTrue(store.outputLockPreferences.showsLockButton(for: "speaker"))
+        XCTAssertNil(store.inputLockTarget, "the two directions keep independent targets")
+
+        store.setOutputLockButtonVisible(false, for: "speaker")
+        XCTAssertEqual(
+            store.outputLockTarget?.uid,
+            "speaker",
+            "hiding the lock button must not silently release an active lock"
+        )
+        XCTAssertTrue(store.outputLockPreferences.showsLockButton(for: "speaker"))
+
+        let reloaded = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(reloaded.outputLockTarget, store.outputLockTarget)
+        XCTAssertEqual(reloaded.outputLockButtonDeviceUIDs, [])
+
+        reloaded.toggleOutputLock(for: speaker)
+        XCTAssertNil(reloaded.outputLockTarget)
+        XCTAssertNil(SettingsStore(defaults: suite.defaults).outputLockTarget)
+    }
+
     func testInputDeviceMovesIgnoreOutOfRangeOffsets() {
         let suite = makeSuite()
         defer { clear(suite) }

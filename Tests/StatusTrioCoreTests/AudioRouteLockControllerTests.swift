@@ -3,24 +3,16 @@ import XCTest
 @testable import StatusTrioCore
 
 @MainActor
-final class AudioInputLockControllerTests: XCTestCase {
-    private let builtIn = AudioInputDevice(
-        id: AudioDeviceID(1),
-        uid: "built-in",
-        name: "MacBook Pro Microphone"
-    )
-    private let bluetooth = AudioInputDevice(
-        id: AudioDeviceID(2),
-        uid: "bluetooth",
-        name: "Headset"
-    )
+final class AudioRouteLockControllerTests: XCTestCase {
+    private let builtIn = AudioRouteLockDevice(id: AudioDeviceID(1), uid: "built-in")
+    private let bluetooth = AudioRouteLockDevice(id: AudioDeviceID(2), uid: "bluetooth")
 
     func testLockSwitchesToTheTargetAndItsOwnNotificationIsIdempotent() async {
-        let hardware = LockFakeAudioInputHardware(
+        let hardware = LockFakeAudioRouteLockHardware(
             devices: [builtIn, bluetooth],
             defaultDeviceID: bluetooth.id
         )
-        let controller = AudioInputLockController(hardware: hardware)
+        let controller = AudioRouteLockController(hardware: hardware)
         defer { controller.stop() }
 
         controller.setLockTarget("built-in")
@@ -35,11 +27,11 @@ final class AudioInputLockControllerTests: XCTestCase {
     }
 
     func testTargetArrivingLaterIsAppliedWhenTheDeviceListChanges() async {
-        let hardware = LockFakeAudioInputHardware(
+        let hardware = LockFakeAudioRouteLockHardware(
             devices: [bluetooth],
             defaultDeviceID: bluetooth.id
         )
-        let controller = AudioInputLockController(hardware: hardware)
+        let controller = AudioRouteLockController(hardware: hardware)
         defer { controller.stop() }
 
         controller.setLockTarget("built-in")
@@ -55,11 +47,11 @@ final class AudioInputLockControllerTests: XCTestCase {
     }
 
     func testSystemSwitchIsRestoredWhileLockedAndUnlockDoesNotRestoreOldState() async {
-        let hardware = LockFakeAudioInputHardware(
+        let hardware = LockFakeAudioRouteLockHardware(
             devices: [builtIn, bluetooth],
             defaultDeviceID: builtIn.id
         )
-        let controller = AudioInputLockController(hardware: hardware)
+        let controller = AudioRouteLockController(hardware: hardware)
         defer { controller.stop() }
 
         controller.setLockTarget("built-in")
@@ -80,11 +72,11 @@ final class AudioInputLockControllerTests: XCTestCase {
     }
 
     func testAudioServiceRestartReappliesTheLock() async {
-        let hardware = LockFakeAudioInputHardware(
+        let hardware = LockFakeAudioRouteLockHardware(
             devices: [builtIn, bluetooth],
             defaultDeviceID: builtIn.id
         )
-        let controller = AudioInputLockController(hardware: hardware)
+        let controller = AudioRouteLockController(hardware: hardware)
         defer { controller.stop() }
 
         controller.setLockTarget("built-in")
@@ -96,13 +88,28 @@ final class AudioInputLockControllerTests: XCTestCase {
         XCTAssertEqual(hardware.selectTargets, [builtIn.id])
     }
 
+    /// Output locks cover both the normal output and system-alert output. If
+    /// either one still points elsewhere, the target is not fully in effect.
+    func testEveryDefaultRouteMustMatchTheTarget() {
+        let hardware = LockFakeAudioRouteLockHardware(
+            devices: [builtIn, bluetooth],
+            defaultDeviceIDs: [builtIn.id, bluetooth.id]
+        )
+        let controller = AudioRouteLockController(hardware: hardware)
+        defer { controller.stop() }
+
+        controller.setLockTarget("built-in")
+        XCTAssertEqual(hardware.selectTargets, [builtIn.id])
+        XCTAssertEqual(hardware.defaultDeviceIDs.compactMap { $0 }, [builtIn.id, builtIn.id])
+    }
+
     func testFailedSelectIsRetriedAndStopsAfterTheBudget() async {
-        let hardware = LockFakeAudioInputHardware(
+        let hardware = LockFakeAudioRouteLockHardware(
             devices: [builtIn, bluetooth],
             defaultDeviceID: bluetooth.id
         )
         hardware.failNextSelects(1)
-        let controller = AudioInputLockController(
+        let controller = AudioRouteLockController(
             hardware: hardware,
             retryDelay: .milliseconds(1),
             maxRetryAttempts: 3
@@ -116,12 +123,12 @@ final class AudioInputLockControllerTests: XCTestCase {
         XCTAssertEqual(hardware.selectTargets.count, 2)
         XCTAssertEqual(hardware.defaultDeviceID, builtIn.id)
 
-        let failing = LockFakeAudioInputHardware(
+        let failing = LockFakeAudioRouteLockHardware(
             devices: [builtIn, bluetooth],
             defaultDeviceID: bluetooth.id
         )
         failing.failNextSelects(100)
-        let failingController = AudioInputLockController(
+        let failingController = AudioRouteLockController(
             hardware: failing,
             maxRetryAttempts: 2,
             sleep: { _ in await Task.yield() }
@@ -142,11 +149,11 @@ final class AudioInputLockControllerTests: XCTestCase {
     }
 
     func testContentionBacksOffThenRetriesAfterTheBackoff() async {
-        let hardware = LockFakeAudioInputHardware(
+        let hardware = LockFakeAudioRouteLockHardware(
             devices: [builtIn, bluetooth],
             defaultDeviceID: bluetooth.id
         )
-        let controller = AudioInputLockController(
+        let controller = AudioRouteLockController(
             hardware: hardware,
             contentionLimit: 2,
             contentionBackoff: .milliseconds(60)
@@ -194,23 +201,34 @@ final class AudioInputLockControllerTests: XCTestCase {
     }
 }
 
-private final class LockFakeAudioInputHardware: AudioInputHardware, @unchecked Sendable {
+private final class LockFakeAudioRouteLockHardware: AudioRouteLockHardware, @unchecked Sendable {
     private let stateLock = NSLock()
-    private var devices: [AudioInputDevice]
-    private var defaultID: AudioDeviceID?
+    private var devices: [AudioRouteLockDevice]
+    private var storedDefaultDeviceIDs: [AudioDeviceID?]
     private var selectIDs: [AudioDeviceID] = []
     private var remainingSelectFailures = 0
-    private var observations: [LockFakeAudioInputObservation] = []
+    private var observations: [LockFakeAudioRouteLockObservation] = []
 
-    init(devices: [AudioInputDevice], defaultDeviceID: AudioDeviceID?) {
+    init(devices: [AudioRouteLockDevice], defaultDeviceIDs: [AudioDeviceID?]) {
         self.devices = devices
-        self.defaultID = defaultDeviceID
+        self.storedDefaultDeviceIDs = defaultDeviceIDs
+    }
+
+    convenience init(devices: [AudioRouteLockDevice], defaultDeviceID: AudioDeviceID?) {
+        self.init(devices: devices, defaultDeviceIDs: [defaultDeviceID])
     }
 
     var defaultDeviceID: AudioDeviceID? {
         stateLock.lock()
         defer { stateLock.unlock() }
-        return defaultID
+        guard let first = storedDefaultDeviceIDs.first else { return nil }
+        return first
+    }
+
+    var defaultDeviceIDs: [AudioDeviceID?] {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return storedDefaultDeviceIDs
     }
 
     var selectTargets: [AudioDeviceID] {
@@ -231,16 +249,16 @@ private final class LockFakeAudioInputHardware: AudioInputHardware, @unchecked S
         return observations.first?.isStopped ?? false
     }
 
-    func setDevices(_ devices: [AudioInputDevice], defaultDeviceID: AudioDeviceID?) {
+    func setDevices(_ devices: [AudioRouteLockDevice], defaultDeviceID: AudioDeviceID?) {
         stateLock.lock()
         self.devices = devices
-        self.defaultID = defaultDeviceID
+        storedDefaultDeviceIDs = [defaultDeviceID]
         stateLock.unlock()
     }
 
     func setDefaultDeviceID(_ id: AudioDeviceID) {
         stateLock.lock()
-        defaultID = id
+        storedDefaultDeviceIDs = storedDefaultDeviceIDs.map { _ in id }
         stateLock.unlock()
     }
 
@@ -250,32 +268,19 @@ private final class LockFakeAudioInputHardware: AudioInputHardware, @unchecked S
         stateLock.unlock()
     }
 
-    func emit(_ event: AudioInputEvent) {
+    func emit(_ event: AudioRouteLockEvent) {
         stateLock.lock()
         let current = observations
         stateLock.unlock()
         current.forEach { $0.emit(event) }
     }
 
-    func read(includeDevices: Bool) throws -> AudioInputReading {
+    func read() throws -> AudioRouteLockSnapshot {
         stateLock.lock()
-        let devices = includeDevices ? self.devices : nil
-        let defaultID = self.defaultID
-        let defaultName = self.devices.first { $0.id == defaultID }?.name
+        let devices = self.devices
+        let defaults = storedDefaultDeviceIDs
         stateLock.unlock()
-        return AudioInputReading(
-            devices: devices,
-            defaultDeviceID: defaultID,
-            deviceName: defaultName,
-            scalar: 0.5,
-            canSetVolume: true,
-            muteState: .unmuted,
-            canSetMute: true
-        )
-    }
-
-    func readDefaultInputUsage() throws -> AudioInputUsageReading {
-        AudioInputUsageReading(defaultDeviceID: defaultDeviceID, isDefaultInputInUse: false)
+        return AudioRouteLockSnapshot(devices: devices, defaultDeviceIDs: defaults)
     }
 
     func selectDefault(_ id: AudioDeviceID) throws {
@@ -286,17 +291,14 @@ private final class LockFakeAudioInputHardware: AudioInputHardware, @unchecked S
             stateLock.unlock()
             throw AudioInputHardwareError.unavailable
         }
-        defaultID = id
+        storedDefaultDeviceIDs = storedDefaultDeviceIDs.map { _ in id }
         stateLock.unlock()
     }
 
-    func setScalar(_ scalar: Double, on id: AudioDeviceID) throws {}
-    func setMuted(_ muted: Bool, on id: AudioDeviceID) throws {}
-
-    func observe(_ notify: @escaping @Sendable (AudioInputEvent) -> Void) throws
-        -> any AudioInputObservation
+    func observe(_ notify: @escaping @Sendable (AudioRouteLockEvent) -> Void) throws
+        -> any AudioRouteLockObservation
     {
-        let observation = LockFakeAudioInputObservation(notify: notify)
+        let observation = LockFakeAudioRouteLockObservation(notify: notify)
         stateLock.lock()
         observations.append(observation)
         stateLock.unlock()
@@ -304,12 +306,12 @@ private final class LockFakeAudioInputHardware: AudioInputHardware, @unchecked S
     }
 }
 
-private final class LockFakeAudioInputObservation: AudioInputObservation, @unchecked Sendable {
+private final class LockFakeAudioRouteLockObservation: AudioRouteLockObservation, @unchecked Sendable {
     private let stateLock = NSLock()
-    private let notify: @Sendable (AudioInputEvent) -> Void
+    private let notify: @Sendable (AudioRouteLockEvent) -> Void
     private var stopped = false
 
-    init(notify: @escaping @Sendable (AudioInputEvent) -> Void) {
+    init(notify: @escaping @Sendable (AudioRouteLockEvent) -> Void) {
         self.notify = notify
     }
 
@@ -319,15 +321,13 @@ private final class LockFakeAudioInputObservation: AudioInputObservation, @unche
         return stopped
     }
 
-    func setCurrentDevice(_ id: AudioDeviceID?) throws {}
-
     func stop() {
         stateLock.lock()
         stopped = true
         stateLock.unlock()
     }
 
-    func emit(_ event: AudioInputEvent) {
+    func emit(_ event: AudioRouteLockEvent) {
         stateLock.lock()
         let shouldNotify = !stopped
         stateLock.unlock()

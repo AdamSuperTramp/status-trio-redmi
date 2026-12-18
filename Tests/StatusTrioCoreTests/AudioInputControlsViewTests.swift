@@ -133,8 +133,8 @@ final class AudioInputControlsViewTests: XCTestCase {
         XCTAssertTrue(source.contains("actions.toggleInputLock(row.key)"))
         XCTAssertTrue(source.contains("actions.clearInputLock()"))
         XCTAssertTrue(source.contains("state.inputLockUnavailableText"))
-        XCTAssertTrue(source.contains("row.showsInputLock"))
-        XCTAssertTrue(source.contains("row.canToggleInputLock"))
+        XCTAssertTrue(source.contains("row.showsRouteLock"))
+        XCTAssertTrue(source.contains("row.canToggleRouteLock"))
     }
 
     private var packageRoot: URL {

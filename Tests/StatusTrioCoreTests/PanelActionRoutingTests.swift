@@ -65,6 +65,31 @@ final class PanelActionRoutingTests: XCTestCase {
         XCTAssertEqual(clearRequests, 1)
     }
 
+    func testOutputLockRoutesTheMatchingDeviceAndClearUnlocksOnce() {
+        var devices = [makeOutput(id: 9, uid: "old")]
+        var lockedUIDs: [String] = []
+        var clearRequests = 0
+        let actions = StatusPanelActions(
+            outputDevices: { devices },
+            toggleOutputLock: { device in lockedUIDs.append(device.uid ?? "") },
+            clearOutputLock: { clearRequests += 1 }
+        )
+        let oldKey = PanelAudioDeviceID(id: 9, uid: "old")
+
+        actions.toggleOutputLock(oldKey)
+        devices = [makeOutput(id: 9, uid: "replacement")]
+        actions.toggleOutputLock(oldKey)
+        actions.toggleOutputLock(PanelAudioDeviceID(id: 9, uid: nil))
+        actions.clearOutputLock()
+
+        XCTAssertEqual(
+            lockedUIDs,
+            ["old", "replacement"],
+            "a stale UID must not match; a UID-less panel key resolves the current device at that ID"
+        )
+        XCTAssertEqual(clearRequests, 1)
+    }
+
     func testActionsClampFiniteScalarsFlushAndForwardEachCommandOnce() {
         var outputScalars: [Double] = []
         var inputScalars: [Double] = []

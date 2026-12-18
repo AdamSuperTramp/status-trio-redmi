@@ -8,6 +8,7 @@ enum AudioPanelMapper {
         controllerAvailable: Bool,
         externalVolumeConfiguration: ExternalVolumeConfiguration = .default,
         deviceList: AudioOutputListPreferences = .default,
+        lockPreferences: AudioRouteLockPreferences = .unlocked,
         listeningModes: BluetoothListeningModeController? = nil,
         listeningModeTaskID: String = "",
         previewDevices: [AudioOutputDevice] = [],
@@ -86,8 +87,28 @@ enum AudioPanelMapper {
         let orderedDevices = OutputDeviceListPresentation.panelDevices(
             status.outputDevices,
             order: deviceList.order,
-            hiddenUIDs: deviceList.hiddenUIDs
+            hiddenUIDs: deviceList.hiddenUIDs,
+            keepingUID: lockPreferences.target?.uid
         )
+        let lockTargetAvailable = lockPreferences.target.map { target in
+            status.outputDevices.contains { $0.uid == target.uid }
+        } ?? false
+        let lockTargetName = lockPreferences.target.map { target in
+            let liveName = orderedDevices.first { $0.uid == target.uid }?.name
+            return AudioDeviceAlias.displayName(
+                systemName: liveName ?? target.name,
+                uid: target.uid,
+                aliases: aliasesByUID,
+                unknownName: localization.string(.volumeOutputUnknownDevice)
+            )
+        }
+        let outputLockUnavailableText: String? = {
+            guard lockPreferences.target != nil, !lockTargetAvailable else { return nil }
+            return localization.format(
+                .volumeOutputLockedUnavailable,
+                lockTargetName ?? localization.string(.volumeOutputUnknownDevice)
+            )
+        }()
         let rows = outputRows(
             orderedDevices,
             listeningModes: listeningModes,
@@ -95,6 +116,9 @@ enum AudioPanelMapper {
             showsSpatialAudioControls: showsSpatialAudioControls,
             showsConversationAwarenessControls: showsConversationAwarenessControls,
             aliasesByUID: aliasesByUID,
+            lockPreferences: lockPreferences,
+            lockTargetAvailable: lockTargetAvailable,
+            lockTargetName: lockTargetName ?? localization.string(.volumeOutputUnknownDevice),
             localization: localization
         )
         // A lone row is not a choice, unless the panel kept it because it is the active
@@ -147,14 +171,15 @@ enum AudioPanelMapper {
             expandLabel: localization.string(.volumeOutputExpand),
             collapseLabel: localization.string(.volumeOutputCollapse),
             listeningModeTaskID: listeningModeTaskID,
-            previewLanguageCode: previewLanguageCode
+            previewLanguageCode: previewLanguageCode,
+            outputLockUnavailableText: outputLockUnavailableText
         )
     }
 
     static func input(
         _ status: AudioInputStatus,
         deviceList: AudioInputListPreferences = .default,
-        lockPreferences: AudioInputLockPreferences = .unlocked,
+        lockPreferences: AudioRouteLockPreferences = .unlocked,
         localization: Localization
     ) -> AudioInputPanelState {
         let presentation = AudioInputPresentation(
@@ -273,6 +298,9 @@ enum AudioPanelMapper {
         showsSpatialAudioControls: Bool = true,
         showsConversationAwarenessControls: Bool = true,
         aliasesByUID: [String: String] = [:],
+        lockPreferences: AudioRouteLockPreferences = .unlocked,
+        lockTargetAvailable: Bool = false,
+        lockTargetName: String = "",
         localization: Localization
     ) -> [PanelAudioDeviceRow] {
         let unknownName = localization.string(.volumeOutputUnknownDevice)
@@ -303,6 +331,9 @@ enum AudioPanelMapper {
             )
             let position = needsPosition ? String(index + 1) : nil
             let current = device.isCurrent ? localization.string(.volumeOutputCurrent) : nil
+            let routeLocked = lockPreferences.isTarget(device.uid)
+            let selectionBlocked = lockPreferences.isLocked && lockTargetAvailable && !routeLocked
+            let showsRouteLock = lockPreferences.showsLockButton(for: device.uid)
             let label = AudioInputPresentation.deviceAccessibilityLabel(
                 name: accessibleName,
                 position: position,
@@ -375,11 +406,13 @@ enum AudioPanelMapper {
                 alias: alias,
                 symbol: iconSource(for: device),
                 selected: device.isCurrent,
-                enabled: true,
+                enabled: !selectionBlocked,
                 accessibilityLabel: label,
-                helpText: device.isCurrent
-                    ? localization.format(.commonLabelValue, accessibleName, localization.string(.volumeOutputCurrent))
-                    : localization.format(.volumeOutputSwitchTo, accessibleName),
+                helpText: selectionBlocked
+                    ? localization.format(.volumeOutputLockedSwitchBlocked, lockTargetName)
+                    : (device.isCurrent
+                        ? localization.format(.commonLabelValue, accessibleName, localization.string(.volumeOutputCurrent))
+                        : localization.format(.volumeOutputSwitchTo, accessibleName)),
                 volumeText: outputVolumeText(device, isPreview: isPreview, locale: localization.resolvedLanguage.locale),
                 listeningModeAddress: control?.address,
                 listeningMode: control?.presentation,
@@ -396,7 +429,15 @@ enum AudioPanelMapper {
                 airPodsConversationSupported: conversationSupported,
                 listeningModeIsBeingDiscovered: listeningModeIsBeingDiscovered,
                 expectsAirPodsListeningControl: expectsListeningControl,
-                expectsBluetoothListeningControl: expectsVendorListeningControl
+                expectsBluetoothListeningControl: expectsVendorListeningControl,
+                showsRouteLock: showsRouteLock,
+                isRouteLocked: showsRouteLock && routeLocked,
+                canToggleRouteLock: !isPreview,
+                routeLockHelp: showsRouteLock
+                    ? (routeLocked
+                        ? localization.string(.volumeOutputUnlock)
+                        : localization.format(.volumeOutputLockTo, displayName))
+                    : ""
             )
         }
     }
@@ -420,7 +461,7 @@ enum AudioPanelMapper {
         unknownName: String,
         locale: Locale,
         aliasesByUID: [String: String] = [:],
-        lockPreferences: AudioInputLockPreferences = .unlocked,
+        lockPreferences: AudioRouteLockPreferences = .unlocked,
         lockTargetAvailable: Bool = false,
         lockTargetName: String = "",
         localization: Localization
@@ -450,7 +491,7 @@ enum AudioPanelMapper {
             let selected = device.id == currentID
             let inputLocked = lockPreferences.isTarget(device.uid)
             let selectionBlocked = lockPreferences.isLocked && lockTargetAvailable && !inputLocked
-            let showsInputLock = lockPreferences.showsLockButton(for: device.uid)
+            let showsRouteLock = lockPreferences.showsLockButton(for: device.uid)
             let current = selected ? localization.string(.audioInputCurrent) : nil
             let label = AudioInputPresentation.deviceAccessibilityLabel(
                 name: accessibleName,
@@ -472,10 +513,10 @@ enum AudioPanelMapper {
                     : (selected
                         ? localization.format(.commonLabelValue, accessibleName, localization.string(.audioInputCurrent))
                         : localization.format(.audioInputSwitchTo, accessibleName)),
-                showsInputLock: showsInputLock,
-                isInputLocked: showsInputLock && inputLocked,
-                canToggleInputLock: !isBusy,
-                inputLockHelp: showsInputLock
+                showsRouteLock: showsRouteLock,
+                isRouteLocked: showsRouteLock && inputLocked,
+                canToggleRouteLock: !isBusy,
+                routeLockHelp: showsRouteLock
                     ? (inputLocked
                         ? localization.string(.audioInputUnlock)
                         : localization.format(.audioInputLockTo, displayName))

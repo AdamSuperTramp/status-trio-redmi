@@ -369,26 +369,26 @@ struct AudioInputControlsView: View {
             .accessibilityHint(row.selected ? "" : row.helpText)
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if row.showsInputLock {
+            if row.showsRouteLock {
                 Button {
                     actions.toggleInputLock(row.key)
                 } label: {
                     PanelActionGlyph(
-                        systemName: row.isInputLocked ? "lock.fill" : "lock",
+                        systemName: row.isRouteLocked ? "lock.fill" : "lock",
                         font: .system(size: 12, weight: .semibold),
                         size: PanelSummaryActionMetrics.hitTarget
                     )
                     .foregroundStyle(
-                        row.isInputLocked ? selectionStyle.fill : Color.secondary
+                        row.isRouteLocked ? selectionStyle.fill : Color.secondary
                     )
                     .contentShape(Rectangle())
                 }
                 .panelGlyphFeedback()
-                .disabled(!row.canToggleInputLock)
-                .help(row.inputLockHelp)
-                .accessibilityLabel(row.inputLockHelp)
+                .disabled(!row.canToggleRouteLock)
+                .help(row.routeLockHelp)
+                .accessibilityLabel(row.routeLockHelp)
                 .accessibilityValue(
-                    localization.string(row.isInputLocked ? .audioInputLocked : .audioInputUnlocked)
+                    localization.string(row.isRouteLocked ? .audioInputLocked : .audioInputUnlocked)
                 )
             }
         }

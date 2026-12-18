@@ -1,29 +1,30 @@
+import CoreAudio
 import Foundation
 import os
 
-private let audioInputLockLogger = Logger(
+private let audioRouteLockLogger = Logger(
     subsystem: "com.lingsmbp.StatusTrio",
-    category: "AudioInputLock"
+    category: "AudioRouteLock"
 )
 
 @MainActor
-protocol AudioInputLockControlling: AnyObject {
-    /// nil releases the lock. The previously selected input is not restored.
+protocol AudioRouteLockControlling: AnyObject {
+    /// nil releases the lock. The previously selected device is not restored.
     func setLockTarget(_ uid: String?)
     /// Rechecks after a missed CoreAudio notification (for example after wake).
     func recover()
     func stop()
 }
 
-/// Keeps the system default input on one device while the user has locked it.
+/// Keeps every system default route in one direction on the locked device.
 ///
 /// This is deliberately event-driven: the only timers are bounded retries for
 /// a failed HAL read/write and a contention backoff. Reasserting when the
-/// target is already current is a no-op, because changing the default input
+/// target is already current is a no-op, because changing a default route
 /// fires the same property notification we are observing.
 @MainActor
-final class AudioInputLockController: AudioInputLockControlling {
-    private let hardware: any AudioInputHardware
+final class AudioRouteLockController: AudioRouteLockControlling {
+    private let hardware: any AudioRouteLockHardware
     private let retryDelay: Duration
     private let maxRetryAttempts: Int
     private let contentionWindow: TimeInterval
@@ -33,7 +34,7 @@ final class AudioInputLockController: AudioInputLockControlling {
     private let now: () -> Date
 
     private var targetUID: String?
-    private var observation: (any AudioInputObservation)?
+    private var observation: (any AudioRouteLockObservation)?
     private var retryTask: Task<Void, Never>?
     private var retryAttempts = 0
     private var backoffTask: Task<Void, Never>?
@@ -42,7 +43,7 @@ final class AudioInputLockController: AudioInputLockControlling {
     private var isStopped = false
 
     init(
-        hardware: any AudioInputHardware = CoreAudioInputHardware(),
+        hardware: any AudioRouteLockHardware,
         retryDelay: Duration = .milliseconds(500),
         maxRetryAttempts: Int = 3,
         contentionWindow: TimeInterval = 10,
@@ -105,15 +106,15 @@ final class AudioInputLockController: AudioInputLockControlling {
         guard ensureObservation() else { return }
 
         do {
-            let reading = try hardware.read(includeDevices: true)
-            guard let target = reading.devices?.first(where: { $0.uid == targetUID }) else {
+            let reading = try hardware.read()
+            guard let target = reading.devices.first(where: { $0.uid == targetUID }) else {
                 // Waiting for the locked device is intentional. Never retarget or
                 // write to the system's temporary replacement.
                 retryAttempts = 0
                 cancelRetry()
                 return
             }
-            guard reading.defaultDeviceID != target.id else {
+            guard !isTargetActive(reading, id: target.id) else {
                 retryAttempts = 0
                 cancelRetry()
                 return
@@ -125,13 +126,13 @@ final class AudioInputLockController: AudioInputLockControlling {
                 retryAttempts = 0
                 cancelRetry()
             } catch {
-                audioInputLockLogger.error(
+                audioRouteLockLogger.error(
                     "failed to restore the locked input: \(String(describing: error), privacy: .public)"
                 )
                 scheduleRetry()
             }
         } catch {
-            audioInputLockLogger.error(
+            audioRouteLockLogger.error(
                 "failed to read input devices for the lock: \(String(describing: error), privacy: .public)"
             )
             scheduleRetry()
@@ -150,26 +151,28 @@ final class AudioInputLockController: AudioInputLockControlling {
             }
             return true
         } catch {
-            audioInputLockLogger.error(
-                "failed to observe the default input: \(String(describing: error), privacy: .public)"
+            audioRouteLockLogger.error(
+                "failed to observe the default routes: \(String(describing: error), privacy: .public)"
             )
             scheduleRetry()
             return false
         }
     }
 
-    private func receive(_ event: AudioInputEvent) {
+    private func receive(_ event: AudioRouteLockEvent) {
         guard !isStopped, targetUID != nil else { return }
         switch event {
         case .defaultChanged, .devicesChanged, .serviceRestarted:
             retryAttempts = 0
             reconcile()
-        case .controlsChanged:
-            // Control changes are irrelevant to device selection. The shared
-            // observation never binds the current input for this controller,
-            // so this case is normally not delivered here.
-            break
         }
+    }
+
+    /// Input has one default route; output has the normal and system-alert
+    /// outputs. Every route must resolve to the target, not just the main one.
+    private func isTargetActive(_ reading: AudioRouteLockSnapshot, id: AudioDeviceID) -> Bool {
+        guard !reading.defaultDeviceIDs.isEmpty else { return false }
+        return reading.defaultDeviceIDs.allSatisfy { $0 == id }
     }
 
     /// Allows a bounded number of corrections in a short window. If another

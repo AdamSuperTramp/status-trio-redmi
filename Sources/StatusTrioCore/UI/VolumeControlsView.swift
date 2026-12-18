@@ -144,10 +144,35 @@ struct VolumeControlsView: View {
                     previewLanguageCode: state.previewLanguageCode,
                     onSelect: { actions.selectOutput($0) },
                     onSelectListeningMode: { actions.setListeningMode(address: $0, mode: $1) },
+                    onToggleLock: { actions.toggleOutputLock($0) },
                     skeleton: state.deviceListPlaceholder,
                     selectionStyle: selectionStyle,
                     isMuted: state.dimsDeviceBadges
                 )
+            }
+
+            if let unavailableText = state.outputLockUnavailableText {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.orange)
+                        .accessibilityHidden(true)
+                    Text(unavailableText)
+                        .panelText(.note)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button {
+                        actions.clearOutputLock()
+                    } label: {
+                        Text(localization.string(.volumeOutputUnlock))
+                            .panelText(.note)
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .help(localization.string(.volumeOutputUnlock))
+                }
             }
         }
         .onAppear { synchronizeVolume(synchronizationSnapshot) }

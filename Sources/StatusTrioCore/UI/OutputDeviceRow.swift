@@ -6,6 +6,7 @@ struct OutputDeviceRow: View {
     let state: PanelAudioDeviceRow
     let onSelect: () -> Void
     let onSelectListeningMode: (BluetoothListeningMode) -> Void
+    var onToggleLock: (() -> Void)? = nil
     var controlsFactory: ((PanelAudioDeviceRow) -> AirPodsSystemControlsModel)? = nil
     var selectionStyle: PanelAudioRoleColorStyle = .accent
     /// The current output is muted. Dim only the identity badge: the row stays
@@ -355,48 +356,74 @@ struct OutputDeviceRow: View {
     }
 
     private var selectionButton: some View {
-        Button(action: onSelect) {
-            HStack(spacing: 10) {
-                ZStack {
-                    Circle().fill(
-                        state.selected ? selectionStyle.fill : Color.secondary.opacity(0.14)
-                    )
-                    AudioOutputDeviceIconView(source: state.symbol)
-                        .foregroundStyle(
-                            state.selected ? selectionStyle.foreground : Color.secondary
+        HStack(spacing: 4) {
+            Button(action: onSelect) {
+                HStack(spacing: 10) {
+                    ZStack {
+                        Circle().fill(
+                            state.selected ? selectionStyle.fill : Color.secondary.opacity(0.14)
                         )
-                }
-                .frame(width: 24, height: 24)
-                .opacity(
-                    PanelDeviceBadgeDimming.applies(
-                        pathClosed: isMuted, rowEnabled: state.enabled
-                    ) ? PanelDeviceBadgeDimming.opacity : 1
-                )
+                        AudioOutputDeviceIconView(source: state.symbol)
+                            .foregroundStyle(
+                                state.selected ? selectionStyle.foreground : Color.secondary
+                            )
+                    }
+                    .frame(width: 24, height: 24)
+                    .opacity(
+                        PanelDeviceBadgeDimming.applies(
+                            pathClosed: isMuted, rowEnabled: state.enabled
+                        ) ? PanelDeviceBadgeDimming.opacity : 1
+                    )
 
-                Text(state.displayName)
-                    .panelText(.name)
-                    .help(state.helpText.isEmpty ? state.displayName : state.helpText)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(state.displayName)
+                        .panelText(.name)
+                        .help(state.helpText.isEmpty ? state.displayName : state.helpText)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                if let volumeText = state.volumeText {
-                    Text(volumeText)
-                        .panelText(.value)
-                        .foregroundStyle(.secondary)
+                    if let volumeText = state.volumeText {
+                        Text(volumeText)
+                            .panelText(.value)
+                            .foregroundStyle(.secondary)
+                    }
                 }
+                .contentShape(Rectangle())
             }
-            // Same vertical insets as the Bluetooth device row (top 0 /
-            // bottom 5), so the first row sits 8pt under the controls and rows
-            // keep the Bluetooth list's rhythm.
-            .padding(.bottom, 5)
-            .contentShape(Rectangle())
+            .buttonStyle(PanelRowStyle())
+            .disabled(!state.enabled)
+            .help(state.helpText)
+            .accessibilityLabel(state.accessibilityLabel)
+            .accessibilityValue(rowAccessibilityValue)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if state.showsRouteLock, let onToggleLock {
+                Button(action: onToggleLock) {
+                    PanelActionGlyph(
+                        systemName: state.isRouteLocked ? "lock.fill" : "lock",
+                        font: .system(size: 12, weight: .semibold),
+                        size: PanelSummaryActionMetrics.hitTarget
+                    )
+                    .foregroundStyle(
+                        state.isRouteLocked ? selectionStyle.fill : Color.secondary
+                    )
+                    .contentShape(Rectangle())
+                }
+                .panelGlyphFeedback()
+                .disabled(!state.canToggleRouteLock)
+                .help(state.routeLockHelp)
+                .accessibilityLabel(state.routeLockHelp)
+                .accessibilityValue(
+                    localization.string(
+                        state.isRouteLocked ? .volumeOutputLocked : .volumeOutputUnlocked
+                    )
+                )
+            }
         }
-        .buttonStyle(PanelRowStyle())
-        .disabled(!state.enabled)
-        .help(state.helpText)
-        .accessibilityLabel(state.accessibilityLabel)
-        .accessibilityValue(rowAccessibilityValue)
+        // Same vertical insets as the Bluetooth device row (top 0 /
+        // bottom 5), so the first row sits 8pt under the controls and rows
+        // keep the Bluetooth list's rhythm.
+        .padding(.bottom, 5)
     }
 
     /// The dimmed badge is still the current output when muted. Keep that

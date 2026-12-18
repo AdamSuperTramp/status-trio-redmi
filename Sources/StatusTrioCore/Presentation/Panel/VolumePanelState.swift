@@ -53,10 +53,10 @@ struct PanelAudioDeviceRow: Equatable, Identifiable, Sendable {
 
     /// Input-only lock affordances. Output rows and older callers keep the
     /// defaults below, so they never gain a lock button by accident.
-    var showsInputLock = false
-    var isInputLocked = false
-    var canToggleInputLock = true
-    var inputLockHelp = ""
+    var showsRouteLock = false
+    var isRouteLocked = false
+    var canToggleRouteLock = true
+    var routeLockHelp = ""
 }
 
 struct AudioOutputListPreferences: Equatable, Sendable {
@@ -110,6 +110,7 @@ struct VolumePanelState: Equatable, Sendable {
     let collapseLabel: String
     let listeningModeTaskID: String
     let previewLanguageCode: String
+    let outputLockUnavailableText: String?
 
     /// A readable level or a named current output keeps the slider usable even
     /// while the device list is still loading (or is hidden by preference).

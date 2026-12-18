@@ -211,6 +211,7 @@
 "settings.audio.inputLockFootnote" = "Use the lock icon at the end of a device row to choose whether that input's lock button appears in the status panel. While locked, changes to the system default input are switched back; an unavailable target is kept and waits; unlocking does not restore the pre-lock device.";
 "settings.audio.inputLockShowOn" = "On";
 "settings.audio.inputLockShowOff" = "Off";
+"settings.audio.outputLockFootnote" = "Use the lock icon at the end of a device row to choose whether that output's lock button appears in the status panel. Locking holds both the sound output and the alert-sound output; system changes are switched back; an unavailable target is kept and waits; unlocking does not restore the pre-lock device.";
 "settings.audio.roleColors.title" = "Panel Colors";
 "settings.audio.roleColors.footnote" = "Bluetooth, audio output, and audio input each use their own color. Changes apply immediately.";
 "settings.audio.roleColors.bluetooth.title" = "Bluetooth";
@@ -455,6 +456,12 @@
 "volume.output.unknownDevice" = "Unknown output device";
 "volume.output.expand" = "Expand";
 "volume.output.collapse" = "Collapse";
+"volume.output.lockTo" = "Lock to %@";
+"volume.output.unlock" = "Unlock";
+"volume.output.locked" = "Locked";
+"volume.output.unlocked" = "Unlocked";
+"volume.output.lockedUnavailable" = "Locked to %@, but this output device is unavailable.";
+"volume.output.lockedSwitchBlocked" = "Locked to %@. Unlock it before switching output devices.";
 "audioInput.expand" = "Expand";
 "audioInput.collapse" = "Collapse";
 "volume.action.openSettings" = "Sound Settings…";

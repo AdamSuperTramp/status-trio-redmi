@@ -14,6 +14,8 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `audio.output.maxVisibleDevices` | 输出设备最大显示数量 | `integer` | — | maxVisibleOutputDevices |
 | `audio.output.showAllDevices` | 显示全部输出设备 | `boolean` | — | alwaysShowsAllOutputDevices |
 | `audio.outputDeviceAliases` | 输出设备自定义名称 | `map` | — | outputDeviceAliases |
+| `audio.outputLock.target` | 固定的输出源 | `object` | — | outputLockTarget.v1 |
+| `audio.outputLock.visibleOutputDevices` | 显示锁定按钮的输出设备 | `set` | — | outputLockButtonDeviceUIDs |
 | `audio.panelRoleColors` | 面板角色颜色 | `object` | — | panelAudioRoleColors |
 | `audio.popup.naturalScrolling` | 自然滚动方向 | `boolean` | — | popupVolumeNaturalScrolling |
 | `audio.popup.scrollAdjustsVolume` | 滚轮调整音量 | `boolean` | — | popupPanelScrollAdjustsVolume |

@@ -41,7 +41,8 @@ private struct PanelSettingsFingerprint: Equatable {
     let bluetoothDeviceListOptions: BluetoothDeviceListOptions
     let outputDeviceListPreferences: AudioOutputListPreferences
     let inputDeviceListPreferences: AudioInputListPreferences
-    let inputLockPreferences: AudioInputLockPreferences
+    let inputLockPreferences: AudioRouteLockPreferences
+    let outputLockPreferences: AudioRouteLockPreferences
     let externalVolumeConfigurations: [String: ExternalVolumeConfiguration]
     let inputSourceMarkerStyle: InputSourceMarkerStyle
 
@@ -69,6 +70,7 @@ private struct PanelSettingsFingerprint: Equatable {
         outputDeviceListPreferences = settings.outputDeviceListPreferences
         inputDeviceListPreferences = settings.inputDeviceListPreferences
         inputLockPreferences = settings.inputLockPreferences
+        outputLockPreferences = settings.outputLockPreferences
         externalVolumeConfigurations = settings.externalVolumeConfigurations
         inputSourceMarkerStyle = settings.inputSourceMarkerStyle
     }
@@ -353,6 +355,7 @@ final class StatusPanelViewModel: ObservableObject {
                     settings: settings
                 ),
                 deviceList: settings.outputDeviceListPreferences,
+                lockPreferences: settings.outputLockPreferences,
                 showsAirPodsSystemControls: settings.showsSpatialAudioControls
                     || settings.showsConversationAwarenessControls,
                 showsSpatialAudioControls: settings.showsSpatialAudioControls,
@@ -1032,6 +1035,7 @@ final class StatusPanelViewModel: ObservableObject {
                 settings: settings
             ),
             deviceList: outputPreferences,
+            lockPreferences: settings.outputLockPreferences,
             listeningModes: settings.showsBluetoothListeningMode ? store.bluetoothListeningModes : nil,
             listeningModeTaskID: makeListeningModeTaskID(outputDevices: status.outputDevices),
             previewDevices: ListeningModePreview.outputRows(for: previewConfiguration, volume: status.scalar),
@@ -1857,7 +1861,8 @@ private extension VolumePanelState {
             expandLabel: expandLabel,
             collapseLabel: collapseLabel,
             listeningModeTaskID: listeningModeTaskID,
-            previewLanguageCode: previewLanguageCode
+            previewLanguageCode: previewLanguageCode,
+            outputLockUnavailableText: nil
         )
     }
 
@@ -1884,7 +1889,8 @@ private extension VolumePanelState {
             expandLabel: expandLabel,
             collapseLabel: collapseLabel,
             listeningModeTaskID: listeningModeTaskID,
-            previewLanguageCode: previewLanguageCode
+            previewLanguageCode: previewLanguageCode,
+            outputLockUnavailableText: nil
         )
     }
 }

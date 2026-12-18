@@ -214,6 +214,7 @@
 "settings.audio.inputLockFootnote" = "用设备行右侧的锁图标决定是否在状态面板显示该输入源的锁定按钮。锁定后，系统更改默认输入时会切回目标；目标不可用时保持等待；解锁不会恢复锁定前的设备。";
 "settings.audio.inputLockShowOn" = "已开启";
 "settings.audio.inputLockShowOff" = "已关闭";
+"settings.audio.outputLockFootnote" = "用设备行右侧的锁图标决定是否在状态面板显示该输出设备的锁定按钮。锁定会同时固定声音输出和系统提示音输出；系统更改输出时会切回目标；目标不可用时保持等待；解锁不会恢复锁定前的设备。";
 "settings.audio.roleColors.title" = "面板配色";
 "settings.audio.roleColors.footnote" = "蓝牙、音频输出和音频输入分别使用自己的颜色；修改后立即生效。";
 "settings.audio.roleColors.bluetooth.title" = "蓝牙";
@@ -459,6 +460,12 @@
 "volume.output.unknownDevice" = "未知输出设备";
 "volume.output.expand" = "展开";
 "volume.output.collapse" = "收起";
+"volume.output.lockTo" = "锁定使用%@";
+"volume.output.unlock" = "解锁";
+"volume.output.locked" = "已锁定";
+"volume.output.unlocked" = "未锁定";
+"volume.output.lockedUnavailable" = "已锁定使用%@，但该输出设备当前不可用。";
+"volume.output.lockedSwitchBlocked" = "已锁定使用%@；解锁后才能切换输出设备。";
 "audioInput.expand" = "展开";
 "audioInput.collapse" = "收起";
 "volume.action.openSettings" = "声音设置…";

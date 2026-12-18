@@ -10,6 +10,7 @@ struct OutputDeviceList: View {
     let previewLanguageCode: String
     let onSelect: (PanelAudioDeviceID) -> Void
     let onSelectListeningMode: (String, BluetoothListeningMode) -> Void
+    var onToggleLock: ((PanelAudioDeviceID) -> Void)? = nil
     /// An equal-height placeholder to draw while the real rows are still being
     /// re-read after the panel reopens. Only used when there are no rows yet.
     var skeleton: PanelListLayoutSnapshot? = nil
@@ -84,6 +85,7 @@ struct OutputDeviceList: View {
                 guard let address = row.listeningModeAddress else { return }
                 onSelectListeningMode(address, mode)
             },
+            onToggleLock: onToggleLock.map { toggle in { toggle(row.key) } },
             selectionStyle: selectionStyle,
             isMuted: isMuted
         )

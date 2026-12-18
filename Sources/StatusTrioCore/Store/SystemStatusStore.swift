@@ -195,7 +195,8 @@ final class SystemStatusStore: ObservableObject {
     private let volumeMonitor: any VolumeMonitoring
     private let brightnessMonitor: any BrightnessMonitoring
     private let inputMonitor: (any AudioInputMonitoring)?
-    private let inputLock: (any AudioInputLockControlling)?
+    private let inputLock: (any AudioRouteLockControlling)?
+    private let outputLock: (any AudioRouteLockControlling)?
     private let volumeController: (any VolumeControlling)?
     private let volumeFeedback: (any VolumeFeedbackPlaying)?
     private let bluetoothProfilerCache: BluetoothProfilerReportCache
@@ -211,6 +212,7 @@ final class SystemStatusStore: ObservableObject {
     private var inputUpdateTask: Task<Void, Never>?
     private var inputSettingsCancellable: AnyCancellable?
     private var inputLockSettingsCancellable: AnyCancellable?
+    private var outputLockSettingsCancellable: AnyCancellable?
     private var externalVolumeSettingsCancellable: AnyCancellable?
     private weak var boundExternalVolumeSettings: SettingsStore?
     private var externalBrightnessSettingsCancellable: AnyCancellable?
@@ -350,7 +352,8 @@ final class SystemStatusStore: ObservableObject {
         volumeMonitor: any VolumeMonitoring,
         brightnessMonitor: any BrightnessMonitoring = BrightnessMonitor(),
         inputMonitor: (any AudioInputMonitoring)? = nil,
-        inputLock: (any AudioInputLockControlling)? = nil,
+        inputLock: (any AudioRouteLockControlling)? = nil,
+        outputLock: (any AudioRouteLockControlling)? = nil,
         volumeFeedback: (any VolumeFeedbackPlaying)? = VolumeFeedbackPlayer(),
         refreshInterval: Duration = .seconds(15),
         nameResolutionTimeout: Duration = .milliseconds(1500),
@@ -399,7 +402,12 @@ final class SystemStatusStore: ObservableObject {
         if let inputLock {
             self.inputLock = inputLock
         } else {
-            self.inputLock = AudioInputLockController()
+            self.inputLock = AudioRouteLockController(hardware: CoreAudioInputRouteLockHardware())
+        }
+        if let outputLock {
+            self.outputLock = outputLock
+        } else {
+            self.outputLock = AudioRouteLockController(hardware: CoreAudioOutputRouteLockHardware())
         }
         self.volumeController = volumeMonitor as? any VolumeControlling
         self.volumeFeedback = volumeFeedback
@@ -703,6 +711,8 @@ final class SystemStatusStore: ObservableObject {
         inputSettingsCancellable = nil
         inputLockSettingsCancellable?.cancel()
         inputLockSettingsCancellable = nil
+        outputLockSettingsCancellable?.cancel()
+        outputLockSettingsCancellable = nil
         externalVolumeSettingsCancellable?.cancel()
         externalVolumeSettingsCancellable = nil
         brightnessScaleSettingsCancellable?.cancel()
@@ -749,6 +759,7 @@ final class SystemStatusStore: ObservableObject {
         inputUpdateTask = nil
         inputMonitor?.stop()
         inputLock?.stop()
+        outputLock?.stop()
         stopVPNMonitoringForPopover()
 
         if let wakeObserver {
@@ -1515,6 +1526,7 @@ final class SystemStatusStore: ObservableObject {
         volumeMonitor.recover()
         inputMonitor?.recover()
         inputLock?.recover()
+        outputLock?.recover()
     }
 
     func setVPNRowVisible(_ visible: Bool) {
@@ -1602,6 +1614,12 @@ final class SystemStatusStore: ObservableObject {
             .removeDuplicates()
             .sink { [weak self] uid in
                 self?.inputLock?.setLockTarget(uid)
+            }
+        outputLockSettingsCancellable = settings.$outputLockTarget
+            .map { $0?.uid }
+            .removeDuplicates()
+            .sink { [weak self] uid in
+                self?.outputLock?.setLockTarget(uid)
             }
     }
 

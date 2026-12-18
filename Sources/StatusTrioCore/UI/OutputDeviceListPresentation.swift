@@ -41,10 +41,11 @@ enum OutputDeviceListPresentation {
     static func panelDevices(
         _ devices: [AudioOutputDevice],
         order: [String],
-        hiddenUIDs: Set<String>
+        hiddenUIDs: Set<String>,
+        keepingUID: String? = nil
     ) -> [AudioOutputDevice] {
         orderedDevices(devices, using: order)
-            .filter { $0.isCurrent || !isHidden($0, in: hiddenUIDs) }
+            .filter { $0.isCurrent || $0.uid == keepingUID || !isHidden($0, in: hiddenUIDs) }
     }
 
     static func isHidden(_ device: AudioOutputDevice, in hiddenUIDs: Set<String>) -> Bool {

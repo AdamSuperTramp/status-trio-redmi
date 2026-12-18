@@ -205,6 +205,44 @@
     },
     {
       "accessPolicy" : {
+        "containsSensitiveInfo" : true,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "audio",
+      "description" : "当前固定的输出源目标（同时覆盖默认声音输出与系统提示音输出；设备标识属敏感信息）。",
+      "id" : "audio.outputLock.target",
+      "storageKey" : "outputLockTarget.v1",
+      "title" : "固定的输出源",
+      "type" : "object",
+      "uiPath" : "设置 › 音频 › 输出设备顺序"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : true,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "audio",
+      "description" : "在状态面板显示锁定按钮的输出设备 UID（设备标识属敏感信息）。",
+      "id" : "audio.outputLock.visibleOutputDevices",
+      "storageKey" : "outputLockButtonDeviceUIDs",
+      "title" : "显示锁定按钮的输出设备",
+      "type" : "set",
+      "uiPath" : "设置 › 音频 › 输出设备顺序"
+    },
+    {
+      "accessPolicy" : {
         "containsSensitiveInfo" : false,
         "developmentProfile" : false,
         "externalRead" : true,

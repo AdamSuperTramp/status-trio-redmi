@@ -286,7 +286,23 @@ final class CoreAudioOutputController: AudioOutputControlling {
     }
 
     nonisolated private func defaultOutputDeviceID() -> AudioDeviceID? {
-        var address = propertyAddress(selector: kAudioHardwarePropertyDefaultOutputDevice)
+        defaultSystemDeviceID(selector: kAudioHardwarePropertyDefaultOutputDevice)
+    }
+
+    nonisolated private func defaultSystemOutputDeviceID() -> AudioDeviceID? {
+        defaultSystemDeviceID(selector: kAudioHardwarePropertyDefaultSystemOutputDevice)
+    }
+
+    /// Both routes an ordinary output selection writes. A locked output is in
+    /// effect only while both resolve to its device.
+    nonisolated func defaultOutputRouteDeviceIDs() -> [AudioDeviceID?] {
+        [defaultOutputDeviceID(), defaultSystemOutputDeviceID()]
+    }
+
+    nonisolated private func defaultSystemDeviceID(
+        selector: AudioObjectPropertySelector
+    ) -> AudioDeviceID? {
+        var address = propertyAddress(selector: selector)
         var deviceID = AudioDeviceID(kAudioObjectUnknown)
         var dataSize = UInt32(MemoryLayout<AudioDeviceID>.size)
         let status = AudioObjectGetPropertyData(

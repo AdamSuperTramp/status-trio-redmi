@@ -301,7 +301,15 @@ struct AudioSectionView: View {
                                     guard let uid = device.uid else { return }
                                     store.setOutputDeviceHidden(uid, hidden: hidden)
                                 },
-                                editAlias: aliasTarget.map { target in { editingAlias = target } }
+                                editAlias: aliasTarget.map { target in { editingAlias = target } },
+                                showsRouteLock: device.uid.map {
+                                    store.outputLockButtonDeviceUIDs.contains($0)
+                                } ?? false,
+                                setShowsRouteLock: device.uid.map { uid -> (Bool) -> Void in
+                                    { visible in
+                                        store.setOutputLockButtonVisible(visible, for: uid)
+                                    }
+                                }
                             ) {
                                 AudioOutputDeviceIconView(source: AudioPanelMapper.iconSource(for: device))
                                     .foregroundStyle(device.isCurrent ? Color.accentColor : Color.secondary)
@@ -319,6 +327,9 @@ struct AudioSectionView: View {
                     .frame(height: orderListHeight(for: orderedDevices.count))
                 }
             }
+
+            SettingsDivider()
+            SettingsHintRow(text: localization.string(.settingsAudioOutputLockFootnote))
         }
     }
 
@@ -372,10 +383,10 @@ struct AudioSectionView: View {
                                     store.setInputDeviceHidden(uid, hidden: hidden)
                                 },
                                 editAlias: aliasTarget.map { target in { editingAlias = target } },
-                                showsInputLock: device.uid.map {
+                                showsRouteLock: device.uid.map {
                                     store.inputLockButtonDeviceUIDs.contains($0)
                                 } ?? false,
-                                setShowsInputLock: device.uid.map { uid -> (Bool) -> Void in
+                                setShowsRouteLock: device.uid.map { uid -> (Bool) -> Void in
                                     { visible in
                                         store.setInputLockButtonVisible(visible, for: uid)
                                     }
@@ -693,8 +704,8 @@ private struct AudioDeviceOrderRow<Icon: View>: View {
     let canHide: Bool
     let setHidden: (Bool) -> Void
     let editAlias: (() -> Void)?
-    var showsInputLock: Bool? = nil
-    var setShowsInputLock: ((Bool) -> Void)? = nil
+    var showsRouteLock: Bool? = nil
+    var setShowsRouteLock: ((Bool) -> Void)? = nil
     @ViewBuilder let icon: Icon
 
     var body: some View {
@@ -736,19 +747,19 @@ private struct AudioDeviceOrderRow<Icon: View>: View {
                 .accessibilityLabel(localization.string(.settingsAudioAliasEdit))
             }
 
-            if let showsInputLock, let setShowsInputLock {
+            if let showsRouteLock, let setShowsRouteLock {
                 Button {
-                    setShowsInputLock(!showsInputLock)
+                    setShowsRouteLock(!showsRouteLock)
                 } label: {
-                    Image(systemName: showsInputLock ? "lock.fill" : "lock")
+                    Image(systemName: showsRouteLock ? "lock.fill" : "lock")
                         .frame(width: 20, height: 20)
-                        .foregroundStyle(showsInputLock ? Color.accentColor : Color.secondary)
+                        .foregroundStyle(showsRouteLock ? Color.accentColor : Color.secondary)
                 }
                 .buttonStyle(.borderless)
                 .help(localization.string(.settingsAudioInputLockToggle))
                 .accessibilityLabel(localization.string(.settingsAudioInputLockToggle))
                 .accessibilityValue(localization.string(
-                    showsInputLock ? .settingsAudioInputLockShowOn : .settingsAudioInputLockShowOff
+                    showsRouteLock ? .settingsAudioInputLockShowOn : .settingsAudioInputLockShowOff
                 ))
             }
 

@@ -452,6 +452,8 @@ final class SettingsStore: ObservableObject {
     static let hiddenInputDeviceUIDsDefaultsKey = "hiddenInputDeviceUIDs"
     static let inputLockTargetDefaultsKey = "inputLockTarget.v1"
     static let inputLockButtonDeviceUIDsDefaultsKey = "inputLockButtonDeviceUIDs"
+    static let outputLockTargetDefaultsKey = "outputLockTarget.v1"
+    static let outputLockButtonDeviceUIDsDefaultsKey = "outputLockButtonDeviceUIDs"
     static let outputDeviceAliasesDefaultsKey = "outputDeviceAliases"
     static let inputDeviceAliasesDefaultsKey = "inputDeviceAliases"
     static let externalVolumeConfigurationsDefaultsKey = "externalVolumeConfigurations.v1"
@@ -2513,7 +2515,7 @@ final class SettingsStore: ObservableObject {
 
     /// The input source the panel currently holds fixed. The UID is identity;
     /// the cached name is only used to label a temporarily unavailable target.
-    @Published private(set) var inputLockTarget: AudioInputLockTarget? {
+    @Published private(set) var inputLockTarget: AudioRouteLockTarget? {
         didSet {
             guard let inputLockTarget,
                   let data = try? JSONEncoder().encode(inputLockTarget)
@@ -2532,6 +2534,30 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 inputLockButtonDeviceUIDs.sorted(),
                 forKey: Self.inputLockButtonDeviceUIDsDefaultsKey
+            )
+        }
+    }
+
+    /// The output device the panel holds fixed. Output locks cover both the
+    /// system default output and the system-alert output.
+    @Published private(set) var outputLockTarget: AudioRouteLockTarget? {
+        didSet {
+            guard let outputLockTarget,
+                  let data = try? JSONEncoder().encode(outputLockTarget)
+            else {
+                defaults.removeObject(forKey: Self.outputLockTargetDefaultsKey)
+                return
+            }
+            defaults.set(data, forKey: Self.outputLockTargetDefaultsKey)
+        }
+    }
+
+    /// Output-device UIDs that opted in to showing a lock button in the panel.
+    @Published private(set) var outputLockButtonDeviceUIDs: Set<String> {
+        didSet {
+            defaults.set(
+                outputLockButtonDeviceUIDs.sorted(),
+                forKey: Self.outputLockButtonDeviceUIDsDefaultsKey
             )
         }
     }
@@ -3027,10 +3053,17 @@ final class SettingsStore: ObservableObject {
         )
     }
 
-    var inputLockPreferences: AudioInputLockPreferences {
-        AudioInputLockPreferences(
+    var inputLockPreferences: AudioRouteLockPreferences {
+        AudioRouteLockPreferences(
             target: inputLockTarget,
             showsLockButtonsForUIDs: inputLockButtonDeviceUIDs
+        )
+    }
+
+    var outputLockPreferences: AudioRouteLockPreferences {
+        AudioRouteLockPreferences(
+            target: outputLockTarget,
+            showsLockButtonsForUIDs: outputLockButtonDeviceUIDs
         )
     }
 
@@ -3153,7 +3186,7 @@ final class SettingsStore: ObservableObject {
         guard let uid = device.uid?.trimmingCharacters(in: .whitespacesAndNewlines),
               !uid.isEmpty
         else { return }
-        let target = AudioInputLockTarget(uid: uid, name: device.name)
+        let target = AudioRouteLockTarget(uid: uid, name: device.name)
         guard inputLockTarget != target else { return }
         inputLockTarget = target
     }
@@ -3183,6 +3216,43 @@ final class SettingsStore: ObservableObject {
             inputLockButtonDeviceUIDs.insert(normalized)
         } else {
             inputLockButtonDeviceUIDs.remove(normalized)
+        }
+    }
+
+    func setOutputLockTarget(_ device: AudioOutputDevice) {
+        guard let uid = device.uid?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !uid.isEmpty
+        else { return }
+        let target = AudioRouteLockTarget(uid: uid, name: device.name)
+        guard outputLockTarget != target else { return }
+        outputLockTarget = target
+    }
+
+    func clearOutputLock() {
+        guard outputLockTarget != nil else { return }
+        outputLockTarget = nil
+    }
+
+    func toggleOutputLock(for device: AudioOutputDevice) {
+        guard let uid = device.uid?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !uid.isEmpty
+        else { return }
+        if outputLockTarget?.uid == uid {
+            clearOutputLock()
+        } else {
+            setOutputLockTarget(device)
+        }
+    }
+
+    /// Shows or hides the lock affordance for one output device. Turning this
+    /// off never changes an already active lock.
+    func setOutputLockButtonVisible(_ visible: Bool, for uid: String) {
+        let normalized = uid.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty else { return }
+        if visible {
+            outputLockButtonDeviceUIDs.insert(normalized)
+        } else {
+            outputLockButtonDeviceUIDs.remove(normalized)
         }
     }
 
@@ -3762,14 +3832,27 @@ final class SettingsStore: ObservableObject {
         )
         let storedInputLockTarget = defaults
             .data(forKey: Self.inputLockTargetDefaultsKey)
-            .flatMap { try? JSONDecoder().decode(AudioInputLockTarget.self, from: $0) }
-            .flatMap { target -> AudioInputLockTarget? in
+            .flatMap { try? JSONDecoder().decode(AudioRouteLockTarget.self, from: $0) }
+            .flatMap { target -> AudioRouteLockTarget? in
                 let uid = target.uid.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !uid.isEmpty else { return nil }
-                return AudioInputLockTarget(uid: uid, name: target.name)
+                return AudioRouteLockTarget(uid: uid, name: target.name)
             }
         let storedInputLockButtonDeviceUIDs = Set(
             (defaults.stringArray(forKey: Self.inputLockButtonDeviceUIDsDefaultsKey) ?? [])
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+        )
+        let storedOutputLockTarget = defaults
+            .data(forKey: Self.outputLockTargetDefaultsKey)
+            .flatMap { try? JSONDecoder().decode(AudioRouteLockTarget.self, from: $0) }
+            .flatMap { target -> AudioRouteLockTarget? in
+                let uid = target.uid.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !uid.isEmpty else { return nil }
+                return AudioRouteLockTarget(uid: uid, name: target.name)
+            }
+        let storedOutputLockButtonDeviceUIDs = Set(
+            (defaults.stringArray(forKey: Self.outputLockButtonDeviceUIDsDefaultsKey) ?? [])
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
         )
@@ -4348,6 +4431,8 @@ final class SettingsStore: ObservableObject {
         self.hiddenInputDeviceUIDs = storedHiddenInputDeviceUIDs
         self.inputLockTarget = storedInputLockTarget
         self.inputLockButtonDeviceUIDs = storedInputLockButtonDeviceUIDs
+        self.outputLockTarget = storedOutputLockTarget
+        self.outputLockButtonDeviceUIDs = storedOutputLockButtonDeviceUIDs
         self.outputDeviceAliases = storedOutputDeviceAliases
         self.inputDeviceAliases = storedInputDeviceAliases
         self.hiddenBrightnessDisplayIDs = storedHiddenBrightnessDisplayIDs
