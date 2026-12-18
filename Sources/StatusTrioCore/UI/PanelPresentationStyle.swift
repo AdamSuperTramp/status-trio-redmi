@@ -205,8 +205,7 @@ struct PanelDetailRowsView: View {
                         Text(row.value)
                             .multilineTextAlignment(.trailing)
                             .textSelection(.enabled)
-                            // Let a long value (e.g. the full "About 1 hour, 48
-                            // minutes remaining") take the height it needs and
+                            // Let a long value take the height it needs and
                             // wrap onto a second line instead of truncating.
                             .fixedSize(horizontal: false, vertical: true)
                     }

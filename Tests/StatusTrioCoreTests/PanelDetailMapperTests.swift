@@ -330,10 +330,10 @@ final class PanelDetailMapperTests: XCTestCase {
         let state = PanelDetailMapper.battery(status: battery, details: details, localization: localization)
         let row = state.rows.first { $0.id == LocalizationKey.batteryDetailsRemaining.rawValue }
         XCTAssertNotNil(row)
-        // Same source (kIOPSTimeToEmptyKey via BatteryStatus) and same A-style
+        // Same source (kIOPSTimeToEmptyKey via BatteryStatus) and same compact
         // format as the summary subtitle.
-        XCTAssertEqual(row?.value, PanelPresentationMapper.batteryRuntimeText(battery, localization: localization))
-        XCTAssertEqual(row?.value, "About 3 hours, 34 minutes remaining")
+        XCTAssertEqual(row?.value, PanelPresentationMapper.batteryRuntimeText(battery))
+        XCTAssertEqual(row?.value, "3h 34m")
     }
 
     private func makeLocalization() -> Localization {

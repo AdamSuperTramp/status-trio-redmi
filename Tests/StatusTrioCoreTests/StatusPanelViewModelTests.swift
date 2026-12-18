@@ -332,8 +332,8 @@ final class StatusPanelViewModelTests: XCTestCase {
         fixture.store.setPopoverVisible(true)
 
         let cases: [(Int?, String)] = [
-            (85, "About 1 hour, 25 minutes remaining"),
-            (80, "About 1 hour, 20 minutes remaining"),
+            (85, "1h 25m"),
+            (80, "1h 20m"),
             (nil, "On battery")
         ]
         for (minutes, expected) in cases {

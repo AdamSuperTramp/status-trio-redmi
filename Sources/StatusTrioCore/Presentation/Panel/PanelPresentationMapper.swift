@@ -332,24 +332,21 @@ enum PanelPresentationMapper {
         return (scaled > 0 ? scaled : nil, limit)
     }
 
-    static func batteryRuntimeText(
-        _ battery: BatteryStatus,
-        localization: Localization
-    ) -> String? {
+    /// Compact runtime for the narrow summary cell and the matching detail row:
+    /// `6h 48m`. A zero minute part is omitted, so an exact hour reads `2h`.
+    static func batteryRuntimeText(_ battery: BatteryStatus) -> String? {
         guard !battery.isConnectedToPower, !battery.isCharging,
               let minutes = battery.timeToEmptyMinutes, minutes > 0 else { return nil }
 
-        let formatter = DateComponentsFormatter()
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = localization.resolvedLanguage.locale
-        formatter.calendar = calendar
-        formatter.allowedUnits = [.hour, .minute]
-        formatter.unitsStyle = .full
-        formatter.zeroFormattingBehavior = .dropAll
-        guard let duration = formatter.string(from: DateComponents(minute: minutes)) else {
-            return nil
+        let hours = minutes / 60
+        let remainingMinutes = minutes % 60
+        if hours == 0 {
+            return "\(remainingMinutes)m"
         }
-        return localization.format(.batteryTimeRemaining, duration)
+        if remainingMinutes == 0 {
+            return "\(hours)h"
+        }
+        return "\(hours)h \(remainingMinutes)m"
     }
 
     static func batterySubtitle(
@@ -385,7 +382,7 @@ enum PanelPresentationMapper {
                 localization: localization
             )
         }
-        let runtime = batteryRuntimeText(battery, localization: localization)
+        let runtime = batteryRuntimeText(battery)
         if battery.isLowPowerMode {
             let state = localization.string(.batteryStateLowPowerMode)
             return runtime.map { "\(state) · \($0)" } ?? state

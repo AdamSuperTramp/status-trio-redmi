@@ -158,14 +158,14 @@ final class PresentationTextMapperTests: XCTestCase {
     func testBatteryRuntimeFormattingAndUnknownFallback() {
         let localization = makeLocalization(.simplifiedChinese)
         let cases: [(Int?, String)] = [
-            (1, "约 1分钟可用"),
-            (2, "约 2分钟可用"),
-            (59, "约 59分钟可用"),
-            (60, "约 1小时可用"),
-            (61, "约 1小时1分钟可用"),
-            (85, "约 1小时25分钟可用"),
-            (120, "约 2小时可用"),
-            (1441, "约 24小时1分钟可用"),
+            (1, "1m"),
+            (2, "2m"),
+            (59, "59m"),
+            (60, "1h"),
+            (61, "1h 1m"),
+            (85, "1h 25m"),
+            (120, "2h"),
+            (1441, "24h 1m"),
             (nil, "电池供电"),
             (0, "电池供电"),
             (-1, "电池供电")
@@ -190,7 +190,7 @@ final class PresentationTextMapperTests: XCTestCase {
             (makeBattery(isLowPowerMode: true, isConnectedToPower: true, timeToEmptyMinutes: 85),
              "低电量模式"),
             (makeBattery(isLowPowerMode: true, timeToEmptyMinutes: 85),
-             "低电量模式 · 约 1小时25分钟可用"),
+             "低电量模式 · 1h 25m"),
             (makeBattery(isLowPowerMode: true, timeToEmptyMinutes: 0), "低电量模式")
         ]
         for (status, expected) in cases {
@@ -201,45 +201,26 @@ final class PresentationTextMapperTests: XCTestCase {
         }
     }
 
-    func testBatteryRuntimeUsesSelectedLanguageAndGrammaticalNumber() {
+    func testBatteryRuntimeUsesCompactFormatInEveryLanguage() {
         let localization = makeLocalization(.simplifiedChinese)
-        localization.setPreference(.language(.english))
-        let cases = [
-            (1, "About 1 minute remaining"),
-            (2, "About 2 minutes remaining"),
-            (60, "About 1 hour remaining"),
-            (61, "About 1 hour, 1 minute remaining"),
-            (120, "About 2 hours remaining")
-        ]
-        for (minutes, expected) in cases {
-            XCTAssertEqual(
-                PanelPresentationMapper.batterySubtitle(
-                    makeBattery(timeToEmptyMinutes: minutes), localization: localization
-                ),
-                expected
-            )
-        }
-        let localizedHour: [AppLanguage: String] = [
-            .english: "hour", .simplifiedChinese: "小时",
-        ]
         for language in AppLanguage.allCases {
             localization.setPreference(.language(language))
-            let combined = PanelPresentationMapper.batterySubtitle(
-                makeBattery(timeToEmptyMinutes: 61), localization: localization
-            )
-            XCTAssertTrue(combined.contains(localizedHour[language]!), language.rawValue)
-            let template = localization.string(.batteryTimeRemaining)
-            XCTAssertNotEqual(template, LocalizationKey.batteryTimeRemaining.rawValue)
-            XCTAssertTrue(template.contains("%@"))
-            if language != .english {
-                XCTAssertNotEqual(template, "About %@ remaining", language.rawValue)
-            }
-            for minutes in [1, 2, 5, 60, 61, 85, 120] {
-                let subtitle = PanelPresentationMapper.batterySubtitle(
-                    makeBattery(timeToEmptyMinutes: minutes), localization: localization
+            let cases = [
+                (1, "1m"),
+                (2, "2m"),
+                (60, "1h"),
+                (61, "1h 1m"),
+                (85, "1h 25m"),
+                (120, "2h")
+            ]
+            for (minutes, expected) in cases {
+                XCTAssertEqual(
+                    PanelPresentationMapper.batterySubtitle(
+                        makeBattery(timeToEmptyMinutes: minutes), localization: localization
+                    ),
+                    expected,
+                    language.rawValue
                 )
-                XCTAssertFalse(subtitle.contains("%@"), language.rawValue)
-                XCTAssertNotEqual(subtitle, localization.string(.batteryStateOnBattery))
             }
         }
     }

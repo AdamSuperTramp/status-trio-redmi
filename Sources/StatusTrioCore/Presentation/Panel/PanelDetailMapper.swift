@@ -64,10 +64,10 @@ enum PanelDetailMapper {
                 }
             }
             if battery.isPresent, !battery.isConnectedToPower {
-                // Same source and A-style formatting as the summary subtitle:
+                // Same source and compact formatting as the summary subtitle:
                 // the remaining time comes from kIOPSTimeToEmptyKey, carried on
                 // BatteryStatus, so both surfaces always agree.
-                let remaining = PanelPresentationMapper.batteryRuntimeText(battery, localization: localization)
+                let remaining = PanelPresentationMapper.batteryRuntimeText(battery)
                     ?? localization.string(.batteryDetailsUnavailable)
                 rows.append(row(.batteryDetailsRemaining, value: remaining, localization: localization))
             }
