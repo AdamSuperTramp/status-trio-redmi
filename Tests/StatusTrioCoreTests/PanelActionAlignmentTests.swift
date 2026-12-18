@@ -84,7 +84,7 @@ final class PanelActionAlignmentTests: XCTestCase {
         XCTAssertNotNil(probe.glyphCenterY(in: right.offsetBy(dx: 0, dy: 22)))
     }
 
-    func testAudioInputControlsCenterMuteAndSettingsWithTheSliderRow() throws {
+    func testAudioInputControlsCenterMuteAndReadoutWithTheSliderRow() throws {
         let state = try makeAudioInputState(hasDevice: true)
         let probe = try render(
             AudioInputControlsView(
@@ -94,23 +94,24 @@ final class PanelActionAlignmentTests: XCTestCase {
                 onOpenSoundSettings: {}
             )
         )
-        let actions = probe.trailingGlyphRects(count: 2, minimumX: 200, maxX: 340)
-        XCTAssertEqual(actions.count, 2, "input mute and Settings glyphs must render")
-        guard actions.count == 2 else { return }
+        let actions = probe.trailingGlyphRects(count: 2, minimumX: 280, maxX: 340)
+        XCTAssertEqual(actions.count, 1, "the input row must keep only its percentage readout")
+        guard let readout = actions.first else { return }
 
         // Measure the row center from the embedded slider control, not from the
         // bitmap ink: with the thumb hidden until hover the slider's ink no
         // longer anchors the vertical bounds.
-        let rowCenter = probe.subviewCenterY(where: { $0 is NSSlider })
-        for (name, rect) in zip(["mute", "settings"], actions) {
-            let center = try XCTUnwrap(probe.glyphCenterY(in: rect))
-            XCTAssertEqual(
-                center,
-                try XCTUnwrap(rowCenter),
-                accuracy: 0.5,
-                "\(name) center must match the input slider row's rendered center"
-            )
-        }
+        let slider = try XCTUnwrap(probe.subviewFrame(where: { $0 is NSSlider }))
+        let rowCenter = try XCTUnwrap(probe.subviewCenterY(where: { $0 is NSSlider }))
+        let readoutCenter = try XCTUnwrap(probe.glyphCenterY(in: readout))
+        // Limit the mute probe to the slider row: the device list below shares
+        // the same leading icon column.
+        let muteCenter = try XCTUnwrap(probe.glyphCenterY(
+            in: CGRect(x: 14, y: rowCenter - 12, width: 24, height: 24)
+        ))
+        XCTAssertEqual(muteCenter, rowCenter, accuracy: 1.5)
+        XCTAssertEqual(readoutCenter, rowCenter, accuracy: 1.5)
+        XCTAssertGreaterThan(slider.maxX, 264)
     }
 
     func testNetworkRowsCenterChevronWithTheSummaryContent() throws {

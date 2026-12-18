@@ -1906,7 +1906,6 @@ private extension AudioInputPanelState {
             expandLabel: expandLabel,
             collapseLabel: collapseLabel,
             sliderLabel: sliderLabel,
-            usageText: usageText,
             completedScalarRequestID: nil
         )
     }

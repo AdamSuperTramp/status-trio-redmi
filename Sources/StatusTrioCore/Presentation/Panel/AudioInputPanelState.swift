@@ -53,7 +53,6 @@ struct AudioInputPanelState: Equatable, Sendable {
     let expandLabel: String
     let collapseLabel: String
     let sliderLabel: String
-    let usageText: String?
     let completedScalarRequestID: UUID?
 
     /// A readable level or a selected current input keeps the slider usable even

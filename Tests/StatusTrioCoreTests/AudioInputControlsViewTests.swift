@@ -103,6 +103,27 @@ final class AudioInputControlsViewTests: XCTestCase {
         XCTAssertTrue(predicate.contains("state.rows.isEmpty"))
     }
 
+    func testSliderRowOpensSoundSettingsFromItsContextMenuWithoutAGear() throws {
+        let sourceURL = packageRoot
+            .appendingPathComponent("Sources/StatusTrioCore/UI/AudioInputControlsView.swift")
+        let source = try String(contentsOf: sourceURL, encoding: .utf8)
+        let controlsStart = try XCTUnwrap(source.range(of: "private var controls: some View {"))
+        let controlsEnd = try XCTUnwrap(source.range(of: "    @ViewBuilder\n    private var muteIcon"))
+        let controls = String(source[controlsStart.lowerBound..<controlsEnd.lowerBound])
+        let sliderRowStart = try XCTUnwrap(controls.range(of: "} else {"))
+        let sliderRowEnd = try XCTUnwrap(
+            controls.range(of: "private var hasNoInputDevices", range: sliderRowStart.upperBound..<controls.endIndex)
+        )
+        let sliderRow = String(controls[sliderRowStart.upperBound..<sliderRowEnd.lowerBound])
+
+        XCTAssertFalse(sliderRow.contains("settingsButton"))
+        XCTAssertTrue(sliderRow.contains(".contextMenu"))
+        XCTAssertTrue(sliderRow.contains(".audioInputOpenSettings"))
+        XCTAssertTrue(
+            sliderRow.contains(".accessibilityAction(named: Text(localization.string(.audioInputOpenSettings)))")
+        )
+    }
+
     private var packageRoot: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

@@ -184,21 +184,18 @@ enum AudioPanelMapper {
             aliasesByUID: aliasesByUID,
             localization: localization
         )
-        let usageText = presentation.isDefaultInputInUse
-            ? localization.string(.audioInputInUse)
-            : nil
         let summary = PanelSummaryState(
             title: localization.string(.audioInputTitle),
             subtitle: name,
-            measurements: usageText,
+            measurements: nil,
             symbol: .symbol(name: "mic.fill", variableValue: nil, fallback: nil),
-            tint: usageText == nil ? .secondary : .caution,
+            tint: .secondary,
             accessibilityLabel: localization.format(
                 .commonLabelValue,
                 localization.string(.audioInputTitle),
                 name
             ),
-            accessibilityValue: usageText ?? "",
+            accessibilityValue: "",
             showsSettings: true,
             intent: .none
         )
@@ -239,7 +236,6 @@ enum AudioPanelMapper {
             expandLabel: localization.string(.audioInputExpand),
             collapseLabel: localization.string(.audioInputCollapse),
             sliderLabel: localization.string(.audioInputVolume),
-            usageText: usageText,
             completedScalarRequestID: status.completedScalarRequestID
         )
     }

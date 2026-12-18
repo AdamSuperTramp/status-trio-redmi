@@ -221,9 +221,12 @@ struct AudioInputControlsView: View {
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 34, alignment: .trailing)
                     .accessibilityHidden(true)
-
-                settingsButton
             }
+            .contentShape(Rectangle())
+            .contextMenu {
+                Button(localization.string(.audioInputOpenSettings), action: onOpenSoundSettings)
+            }
+            .accessibilityAction(named: Text(localization.string(.audioInputOpenSettings))) { onOpenSoundSettings() }
         }
     }
 
@@ -302,12 +305,6 @@ struct AudioInputControlsView: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-
-                            if row.selected, let usageText = state.usageText {
-                                Text(usageText)
-                                    .panelText(.note)
-                                    .foregroundStyle(.orange)
-                            }
                         }
                         // Same vertical insets as the Bluetooth device row
                         // (top 0 / bottom 5): 8pt first-row gap, matching rhythm.
@@ -318,7 +315,6 @@ struct AudioInputControlsView: View {
                     .disabled(!row.enabled)
                     .help(row.helpText)
                     .accessibilityLabel(row.accessibilityLabel)
-                    .accessibilityValue(row.selected ? state.usageText ?? "" : "")
                     .accessibilityHint(row.selected ? "" : row.helpText)
                 }
 

@@ -234,13 +234,12 @@ final class AudioPanelMapperTests: XCTestCase {
         XCTAssertTrue(partial.canMute)
         XCTAssertEqual(partial.muteSymbol, "mic.fill")
         XCTAssertEqual(partial.muteTint, .secondary)
-        XCTAssertEqual(partial.usageText, nil)
         XCTAssertEqual(partial.errorText, localization.string(.audioInputVolumeFailed))
         XCTAssertTrue(partial.showsDeviceList)
         XCTAssertEqual(partial.rows.map(\.name), ["Mic"])
     }
 
-    func testInputUseMarkerAndErrorAreLocalizedInPanelState() {
+    func testInputErrorIsLocalizedWithoutAnInUseMarker() {
         let english = makeLocalization(.english)
         let chinese = makeLocalization(.simplifiedChinese)
         let status = makeInputStatus(
@@ -253,10 +252,12 @@ final class AudioPanelMapperTests: XCTestCase {
         let englishState = AudioPanelMapper.input(status, localization: english)
         let chineseState = AudioPanelMapper.input(status, localization: chinese)
 
-        XCTAssertEqual(englishState.usageText, "In Use")
         XCTAssertEqual(englishState.errorText, "Could not switch input device.")
-        XCTAssertEqual(chineseState.usageText, "使用中")
         XCTAssertEqual(chineseState.errorText, "无法切换输入设备。")
+        for state in [englishState, chineseState] {
+            XCTAssertNil(state.summary.measurements)
+            XCTAssertEqual(state.summary.accessibilityValue, "")
+        }
     }
 
     func testVolumeUnavailableScalarStaysUnavailableAndControlsRespectCapabilities() {
