@@ -112,7 +112,7 @@ final class LocalizationParityTests: XCTestCase {
             $0.hasPrefix("audioInput.") || $0 == "settings.popup.order.audioInput"
         }
         XCTAssertFalse(keys.isEmpty)
-        XCTAssertEqual(keys.count, 24, "Expected the audio-input order key and all 23 audioInput keys")
+        XCTAssertEqual(keys.count, 30, "Expected the audio-input order key and all 29 audioInput keys")
         for language in AppLanguage.allCases {
             let values = Dictionary(uniqueKeysWithValues: try entries(for: language).map { ($0.key, $0.value) })
             for key in keys {

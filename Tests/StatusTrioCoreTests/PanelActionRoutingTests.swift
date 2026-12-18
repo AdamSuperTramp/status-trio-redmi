@@ -57,7 +57,11 @@ final class PanelActionRoutingTests: XCTestCase {
         actions.toggleInputLock(PanelAudioDeviceID(id: 9, uid: nil))
         actions.clearInputLock()
 
-        XCTAssertEqual(lockedUIDs, ["old"])
+        XCTAssertEqual(
+            lockedUIDs,
+            ["old", "replacement"],
+            "a stale UID must not match; a UID-less panel key resolves the current device at that ID"
+        )
         XCTAssertEqual(clearRequests, 1)
     }
 

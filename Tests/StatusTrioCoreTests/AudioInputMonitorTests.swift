@@ -444,7 +444,11 @@ final class AudioInputMonitorTests: XCTestCase {
     let eventLog = LockedAudioInputEvents()
     let observation = try hardware.observe { eventLog.append($0) }
 
-    XCTAssertEqual(listenerClient.added.count, 2, "Only global device/default listeners start enabled")
+    XCTAssertEqual(
+      listenerClient.added.count,
+      3,
+      "Only the global device, default-input and service-restart listeners start enabled"
+    )
     try observation.setCurrentDevice(11)
     let firstDeviceListeners = listenerClient.added.filter { $0.objectID == 11 }
     XCTAssertEqual(firstDeviceListeners.count, 6, "Main plus both input channels for volume and mute")
