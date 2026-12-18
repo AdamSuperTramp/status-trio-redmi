@@ -384,8 +384,11 @@ enum PanelPresentationMapper {
         }
         let runtime = batteryRuntimeText(battery)
         if battery.isLowPowerMode {
-            let state = localization.string(.batteryStateLowPowerMode)
-            return runtime.map { "\(state) · \($0)" } ?? state
+            guard let runtime else {
+                return localization.string(.batteryStateLowPowerMode)
+            }
+            let state = localization.string(.batteryStateLowPowerModeShort)
+            return "\(state)· \(runtime)"
         }
         if battery.isConnectedToPower {
             return localization.string(.batteryStateConnectedToPower)

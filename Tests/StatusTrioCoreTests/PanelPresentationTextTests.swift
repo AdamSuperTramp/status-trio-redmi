@@ -190,7 +190,7 @@ final class PresentationTextMapperTests: XCTestCase {
             (makeBattery(isLowPowerMode: true, isConnectedToPower: true, timeToEmptyMinutes: 85),
              "低电量模式"),
             (makeBattery(isLowPowerMode: true, timeToEmptyMinutes: 85),
-             "低电量模式 · 1h 25m"),
+             "低· 1h 25m"),
             (makeBattery(isLowPowerMode: true, timeToEmptyMinutes: 0), "低电量模式")
         ]
         for (status, expected) in cases {
@@ -203,6 +203,10 @@ final class PresentationTextMapperTests: XCTestCase {
 
     func testBatteryRuntimeUsesCompactFormatInEveryLanguage() {
         let localization = makeLocalization(.simplifiedChinese)
+        let lowPowerExpected: [AppLanguage: String] = [
+            .english: "Low· 1h 25m",
+            .simplifiedChinese: "低· 1h 25m"
+        ]
         for language in AppLanguage.allCases {
             localization.setPreference(.language(language))
             let cases = [
@@ -222,6 +226,14 @@ final class PresentationTextMapperTests: XCTestCase {
                     language.rawValue
                 )
             }
+            XCTAssertEqual(
+                PanelPresentationMapper.batterySubtitle(
+                    makeBattery(isLowPowerMode: true, timeToEmptyMinutes: 85),
+                    localization: localization
+                ),
+                lowPowerExpected[language]!,
+                language.rawValue
+            )
         }
     }
 

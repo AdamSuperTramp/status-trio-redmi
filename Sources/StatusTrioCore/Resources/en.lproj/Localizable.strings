@@ -340,6 +340,7 @@
 "battery.timeToChargeLimit.hours" = "About %d h to %d%%";
 "battery.timeToChargeLimit.hoursMinutes" = "About %d h %d min to %d%%";
 "battery.state.lowPowerMode" = "Low Power Mode";
+"battery.state.lowPowerMode.short" = "Low";
 "battery.state.connectedToPower" = "Connected to power";
 "battery.state.onBattery" = "On battery";
 "battery.action.openSettings" = "Battery Settings…";

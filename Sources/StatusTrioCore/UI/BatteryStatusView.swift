@@ -20,6 +20,11 @@ struct BatteryStatusView: View {
     var isConnectedToPower: Bool = true
 
     private var hasDetails: Bool { state.intent == .batteryDetails }
+    /// Low Power Mode colors the battery glyph as caution; the compact runtime
+    /// subtitle uses that same color instead of the usual secondary text.
+    private var subtitleColor: Color {
+        state.tint == .caution ? state.tint.color(caution: cautionColor) : .secondary
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -50,7 +55,8 @@ struct BatteryStatusView: View {
                             BatterySummaryLabel(
                                 controller: highPowerMode,
                                 title: state.title,
-                                subtitle: state.subtitle
+                                subtitle: state.subtitle,
+                                subtitleColor: subtitleColor
                             )
                         } else {
                             VStack(alignment: .leading, spacing: 2) {
@@ -59,7 +65,7 @@ struct BatteryStatusView: View {
                                     .monospacedDigit()
                                 Text(state.subtitle)
                                     .panelText(.note)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(subtitleColor)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -130,19 +136,21 @@ private struct BatterySummaryLabel: View {
     @ObservedObject var controller: HighPowerModeController
     let title: String
     let subtitle: String
+    let subtitleColor: Color
 
     var body: some View {
+        let showsHighPowerMode = controller.isHighPowerMode
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .panelText(.name)
                 .monospacedDigit()
             Text(
-                controller.isHighPowerMode
+                showsHighPowerMode
                     ? localization.string(.highPowerModeToggle)
                     : subtitle
             )
             .panelText(.note)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(showsHighPowerMode ? Color.secondary : subtitleColor)
             .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -302,10 +310,25 @@ private struct PairedBatteryLabel: View {
         let connected = localization.string(.batteryStateConnectedToPower)
         let short = localization.resolvedLanguage == .simplifiedChinese ? "已接电源" : "Plugged in"
         let subtitle = state.subtitle == connected ? short : state.subtitle
+        let subtitleColor = state.tint == .caution
+            ? state.tint.color(caution: caution)
+            : Color.secondary
         if let controller {
-            PairedPowerState(controller: controller, state: state, subtitle: subtitle, caution: caution)
+            PairedPowerState(
+                controller: controller,
+                state: state,
+                subtitle: subtitle,
+                caution: caution,
+                subtitleColor: subtitleColor
+            )
         } else {
-            PairedSectionLabel(state: state, subtitle: subtitle, chevron: state.intent == .batteryDetails, caution: caution)
+            PairedSectionLabel(
+                state: state,
+                subtitle: subtitle,
+                chevron: state.intent == .batteryDetails,
+                caution: caution,
+                subtitleColor: subtitleColor
+            )
         }
     }
 }
@@ -316,10 +339,13 @@ private struct PairedPowerState: View {
     let state: PanelSummaryState
     let subtitle: String
     let caution: Color
+    let subtitleColor: Color
 
     var body: some View {
+        let showsHighPowerMode = controller.isHighPowerMode
         PairedSectionLabel(state: state,
-            subtitle: controller.isHighPowerMode ? localization.string(.highPowerModeToggle) : subtitle,
-            chevron: state.intent == .batteryDetails, caution: caution)
+            subtitle: showsHighPowerMode ? localization.string(.highPowerModeToggle) : subtitle,
+            chevron: state.intent == .batteryDetails, caution: caution,
+            subtitleColor: showsHighPowerMode ? Color.secondary : subtitleColor)
     }
 }

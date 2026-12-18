@@ -45,6 +45,7 @@ struct PairedSectionLabel: View {
     let subtitle: String
     let chevron: Bool
     let caution: Color
+    var subtitleColor: Color = .secondary
 
     var body: some View {
         HStack(spacing: 4) {
@@ -57,7 +58,7 @@ struct PairedSectionLabel: View {
                     .monospacedDigit()
                     .minimumScaleFactor(state.intent == .batteryDetails ? 0.75 : 1)
                 if !subtitle.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Text(subtitle).panelText(.note).foregroundStyle(.secondary)
+                    Text(subtitle).panelText(.note).foregroundStyle(subtitleColor)
                         .minimumScaleFactor(0.8)
                 }
             }

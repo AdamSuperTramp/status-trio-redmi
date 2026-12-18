@@ -1455,6 +1455,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case batteryTimeToChargeLimitHours = "battery.timeToChargeLimit.hours"
     case batteryTimeToChargeLimitHoursMinutes = "battery.timeToChargeLimit.hoursMinutes"
     case batteryStateLowPowerMode = "battery.state.lowPowerMode"
+    case batteryStateLowPowerModeShort = "battery.state.lowPowerMode.short"
     case batteryStateConnectedToPower = "battery.state.connectedToPower"
     case batteryStateOnBattery = "battery.state.onBattery"
     case batteryDetailsTitle = "battery.details.title"

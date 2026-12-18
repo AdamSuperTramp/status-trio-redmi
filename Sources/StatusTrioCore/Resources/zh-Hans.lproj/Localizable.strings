@@ -343,6 +343,7 @@
 "battery.timeToChargeLimit.hours" = "预计 %d 小时充到 %d%%";
 "battery.timeToChargeLimit.hoursMinutes" = "预计 %d 小时 %d 分钟充到 %d%%";
 "battery.state.lowPowerMode" = "低电量模式";
+"battery.state.lowPowerMode.short" = "低";
 "battery.state.connectedToPower" = "已连接电源";
 "battery.state.onBattery" = "电池供电";
 "battery.action.openSettings" = "电池设置…";
