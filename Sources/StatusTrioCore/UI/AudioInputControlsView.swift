@@ -297,6 +297,12 @@ struct AudioInputControlsView: View {
                                     )
                             }
                             .frame(width: 24, height: 24)
+                            .opacity(
+                                PanelDeviceBadgeDimming.applies(
+                                    pathClosed: state.dimsDeviceBadges, rowEnabled: row.enabled
+                                )
+                                    ? PanelDeviceBadgeDimming.opacity : 1
+                            )
                             .accessibilityHidden(true)
 
                             Text(row.displayName)
@@ -315,6 +321,9 @@ struct AudioInputControlsView: View {
                     .disabled(!row.enabled)
                     .help(row.helpText)
                     .accessibilityLabel(row.accessibilityLabel)
+                    .accessibilityValue(
+                        state.dimsDeviceBadges ? localization.string(.volumeMuted) : ""
+                    )
                     .accessibilityHint(row.selected ? "" : row.helpText)
                 }
 

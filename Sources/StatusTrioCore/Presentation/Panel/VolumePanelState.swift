@@ -110,6 +110,10 @@ struct VolumePanelState: Equatable, Sendable {
         scalar != nil || outputIdentity != nil
     }
 
+    /// Muted is the one state that dims the device badges below the volume
+    /// row. Unknown/busy states never use this closure treatment.
+    var dimsDeviceBadges: Bool { muted }
+
     var hasHiddenRows: Bool {
         OutputDeviceListPresentation.canToggleExpansion(for: rows, limit: visibleLimit)
     }

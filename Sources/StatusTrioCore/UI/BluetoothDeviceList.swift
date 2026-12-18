@@ -46,6 +46,9 @@ struct BluetoothDeviceList: View {
     /// line while their level is being read.
     var batteryPlaceholderAddresses: Set<String> = []
     var connectedBadgeStyle: PanelAudioRoleColorStyle? = nil
+    /// The radio is off: these are the last-known rows, so their identity
+    /// badges dim and the rows stop offering connect/disconnect actions.
+    var isDimmed = false
 
     @State private var actionOrder = BluetoothActionOrder()
     @State private var isExpanded = false
@@ -299,7 +302,8 @@ struct BluetoothDeviceList: View {
                     },
                     onRequestDisconnect: { onRequestDisconnect(device) },
                     onCancelDisconnect: onCancelDisconnect,
-                    connectedBadgeStyle: connectedBadgeStyle
+                    connectedBadgeStyle: connectedBadgeStyle,
+                    isDimmed: isDimmed
                 )
                 .background {
                     if device.isReadOverTheAir {

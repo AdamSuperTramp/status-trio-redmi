@@ -452,7 +452,7 @@ final class BluetoothDemandLifecycleTests: XCTestCase {
         fixture.store.stop()
     }
 
-    func testPoweringOffClearsCachedDevicesSoNoStaleDeviceRowsShow() async {
+    func testPoweringOffKeepsCachedDevicesForTheDimmedLastKnownRows() async {
         let fixture = makeFixture(authorization: .allowed)
         fixture.settings.setPopupSection(.bluetooth, enabled: true)
         fixture.store.bindBluetoothSettings(fixture.settings)
@@ -470,20 +470,20 @@ final class BluetoothDemandLifecycleTests: XCTestCase {
         await waitUntil { fixture.store.bluetoothDevices.devices.count == 1 }
         XCTAssertEqual(fixture.store.bluetoothDevices.cachedDevices, [device])
 
-        // Now power the radio off. Monitoring is suspended with no read coming
-        // to overwrite the cache, so the stale cached rows — with their
-        // connected marker — must be dropped, not left for the next open.
+        // Now power the radio off. The last-known list stays in memory so the
+        // panel can keep drawing it, dimmed and read-only, under the off row.
         await fixture.store.setBluetoothPower(false)
 
-        XCTAssertTrue(
-            fixture.store.bluetoothDevices.cachedDevices.isEmpty,
-            "powering off must clear the cached device rows that would otherwise render as live"
+        XCTAssertEqual(
+            fixture.store.bluetoothDevices.cachedDevices,
+            [device],
+            "powering off must keep the last-known device rows for the dimmed snapshot"
         )
         XCTAssertEqual(fixture.store.bluetoothPower.power, .off)
         fixture.store.stop()
     }
 
-    func testPoweringBackOnDoesNotRestoreTheClearedCache() async {
+    func testPoweringBackOnKeepsTheLastKnownRowsUntilAFreshReadReplacesThem() async {
         let fixture = makeFixture(authorization: .allowed)
         fixture.settings.setPopupSection(.bluetooth, enabled: true)
         fixture.store.bindBluetoothSettings(fixture.settings)
@@ -502,15 +502,15 @@ final class BluetoothDemandLifecycleTests: XCTestCase {
         XCTAssertEqual(fixture.store.bluetoothDevices.cachedDevices, [device])
 
         await fixture.store.setBluetoothPower(false)
-        XCTAssertTrue(fixture.store.bluetoothDevices.cachedDevices.isEmpty)
+        XCTAssertEqual(fixture.store.bluetoothDevices.cachedDevices, [device])
 
-        // Re-enabling must not surface the cleared cache on the instant reopen:
-        // a fresh read has to repopulate the list, not the stale rows from
-        // before the power-off.
+        // Re-enabling keeps the same last-known rows as the new read begins;
+        // the fresh result replaces them rather than the list going blank.
         await fixture.store.setBluetoothPower(true)
-        XCTAssertTrue(
-            fixture.store.bluetoothDevices.cachedDevices.isEmpty,
-            "re-opening after power off must not draw the pre-power-off cache"
+        XCTAssertEqual(
+            fixture.store.bluetoothDevices.cachedDevices,
+            [device],
+            "the last-known rows stay until a fresh read lands"
         )
         fixture.store.stop()
     }

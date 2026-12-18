@@ -61,6 +61,10 @@ struct AudioInputPanelState: Equatable, Sendable {
         scalar != nil || selectedDeviceIdentity != nil
     }
 
+    /// Only a full mute dims the input device badges. Partial mute has no
+    /// per-device truth and keeps its existing minus-badge on the control row.
+    var dimsDeviceBadges: Bool { muteState == .muted }
+
     var hasHiddenRows: Bool {
         OutputDeviceListPresentation.canToggleExpansion(for: rows, limit: visibleLimit)
     }

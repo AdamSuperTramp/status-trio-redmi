@@ -7,6 +7,21 @@ struct PanelAudioRoleColorStyle {
     static let accent = Self(fill: .accentColor, foreground: .white)
 }
 
+/// The visual shared by every device-identity badge while its whole path is
+/// switched off (output muted, input muted, or Bluetooth radio off).
+enum PanelDeviceBadgeDimming {
+    /// Dimmed, not disabled: the row keeps its hit target and the fill keeps
+    /// its role hue, so the currently selected device stays distinguishable
+    /// from an unselected one.
+    static let opacity: Double = 0.45
+
+    /// Dim for the closed path only. A busy/unavailable row already gets the
+    /// disabled appearance; the two states must not be conflated or stacked.
+    static func applies(pathClosed: Bool, rowEnabled: Bool) -> Bool {
+        pathClosed && rowEnabled
+    }
+}
+
 struct PanelAudioRoleResolvedColors {
     let bluetooth: PanelAudioRoleColorStyle
     let output: PanelAudioRoleColorStyle

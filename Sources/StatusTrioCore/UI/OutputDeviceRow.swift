@@ -8,6 +8,9 @@ struct OutputDeviceRow: View {
     let onSelectListeningMode: (BluetoothListeningMode) -> Void
     var controlsFactory: ((PanelAudioDeviceRow) -> AirPodsSystemControlsModel)? = nil
     var selectionStyle: PanelAudioRoleColorStyle = .accent
+    /// The current output is muted. Dim only the identity badge: the row stays
+    /// selectable and the selected role hue must survive the dimming.
+    var isMuted: Bool = false
 
     @Environment(\.airPodsConversationCache) private var conversationCache
     @Environment(\.statusPanelVisibility) private var panelVisibility
@@ -364,6 +367,11 @@ struct OutputDeviceRow: View {
                         )
                 }
                 .frame(width: 24, height: 24)
+                .opacity(
+                    PanelDeviceBadgeDimming.applies(
+                        pathClosed: isMuted, rowEnabled: state.enabled
+                    ) ? PanelDeviceBadgeDimming.opacity : 1
+                )
 
                 Text(state.displayName)
                     .panelText(.name)
@@ -388,7 +396,21 @@ struct OutputDeviceRow: View {
         .disabled(!state.enabled)
         .help(state.helpText)
         .accessibilityLabel(state.accessibilityLabel)
-        .accessibilityValue(state.selected ? localization.string(.volumeOutputCurrent) : "")
+        .accessibilityValue(rowAccessibilityValue)
+    }
+
+    /// The dimmed badge is still the current output when muted. Keep that
+    /// identity in the accessibility value rather than letting the closure
+    /// state erase it.
+    private var rowAccessibilityValue: String {
+        var parts: [String] = []
+        if state.selected {
+            parts.append(localization.string(.volumeOutputCurrent))
+        }
+        if isMuted {
+            parts.append(localization.string(.volumeMuted))
+        }
+        return parts.joined(separator: ", ")
     }
 
     private static let modeLeadingInset: CGFloat =

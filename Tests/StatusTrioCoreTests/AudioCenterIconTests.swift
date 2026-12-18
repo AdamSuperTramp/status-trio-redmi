@@ -98,17 +98,52 @@ final class AudioCenterIconTests: XCTestCase {
         XCTAssertEqual(manual.color, auto.color)
     }
 
-    func testOnlyDefaultOutputControlsCenterEvenWhenMuted() {
+    func testMutedOutputUsesItsOwnCentreInsteadOfTheDeviceGlyph() {
         let icons = AudioCenterIcons()
         let volume = VolumeStatus(scalar: nil, isMuted: true, deviceName: monitor.name,
                                   currentDevice: monitor, outputDevices: [clip, monitor])
         let orange = AudioCenterStyle(glyph: .display, rgb: 0xFF9F0A)
         XCTAssertEqual(icons.style(for: monitor), orange)
         guard case let .symbol(symbol) = icons.state(for: volume, scale: 1.4) else { return XCTFail() }
-        XCTAssertEqual(symbol.color, orange.color)
+        XCTAssertEqual(symbol.color, .primary)
         XCTAssertEqual(symbol.scale, 1.4)
-        XCTAssertEqual(symbol.source, .symbol(name: "display", variableValue: nil, fallback: "speaker.wave.2.fill"))
+        XCTAssertEqual(symbol.source, AudioCenterGlyph.mute.source)
         XCTAssertEqual(icons.style(for: clip), .init(glyph: .earClip, rgb: 0x0A84FF))
+    }
+
+    func testMutedCentreUsesItsOwnGlyphColorAndSize() {
+        var icons = AudioCenterIcons()
+        icons.mute = AudioCenterStyle(glyph: .headphones, rgb: 0x123456, scale: 2.2)
+        let volume = VolumeStatus(scalar: 0.4, isMuted: true, deviceName: monitor.name,
+                                  currentDevice: monitor, outputDevices: [monitor])
+        guard case let .symbol(symbol) = icons.state(for: volume, scale: 0.8) else { return XCTFail() }
+        XCTAssertEqual(symbol.source, AudioCenterGlyph.headphones.source)
+        XCTAssertEqual(symbol.color, IconColorRole.custom(IconRGBA(
+            red: 0x12 / 255.0, green: 0x34 / 255.0, blue: 0x56 / 255.0, alpha: 1
+        )))
+        XCTAssertEqual(symbol.scale, 2.2)
+
+        let unmuted = VolumeStatus(scalar: 0.4, isMuted: false, deviceName: monitor.name,
+                                   currentDevice: monitor, outputDevices: [monitor])
+        guard case let .symbol(restored) = icons.state(for: unmuted, scale: 0.8) else { return XCTFail() }
+        XCTAssertEqual(restored.source, .symbol(name: "display", variableValue: nil,
+                                                fallback: "speaker.wave.2.fill"))
+    }
+
+    func testMuteStyleDefaultsWhenDecodingValuesSavedBeforeItExisted() throws {
+        let legacy = Data(#"{"devices":{},"other":{"glyph":"automatic"}}"#.utf8)
+        var decoded = try JSONDecoder().decode(AudioCenterIcons.self, from: legacy)
+        XCTAssertEqual(decoded.mute, AudioCenterStyle(glyph: .mute))
+        XCTAssertEqual(decoded.mute.glyph, .mute)
+
+        // The new field is persisted with the rest of the local audio-centre
+        // styles, while an untouched default still equals the reset value.
+        decoded.mute.scale = 1.8
+        let roundTrip = try JSONDecoder().decode(
+            AudioCenterIcons.self, from: JSONEncoder().encode(decoded)
+        )
+        XCTAssertEqual(roundTrip.mute.scale, 1.8)
+        XCTAssertNotEqual(decoded, AudioCenterIcons())
     }
 
     func testDeviceOverrideSurvivesReconnectAndStaysLocal() throws {

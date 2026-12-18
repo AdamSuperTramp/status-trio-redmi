@@ -59,14 +59,11 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         }
     }
 
-    func testPowerPrecedesRefreshAndSettings() {
+    func testTrailingActionsDoNotRepeatTheLeadingPowerToggle() {
         XCTAssertEqual(
-            BluetoothSummaryActionLayout.trailingActions(
-                showsPowerControl: true,
-                showsPowerButton: true
-            ),
-            [.radioPower, .refresh, .settings],
-            "power must lead the trailing action cluster, followed by refresh and Settings"
+            BluetoothSummaryAction.allCases,
+            [.refresh, .settings],
+            "the Bluetooth glyph at the leading edge owns radio power; the trailing cluster keeps only refresh and Settings"
         )
     }
 
@@ -86,8 +83,8 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
 
         let probe = try XCTUnwrap(SummaryActionAlignmentProbe(hosting))
         let actions = probe.trailingGlyphRects(count: 3, minimumX: 200)
-        XCTAssertEqual(actions.count, 3, "power, refresh, and Settings glyphs must render")
-        guard actions.count == 3 else { return }
+        XCTAssertEqual(actions.count, 2, "refresh and Settings glyphs must render")
+        guard actions.count == 2 else { return }
 
         // Without a pinned device the available summary shows only its icon.
         let contentCenter = try XCTUnwrap(
@@ -95,7 +92,7 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
             "the Bluetooth icon must render"
         )
 
-        for (index, name) in ["power", "refresh", "settings"].enumerated() {
+        for (index, name) in ["refresh", "settings"].enumerated() {
             let center = try XCTUnwrap(probe.glyphCenterY(in: actions[index]))
             XCTAssertEqual(
                 center,
@@ -104,24 +101,6 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
                 "\(name) center \(center) must match the row content center \(contentCenter)"
             )
         }
-    }
-
-    func testPowerToggleIsHiddenWhenItsSettingIsOff() {
-        XCTAssertEqual(
-            BluetoothSummaryActionLayout.trailingActions(
-                showsPowerControl: false,
-                showsPowerButton: true
-            ),
-            [.refresh, .settings]
-        )
-        XCTAssertEqual(
-            BluetoothSummaryActionLayout.trailingActions(
-                showsPowerControl: true,
-                showsPowerButton: false
-            ),
-            [.refresh, .settings],
-            "an unavailable private symbol hides only the power button"
-        )
     }
 
     func testRefreshIsDisabledUnlessBluetoothCanReadDevices() {
@@ -293,13 +272,10 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         XCTAssertLessThan(withSettingOn.height, 120)
     }
 
-    /// Powering the radio off must collapse the device list to the powered-off
-    /// row even though devices are still in memory. The cache exists so a reopen
-    /// draws last-known rows instantly, but that only makes sense while the
-    /// radio is reachable: after power-off monitoring is suspended and no read
-    /// will overwrite them, so the cached connected rows (with their blue
-    /// marker) would otherwise stay on screen until the radio turns back on.
-    func testPoweringOffCollapsesTheDeviceList() async throws {
+    /// Powering the radio off keeps the last-known device list under the
+    /// powered-off summary, dimmed and read-only. It no longer collapses to a
+    /// device-less row, and no battery level is shown for the stale snapshot.
+    func testPoweringOffKeepsTheLastKnownDeviceList() async throws {
         let devices = [
             BluetoothDevice(
                 id: "AA", name: "AirPods Pro",
@@ -344,14 +320,11 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
             named: "bluetooth-radio-on-nolist"
         )
 
-        // The radio-off row collapses to the same single-line powered-off row
-        // as hiding the list entirely: the in-memory connected devices must not
-        // keep rendering a device list while the radio shows powered off.
-        XCTAssertEqual(radioOff.height, noListRadioOn.height, accuracy: 1.5)
-        XCTAssertLessThan(
-            radioOff.height, withListRadioOn.height,
-            "powering off must collapse the device list, not render cached connected devices"
+        XCTAssertGreaterThan(
+            radioOff.height, noListRadioOn.height,
+            "powering off must keep a dimmed last-known device list instead of collapsing it away"
         )
+        XCTAssertEqual(radioOff.height, withListRadioOn.height, accuracy: 1.5)
     }
 
     func testAppleMasterDoesNotPromoteNearbyBLEReadingsToOwnedRows() async throws {
@@ -722,18 +695,13 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         let bluetoothActions = bluetooth.trailingGlyphRects(count: 3, minimumX: 248)
         let wifi = try renderWiFiRow()
         let wifiActions = wifi.trailingGlyphRects(count: 3, minimumX: 248)
-        XCTAssertEqual(bluetoothActions.count, 2)
+        XCTAssertEqual(bluetoothActions.count, 1, "only the inline details chevron remains at the trailing edge")
         XCTAssertEqual(wifiActions.count, 2)
-        guard bluetoothActions.count == 2, wifiActions.count == 2 else { return }
-        let names = ["chevron", "power"]
-        let bluetoothColumns = Array(bluetoothActions.reversed())
-        let wifiColumns = Array(wifiActions.reversed())
-        for index in 0..<2 {
-            XCTAssertEqual(
-                bluetoothColumns[index].midX, wifiColumns[index].midX, accuracy: 0.5,
-                "the \(names[index]) must sit in the same column on the Wi-Fi and Bluetooth rows"
-            )
-        }
+        guard bluetoothActions.count == 1, wifiActions.count == 2 else { return }
+        XCTAssertEqual(
+            bluetoothActions[0].midX, wifiActions[1].midX, accuracy: 0.5,
+            "the inline Bluetooth chevron must sit in the same column as the Wi-Fi row's chevron"
+        )
     }
 
     private func renderWiFiRow() throws -> SummaryActionAlignmentProbe {

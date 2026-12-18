@@ -841,6 +841,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case audioCenterEarbuds = "settings.appIcon.middleIcon.audioEarbuds"
     case audioCenterFlip = "settings.appIcon.middleIcon.audioFlip"
     case audioCenterClip = "settings.appIcon.middleIcon.audioClip"
+    case audioCenterMute = "settings.appIcon.middleIcon.audioMute"
+    case audioCenterMuteTitle = "settings.appIcon.middleIcon.audioMuteTitle"
     case settingsMiddleIconBluetooth = "settings.appIcon.middleIcon.bluetooth"
     case settingsMiddleIconInputSource = "settings.appIcon.middleIcon.inputSource"
     case settingsMiddleIconBatteryPercentage = "settings.appIcon.middleIcon.batteryPercentage"

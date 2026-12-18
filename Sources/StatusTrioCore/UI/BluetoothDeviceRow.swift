@@ -54,6 +54,9 @@ struct BluetoothDeviceRow: View {
     /// Nil keeps the existing connection-state green used outside the main
     /// status panel (for example the Bluetooth details page).
     var connectedBadgeStyle: PanelAudioRoleColorStyle? = nil
+    /// The radio is off and this is a last-known row. Only the identity badge
+    /// dims, preserving its role hue; the row stops being an action button.
+    var isDimmed = false
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             deviceRow
@@ -72,7 +75,10 @@ struct BluetoothDeviceRow: View {
     @ViewBuilder
     private var deviceRow: some View {
         let visualActionState = !isActionInFlight || visibleWorkingState == actionState ? actionState : nil
-        let status = BluetoothDeviceActionPolicy.status(for: device, actionState: visualActionState)
+        let status = BluetoothDeviceActionPolicy.status(
+            for: device,
+            actionState: isDimmed ? nil : visualActionState
+        )
         if isConfirmingDisconnect {
             HStack(spacing: BluetoothPanelMetrics.iconTextSpacing) {
                 badge
@@ -94,7 +100,7 @@ struct BluetoothDeviceRow: View {
                     .lineLimit(1)
             }
             .accessibilityElement(children: .contain)
-        } else if BluetoothDeviceActionPolicy.isActionable(device) {
+        } else if BluetoothDeviceActionPolicy.isActionable(device) && !isDimmed {
             Button(action: { handleTap() }) {
                 rowContent(status)
             }
@@ -212,7 +218,7 @@ struct BluetoothDeviceRow: View {
     /// white glyph — rather than a faint accent tint under an accent glyph, which
     /// read as low-contrast whenever the accent was dark or pale.
     private var badge: some View {
-        let highlighted = actionState?.pendingConnection ?? device.isConnected
+        let highlighted = isDimmed ? device.isConnected : (actionState?.pendingConnection ?? device.isConnected)
         let style = connectedBadgeStyle ?? PanelAudioRoleColorStyle(
             fill: WiFiConnectedMarkerPalette.resolved(dark: panelScheme == .dark).color,
             foreground: .white
@@ -233,6 +239,7 @@ struct BluetoothDeviceRow: View {
             width: BluetoothPanelMetrics.iconColumnWidth,
             height: BluetoothPanelMetrics.iconColumnWidth
         )
+        .opacity(isDimmed ? PanelDeviceBadgeDimming.opacity : 1)
         .accessibilityHidden(true)
     }
 

@@ -158,6 +158,7 @@ font only where a changing number would otherwise shift layout.
 | Hover | Only where interaction is otherwise invisible; do not animate content rows |
 | Selected | Accent fill at `activeSelectionOpacity` (0.18) in the key window; sidebar rows use their existing ring/fill |
 | Disabled | System `.disabled`; keep contrast, do not gray out explanatory text that is still needed |
+| Closed path | Dim the device-identity badge (`PanelDeviceBadgeDimming`, 45%) while keeping its role-colour hue: a muted output/input or radio-off Bluetooth still shows which device is current/connected. Rows stay clickable; only the last-known Bluetooth snapshot is read-only. Never use this for unknown/busy/disabled. |
 | Focus | System focus ring; do not draw a custom one on top of AppKit/SwiftUI controls |
 | Warning / error | Text plus symbol or color already used by the feature; never color alone |
 

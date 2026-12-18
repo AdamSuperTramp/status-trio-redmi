@@ -318,8 +318,10 @@ final class BluetoothDeviceController: ObservableObject {
     @Published private(set) var devices: [BluetoothDevice] = []
     /// The last successfully read devices, kept only in memory for this process.
     /// The panel draws these rows instantly while the fresh read is in flight,
-    /// so reopening does not wait on the OS. Bounded and never written to disk:
-    /// device names and addresses stay out of `UserDefaults`.
+    /// so reopening does not wait on the OS. With the radio off the same list
+    /// is the dimmed, read-only "last known" snapshot until a fresh read can
+    /// replace it. Bounded and never written to disk: device names and addresses
+    /// stay out of `UserDefaults`.
     private(set) var cachedDevices: [BluetoothDevice] = []
     private static let cachedDeviceLimit = 24
     /// Whether a device read has completed since the controller last released
@@ -891,25 +893,6 @@ final class BluetoothDeviceController: ObservableObject {
         nearbyRowExpiryTask = nil
         nearbyRowExpiryGeneration &+= 1
         availability = .idle
-    }
-
-    /// Clears the cached device rows the panel would otherwise draw while a
-    /// fresh read is in flight.
-    ///
-    /// The cache exists so reopening the panel shows last-known names instantly
-    /// instead of waiting on the OS read. That tradeoff only makes sense while
-    /// Bluetooth is reachable: once the radio is switched off the monitoring is
-    /// suspended with no read coming to overwrite the cache, so the cached
-    /// rows — with their stale connected markers — would keep rendering until
-    /// the radio turns back on. This drops them on the power-off path while
-    /// leaving the ordinary panel-close/reopen cache alone (that path still
-    /// goes through `releaseTransientState`, which keeps `cachedDevices`).
-    func clearCachedDevicesForPowerOff() {
-        cachedDevices = []
-        connectionUpdates.removeAll()
-        devices = []
-        hasLoadedDevices = false
-        clearDeviceActions()
     }
 
     func refresh(isSafetyNet: Bool = false) {

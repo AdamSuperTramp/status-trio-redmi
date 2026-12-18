@@ -3,20 +3,7 @@ import SwiftUI
 
 enum BluetoothSummaryAction: CaseIterable, Equatable {
     case refresh
-    case radioPower
     case settings
-}
-
-enum BluetoothSummaryActionLayout {
-    static func trailingActions(
-        showsPowerControl: Bool,
-        showsPowerButton: Bool
-    ) -> [BluetoothSummaryAction] {
-        if showsPowerControl && showsPowerButton {
-            return [.radioPower, .refresh, .settings]
-        }
-        return [.refresh, .settings]
-    }
 }
 
 enum BluetoothSummaryActionAvailability {
@@ -128,7 +115,10 @@ struct BluetoothStatusView: View {
     }
 
     private var displayedDevices: [BluetoothDevice] {
-        guard !isRadioOff else { return [] }
+        // With the radio off the in-memory cache is the last list we actually
+        // read. It stays on screen, dimmed and read-only, so the devices are
+        // still recognisable without being mistaken for live connections.
+        if isRadioOff { return controller.cachedDevices }
         return isShowingCachedDevices ? controller.cachedDevices : controller.devices
     }
 
@@ -144,6 +134,7 @@ struct BluetoothStatusView: View {
     /// until the first real battery read lands, so the row never collapses to a
     /// single line and grows back when the level arrives.
     private var batteryPlaceholderAddresses: Set<String> {
+        guard !isRadioOff else { return [] }
         guard showsBatteryLevels else { return [] }
         guard isShowingCachedDevices || !controller.hasCompletedBatteryRead else { return [] }
         return Set(
@@ -281,16 +272,19 @@ struct BluetoothStatusView: View {
                     failure: radioPower.failure,
                     localization: localization
                 )
+                let showsPowerToggle = resolvesRadioPowerControl && powerPresentation.showsToggle
                 let inlineArrow = onOpenDetails != nil && summaryPresentation.rowAction == nil
-                    && !(resolvesRadioPowerControl && powerPresentation.showsToggle)
-                titleBlock(inlineArrow: inlineArrow)
-                ForEach(
-                    BluetoothSummaryActionLayout.trailingActions(
-                        showsPowerControl: resolvesRadioPowerControl,
-                        showsPowerButton: powerPresentation.showsToggle
-                    ),
-                    id: \.self
-                ) { action in
+                HStack(alignment: .center, spacing: BluetoothPanelMetrics.iconTextSpacing) {
+                    if showsPowerToggle {
+                        radioPowerToggle(presentation: powerPresentation)
+                    } else {
+                        BluetoothIcon(size: BluetoothPanelMetrics.iconColumnWidth)
+                            .foregroundStyle(titleIconColor)
+                            .accessibilityHidden(true)
+                    }
+                    titleBlock(inlineArrow: inlineArrow)
+                }
+                ForEach(BluetoothSummaryAction.allCases, id: \.self) { action in
                     switch action {
                     case .refresh:
                         if let onOpenDetails {
@@ -306,15 +300,16 @@ struct BluetoothStatusView: View {
                         } else {
                             refreshButton
                         }
-                    case .radioPower:
-                        radioPowerToggle(presentation: powerPresentation)
                     case .settings:
                         if onOpenDetails == nil { settingsButton }
                     }
                 }
             }
 
-            if listOptions.showsList && ((effectiveAvailability == .available && hasQuickDevices) || !appleRows.isEmpty || !nearbyRows.isEmpty || showsBluetoothSkeleton) {
+            if listOptions.showsList && (
+                ((effectiveAvailability == .available || isRadioOff) && hasQuickDevices)
+                    || !appleRows.isEmpty || !nearbyRows.isEmpty || showsBluetoothSkeleton
+            ) {
                 if showsBluetoothSkeleton, let bluetoothPlaceholder {
                     VStack(spacing: 2) {
                         PanelListSkeleton(
@@ -364,7 +359,8 @@ struct BluetoothStatusView: View {
                         layoutSnapshots: layoutSnapshots,
                         recordsLayoutSnapshot: controller.hasLoadedDevices,
                         batteryPlaceholderAddresses: batteryPlaceholderAddresses,
-                        connectedBadgeStyle: connectedBadgeStyle
+                        connectedBadgeStyle: connectedBadgeStyle,
+                        isDimmed: isRadioOff
                     )
 
                     if controller.batteryLevelsReadFailed {
@@ -481,7 +477,8 @@ struct BluetoothStatusView: View {
                 onSetRadioPower(enabled)
             }
         } label: {
-            PanelActionGlyph(systemName: presentation.symbolName, size: PanelSummaryActionMetrics.actionSlot)
+            BluetoothIcon(size: BluetoothPanelMetrics.iconColumnWidth)
+                .foregroundStyle(powerIconColor(for: presentation.iconState))
         }
         .panelGlyphFeedback()
         .foregroundStyle(powerIconColor(for: presentation.iconState))
@@ -530,8 +527,6 @@ struct BluetoothStatusView: View {
 
     private var titleContent: some View {
         HStack(spacing: BluetoothPanelMetrics.iconTextSpacing) {
-            BluetoothIcon(size: BluetoothPanelMetrics.iconColumnWidth)
-                .foregroundStyle(titleIconColor)
             if let pinnedText, isRadioOff {
                 Text(pinnedText).panelText(.note).foregroundStyle(.secondary).lineLimit(1)
             } else if summaryPresentation.rowAction != nil || isRadioOff || effectiveAvailability == .failed
@@ -650,7 +645,9 @@ struct BluetoothStatusView: View {
     /// policy: the controller keeps the last reading in memory so a reopen does
     /// not wait on a read, and switching it off empties the rows here.
     private var rowBatteryLevels: [String: BluetoothBatteryLevel] {
-        guard showsBatteryLevels else { return [:] }
+        // With the radio off these are the last-known rows: their levels would
+        // be stale, so the dimmed snapshot lists names and badges only.
+        guard showsBatteryLevels, !isRadioOff else { return [:] }
         return controller.displayableBatteryLevels.merging(
             appleProjection.batteryLevels,
             uniquingKeysWith: { _, apple in apple }

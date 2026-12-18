@@ -145,7 +145,8 @@ struct VolumeControlsView: View {
                     onSelect: { actions.selectOutput($0) },
                     onSelectListeningMode: { actions.setListeningMode(address: $0, mode: $1) },
                     skeleton: state.deviceListPlaceholder,
-                    selectionStyle: selectionStyle
+                    selectionStyle: selectionStyle,
+                    isMuted: state.dimsDeviceBadges
                 )
             }
         }

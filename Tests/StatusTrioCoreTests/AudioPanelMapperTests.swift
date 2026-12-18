@@ -599,6 +599,49 @@ final class AudioPanelMapperTests: XCTestCase {
         )
     }
 
+    func testOnlyTheClosedPathDimsDeviceBadges() {
+        let localization = makeLocalization(.english)
+        let device = AudioOutputDevice(
+            id: 10, name: "Speakers", uid: "speakers", isCurrent: true,
+            volume: 0.5, transport: .builtIn
+        )
+        let mutedVolume = VolumeStatus(
+            scalar: 0.5, isMuted: true, deviceName: device.name,
+            currentDevice: device, outputDevices: [device]
+        )
+        let liveVolume = VolumeStatus(
+            scalar: 0.5, isMuted: false, deviceName: device.name,
+            currentDevice: device, outputDevices: [device]
+        )
+        XCTAssertTrue(AudioPanelMapper.volume(
+            mutedVolume, controllerAvailable: true, localization: localization
+        ).dimsDeviceBadges)
+        XCTAssertFalse(AudioPanelMapper.volume(
+            liveVolume, controllerAvailable: true, localization: localization
+        ).dimsDeviceBadges)
+
+        let input = AudioInputDevice(id: 11, uid: "mic", name: "Studio Mic")
+        func inputState(_ mute: AudioInputMuteState?) -> AudioInputPanelState {
+            AudioPanelMapper.input(
+                makeInputStatus(devices: [input], defaultDeviceID: input.id, muteState: mute),
+                localization: localization
+            )
+        }
+        XCTAssertTrue(inputState(.muted).dimsDeviceBadges)
+        XCTAssertFalse(inputState(.partial).dimsDeviceBadges)
+        XCTAssertFalse(inputState(.unmuted).dimsDeviceBadges)
+        XCTAssertFalse(inputState(nil).dimsDeviceBadges)
+
+        XCTAssertTrue(PanelDeviceBadgeDimming.applies(pathClosed: true, rowEnabled: true))
+        XCTAssertFalse(PanelDeviceBadgeDimming.applies(pathClosed: false, rowEnabled: true))
+        XCTAssertFalse(
+            PanelDeviceBadgeDimming.applies(pathClosed: true, rowEnabled: false),
+            "a disabled row already has its own appearance; the closure dim must not stack on it"
+        )
+        XCTAssertGreaterThan(PanelDeviceBadgeDimming.opacity, 0)
+        XCTAssertLessThan(PanelDeviceBadgeDimming.opacity, 1)
+    }
+
     private func makeLocalization(_ language: AppLanguage) -> Localization {
         let suiteName = "AudioPanelMapperTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

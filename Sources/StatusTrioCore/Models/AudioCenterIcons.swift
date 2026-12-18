@@ -1,7 +1,7 @@
 import Foundation
 
 enum AudioCenterGlyph: String, Codable, CaseIterable, Sendable {
-    case automatic, laptop, display, speaker, flip6, headphones, earbuds, earClip
+    case automatic, laptop, display, speaker, mute, flip6, headphones, earbuds, earClip
 
     static func automaticArtwork(for name: String) -> AudioCenterGlyph? {
         if BluetoothDevice.matchesFreeClip2(name) { return .earClip }
@@ -25,6 +25,7 @@ enum AudioCenterGlyph: String, Codable, CaseIterable, Sendable {
         case .laptop: "laptopcomputer"
         case .display: "display"
         case .speaker: "speaker.wave.2.fill"
+        case .mute: "speaker.slash.fill"
         case .headphones: "headphones"
         case .earbuds: "airpods"
         case .earClip: "ear"
@@ -38,6 +39,7 @@ enum AudioCenterGlyph: String, Codable, CaseIterable, Sendable {
         case .laptop: .audioCenterLaptop
         case .display: .audioCenterDisplay
         case .speaker: .audioCenterSpeaker
+        case .mute: .audioCenterMute
         case .headphones: .audioCenterHeadphones
         case .earbuds: .audioCenterEarbuds
         case .earClip: .audioCenterClip
@@ -71,6 +73,39 @@ struct AudioCenterIcons: Codable, Hashable, Sendable {
 
     var devices: [String: Entry] = [:]
     var other = AudioCenterStyle()
+    /// The centre shown while the output is muted. Missing from older saved
+    /// values; the decoder falls back to the speaker-slash default.
+    var mute = AudioCenterStyle(glyph: .mute)
+
+    init(
+        devices: [String: Entry] = [:],
+        other: AudioCenterStyle = AudioCenterStyle(),
+        mute: AudioCenterStyle = AudioCenterStyle(glyph: .mute)
+    ) {
+        self.devices = devices
+        self.other = other
+        self.mute = mute
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case devices, other, mute
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        devices = try container.decodeIfPresent([String: Entry].self, forKey: .devices) ?? [:]
+        other = try container.decodeIfPresent(AudioCenterStyle.self, forKey: .other)
+            ?? AudioCenterStyle()
+        mute = try container.decodeIfPresent(AudioCenterStyle.self, forKey: .mute)
+            ?? AudioCenterStyle(glyph: .mute)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(devices, forKey: .devices)
+        try container.encode(other, forKey: .other)
+        try container.encode(mute, forKey: .mute)
+    }
 
     static func key(_ device: AudioOutputDevice) -> String {
         let jack = device.transport == .builtIn && device.dataSource == .headphones
@@ -102,9 +137,22 @@ struct AudioCenterIcons: Codable, Hashable, Sendable {
     }
 
     func state(for volume: VolumeStatus, scale: Double) -> CenterState {
+        if volume.isMuted {
+            return Self.mutedState(style: mute, globalScale: scale)
+        }
         let device = volume.currentDevice ?? volume.outputDevices.first(where: \.isCurrent)
         let style = device.map { self.style(for: $0) } ?? AudioCenterStyle()
         return style.audioCenterState(device: device, name: device?.name ?? "", globalScale: scale)
+    }
+
+    /// A muted centre never borrows the device's auto artwork: "automatic"
+    /// here means the default speaker-slash glyph.
+    static func mutedState(style: AudioCenterStyle, globalScale: Double) -> CenterState {
+        var resolved = style
+        if resolved.glyph == .automatic {
+            resolved.glyph = .mute
+        }
+        return resolved.audioCenterState(device: nil, name: "", globalScale: globalScale)
     }
 }
 

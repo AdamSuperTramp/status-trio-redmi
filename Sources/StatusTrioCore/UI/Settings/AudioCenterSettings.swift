@@ -78,6 +78,22 @@ struct AudioCenterSettings: View {
                 }
             }
             SettingsDivider()
+            AudioCenterRow(
+                store: store,
+                name: localization.string(.audioCenterMuteTitle),
+                subtitle: nil,
+                device: nil,
+                style: Binding(
+                    get: { store.audioCenterIcons.mute },
+                    set: { store.audioCenterIcons.mute = $0 }
+                ),
+                actionTitle: localization.string(.audioCenterReset),
+                actionIcon: "arrow.counterclockwise",
+                previewsMutedStyle: true
+            ) {
+                store.audioCenterIcons.mute = AudioCenterStyle(glyph: .mute)
+            }
+            SettingsDivider()
             AudioCenterRow(store: store, name: localization.string(.audioCenterOther), subtitle: nil, device: nil,
                            style: $store.audioCenterIcons.other,
                            actionTitle: localization.string(.audioCenterReset), actionIcon: "arrow.counterclockwise") {
@@ -103,6 +119,8 @@ private struct AudioCenterRow: View {
     @Binding var style: AudioCenterStyle
     let actionTitle: String
     let actionIcon: String
+    /// The mute row previews the muted centre instead of a device glyph.
+    var previewsMutedStyle = false
     let action: () -> Void
     @EnvironmentObject private var localization: Localization
     @State private var hex = ""
@@ -139,8 +157,14 @@ private struct AudioCenterRow: View {
             .frame(width: 190)
             .padding(SettingsMetrics.rowPaddingH)
         }
-        .preference(key: AudioSizePreviewKey.self, value: editingSize
-            ? style.audioCenterState(device: device, name: name, globalScale: store.wifiSymbolScale) : nil)
+        .preference(key: AudioSizePreviewKey.self, value: editingSize ? previewState : nil)
+    }
+
+    private var previewState: CenterState {
+        if previewsMutedStyle {
+            return AudioCenterIcons.mutedState(style: style, globalScale: store.wifiSymbolScale)
+        }
+        return style.audioCenterState(device: device, name: name, globalScale: store.wifiSymbolScale)
     }
 
     private var tint: Color {
