@@ -287,9 +287,9 @@ struct AudioInputControlsView: View {
                             .frame(width: 24, height: 24)
                             .accessibilityHidden(true)
 
-                            Text(row.name)
+                            Text(row.displayName)
                                 .panelText(.name)
-                                .help(row.name)
+                                .help(row.helpText.isEmpty ? row.displayName : row.helpText)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                                 .frame(maxWidth: .infinity, alignment: .leading)

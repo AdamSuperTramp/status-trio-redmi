@@ -369,9 +369,9 @@ struct OutputDeviceRow: View {
                 }
                 .frame(width: 24, height: 24)
 
-                Text(state.name)
+                Text(state.displayName)
                     .panelText(.name)
-                    .help(state.name)
+                    .help(state.helpText.isEmpty ? state.displayName : state.helpText)
                     .lineLimit(1)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)

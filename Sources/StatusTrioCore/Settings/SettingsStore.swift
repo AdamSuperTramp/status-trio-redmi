@@ -450,6 +450,8 @@ final class SettingsStore: ObservableObject {
     static let hiddenOutputDeviceUIDsDefaultsKey = "hiddenOutputDeviceUIDs"
     static let inputDeviceOrderDefaultsKey = "inputDeviceOrder"
     static let hiddenInputDeviceUIDsDefaultsKey = "hiddenInputDeviceUIDs"
+    static let outputDeviceAliasesDefaultsKey = "outputDeviceAliases"
+    static let inputDeviceAliasesDefaultsKey = "inputDeviceAliases"
     static let externalVolumeConfigurationsDefaultsKey = "externalVolumeConfigurations.v1"
     static let externalBrightnessConfigurationsDefaultsKey = "externalBrightnessConfigurations.v1"
     /// Display IDs the user unchecked in the new Brightness settings tab. The
@@ -2507,6 +2509,34 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// User-visible names for audio output devices, keyed by Core Audio UID.
+    /// Display-only and local to this Mac; never used for device matching.
+    @Published private(set) var outputDeviceAliases: [String: String] {
+        didSet {
+            guard !outputDeviceAliases.isEmpty,
+                  let data = try? JSONEncoder().encode(outputDeviceAliases)
+            else {
+                defaults.removeObject(forKey: Self.outputDeviceAliasesDefaultsKey)
+                return
+            }
+            defaults.set(data, forKey: Self.outputDeviceAliasesDefaultsKey)
+        }
+    }
+
+    /// Input devices keep their own aliases: one headset's input and output
+    /// have separate Core Audio UIDs and may be named independently.
+    @Published private(set) var inputDeviceAliases: [String: String] {
+        didSet {
+            guard !inputDeviceAliases.isEmpty,
+                  let data = try? JSONEncoder().encode(inputDeviceAliases)
+            else {
+                defaults.removeObject(forKey: Self.inputDeviceAliasesDefaultsKey)
+                return
+            }
+            defaults.set(data, forKey: Self.inputDeviceAliasesDefaultsKey)
+        }
+    }
+
     @Published private(set) var externalVolumeConfigurations: [String: ExternalVolumeConfiguration] {
         didSet {
             guard !externalVolumeConfigurations.isEmpty,
@@ -2956,7 +2986,8 @@ final class SettingsStore: ObservableObject {
         AudioOutputListPreferences(
             order: outputDeviceOrder,
             hiddenUIDs: hiddenOutputDeviceUIDs,
-            visibleLimit: visibleOutputDeviceLimit
+            visibleLimit: visibleOutputDeviceLimit,
+            aliasesByUID: outputDeviceAliases
         )
     }
 
@@ -2964,7 +2995,8 @@ final class SettingsStore: ObservableObject {
         AudioInputListPreferences(
             order: inputDeviceOrder,
             hiddenUIDs: hiddenInputDeviceUIDs,
-            visibleLimit: visibleInputDeviceLimit
+            visibleLimit: visibleInputDeviceLimit,
+            aliasesByUID: inputDeviceAliases
         )
     }
 
@@ -3081,6 +3113,60 @@ final class SettingsStore: ObservableObject {
         } else {
             hiddenInputDeviceUIDs.remove(uid)
         }
+    }
+
+    func outputDeviceAlias(for uid: String?) -> String? {
+        AudioDeviceAlias.alias(for: uid, in: outputDeviceAliases)
+    }
+
+    func inputDeviceAlias(for uid: String?) -> String? {
+        AudioDeviceAlias.alias(for: uid, in: inputDeviceAliases)
+    }
+
+    func outputDeviceDisplayName(for device: AudioOutputDevice, unknownName: String) -> String {
+        AudioDeviceAlias.displayName(
+            systemName: device.name,
+            uid: device.uid,
+            aliases: outputDeviceAliases,
+            unknownName: unknownName
+        )
+    }
+
+    func inputDeviceDisplayName(for device: AudioInputDevice, unknownName: String) -> String {
+        AudioDeviceAlias.displayName(
+            systemName: device.name,
+            uid: device.uid,
+            aliases: inputDeviceAliases,
+            unknownName: unknownName
+        )
+    }
+
+    /// Saves a trimmed display alias for an output UID. An empty value removes
+    /// the alias so the system device name is shown again.
+    func setOutputDeviceAlias(_ alias: String, for uid: String) {
+        let key = uid.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        var updated = outputDeviceAliases
+        if let alias = AudioDeviceAlias.normalized(alias) {
+            updated[key] = alias
+        } else {
+            updated.removeValue(forKey: key)
+        }
+        guard updated != outputDeviceAliases else { return }
+        outputDeviceAliases = updated
+    }
+
+    func setInputDeviceAlias(_ alias: String, for uid: String) {
+        let key = uid.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        var updated = inputDeviceAliases
+        if let alias = AudioDeviceAlias.normalized(alias) {
+            updated[key] = alias
+        } else {
+            updated.removeValue(forKey: key)
+        }
+        guard updated != inputDeviceAliases else { return }
+        inputDeviceAliases = updated
     }
 
     /// The UIDs of `devices` after a drag, or `nil` for an out-of-range move.
@@ -3602,6 +3688,12 @@ final class SettingsStore: ObservableObject {
         let storedInputDeviceOrder = defaults.stringArray(forKey: Self.inputDeviceOrderDefaultsKey) ?? []
         let storedHiddenInputDeviceUIDs = Set(
             defaults.stringArray(forKey: Self.hiddenInputDeviceUIDsDefaultsKey) ?? []
+        )
+        let storedOutputDeviceAliases = Self.decodedAudioDeviceAliases(
+            defaults.data(forKey: Self.outputDeviceAliasesDefaultsKey)
+        )
+        let storedInputDeviceAliases = Self.decodedAudioDeviceAliases(
+            defaults.data(forKey: Self.inputDeviceAliasesDefaultsKey)
         )
         let storedHiddenBrightnessDisplayIDs = Set(
             defaults.stringArray(forKey: Self.hiddenBrightnessDisplayIDsDefaultsKey) ?? []
@@ -4170,6 +4262,8 @@ final class SettingsStore: ObservableObject {
         self.hiddenOutputDeviceUIDs = storedHiddenOutputDeviceUIDs
         self.inputDeviceOrder = storedInputDeviceOrder
         self.hiddenInputDeviceUIDs = storedHiddenInputDeviceUIDs
+        self.outputDeviceAliases = storedOutputDeviceAliases
+        self.inputDeviceAliases = storedInputDeviceAliases
         self.hiddenBrightnessDisplayIDs = storedHiddenBrightnessDisplayIDs
         self.externalVolumeConfigurations = storedExternalVolumeConfigurations
         self.externalBrightnessConfigurations = storedExternalBrightnessConfigurations
@@ -4566,6 +4660,15 @@ final class SettingsStore: ObservableObject {
             sanitized[uid] = configuration
         }
         return sanitized
+    }
+
+    private static func decodedAudioDeviceAliases(_ data: Data?) -> [String: String] {
+        guard let data,
+              let decoded = try? JSONDecoder().decode([String: String].self, from: data)
+        else {
+            return [:]
+        }
+        return AudioDeviceAlias.sanitized(decoded)
     }
 
     private static func decodedExternalBrightnessConfigurations(

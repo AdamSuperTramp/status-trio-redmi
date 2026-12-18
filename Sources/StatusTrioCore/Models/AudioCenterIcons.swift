@@ -79,6 +79,17 @@ struct AudioCenterIcons: Codable, Hashable, Sendable {
         return prefix + "name:" + (device.name ?? "")
     }
 
+    /// The UID embedded in a saved key. Name-keyed fallbacks have no stable UID
+    /// and therefore cannot resolve a device alias.
+    static func deviceUID(forKey key: String) -> String? {
+        for prefix in ["jack:", "output:"] where key.hasPrefix(prefix) {
+            let suffix = String(key.dropFirst(prefix.count))
+            guard !suffix.isEmpty, !suffix.hasPrefix("name:") else { return nil }
+            return suffix
+        }
+        return nil
+    }
+
     func style(for device: AudioOutputDevice) -> AudioCenterStyle {
         if let saved = devices[Self.key(device)] { return saved.style }
         let name = (device.name ?? "").lowercased().filter { $0.isLetter || $0.isNumber }

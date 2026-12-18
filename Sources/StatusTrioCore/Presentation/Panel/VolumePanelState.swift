@@ -7,7 +7,11 @@ struct PanelAudioDeviceID: Equatable, Hashable, Sendable {
 
 struct PanelAudioDeviceRow: Equatable, Identifiable, Sendable {
     let key: PanelAudioDeviceID
+    /// System device name; behavior and hardware artwork continue to use it.
     let name: String
+    /// User-defined display name. `name` stays the system device name because
+    /// AirPods controls, hardware icons and route verification depend on it.
+    var alias: String? = nil
     let symbol: IconSymbolSource
     let selected: Bool
     let enabled: Bool
@@ -43,6 +47,7 @@ struct PanelAudioDeviceRow: Equatable, Identifiable, Sendable {
     /// Conversation groups, so they hold a plain one-line capsule placeholder
     /// instead of growing a row when the read settles.
     var expectsBluetoothListeningControl: Bool = false
+    var displayName: String { alias ?? name }
 
     var id: PanelAudioDeviceID { key }
 }
@@ -51,11 +56,18 @@ struct AudioOutputListPreferences: Equatable, Sendable {
     let order: [String]
     let hiddenUIDs: Set<String>
     let visibleLimit: Int?
+    let aliasesByUID: [String: String]
 
-    init(order: [String] = [], hiddenUIDs: Set<String> = [], visibleLimit: Int? = 5) {
+    init(
+        order: [String] = [],
+        hiddenUIDs: Set<String> = [],
+        visibleLimit: Int? = 5,
+        aliasesByUID: [String: String] = [:]
+    ) {
         self.order = order
         self.hiddenUIDs = hiddenUIDs
         self.visibleLimit = visibleLimit.map { max(0, $0) }
+        self.aliasesByUID = aliasesByUID
     }
 
     static let `default` = Self()

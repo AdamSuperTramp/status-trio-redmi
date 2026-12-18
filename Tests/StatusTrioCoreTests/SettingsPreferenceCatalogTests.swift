@@ -299,6 +299,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             "nearbyBLESelections", "trustedAppleDeviceMetadata", "nearbyBLEConsent.v1",
             "appleDeviceSelections", "archivedLegacyNearbyBLESelections", "outputDeviceOrder",
             "hiddenOutputDeviceUIDs", "inputDeviceOrder", "hiddenInputDeviceUIDs",
+            "outputDeviceAliases", "inputDeviceAliases",
             "externalVolumeConfigurations", "externalBrightnessConfigurations", "hiddenBrightnessDisplayIDs",
             "bluetoothDeviceOrder", "hiddenBluetoothDeviceAddresses", "revealedGhostBluetoothDeviceAddresses",
             "bluetoothNetworkIconDeviceAddress", "bluetoothNetworkIconSymbolName",
@@ -313,6 +314,8 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         withStore { store, _ in
             SettingsPreferenceCatalog.apply(prepared.values, to: store)
             XCTAssertTrue(store.outputDeviceOrder.isEmpty)
+            XCTAssertTrue(store.outputDeviceAliases.isEmpty)
+            XCTAssertTrue(store.inputDeviceAliases.isEmpty)
             XCTAssertTrue(store.trustedAppleDeviceMetadata.isEmpty)
         }
     }

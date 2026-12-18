@@ -85,6 +85,25 @@
     },
     {
       "accessPolicy" : {
+        "containsSensitiveInfo" : true,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "audio",
+      "description" : "按设备 UID 保存的音频输入设备显示名称（设备标识属敏感信息）。",
+      "id" : "audio.inputDeviceAliases",
+      "storageKey" : "inputDeviceAliases",
+      "title" : "输入设备自定义名称",
+      "type" : "map",
+      "uiPath" : "设置 › 音频 › 输入设备顺序"
+    },
+    {
+      "accessPolicy" : {
         "containsSensitiveInfo" : false,
         "developmentProfile" : true,
         "externalRead" : true,
@@ -126,6 +145,25 @@
       "title" : "显示全部输出设备",
       "type" : "boolean",
       "uiPath" : "设置 › 音量 › 显示全部输出设备"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : true,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "audio",
+      "description" : "按设备 UID 保存的音频输出设备显示名称（设备标识属敏感信息）。",
+      "id" : "audio.outputDeviceAliases",
+      "storageKey" : "outputDeviceAliases",
+      "title" : "输出设备自定义名称",
+      "type" : "map",
+      "uiPath" : "设置 › 音频 › 输出设备顺序"
     },
     {
       "accessPolicy" : {

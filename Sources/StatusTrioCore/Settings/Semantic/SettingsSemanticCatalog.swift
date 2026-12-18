@@ -1177,6 +1177,12 @@ enum SettingsSemanticCatalog {
         pref("audio.hiddenInputDevices", "隐藏的输入设备", "audio", .set, "按设备 UID 隐藏的输入设备（设备标识属敏感信息）。") { d in
             d.uiPath = "设置 › 麦克风 › 隐藏设备"; d.storageKey = "hiddenInputDeviceUIDs"; d.accessPolicy = sensitiveDescribed
         },
+        pref("audio.outputDeviceAliases", "输出设备自定义名称", "audio", .map, "按设备 UID 保存的音频输出设备显示名称（设备标识属敏感信息）。") { d in
+            d.uiPath = "设置 › 音频 › 输出设备顺序"; d.storageKey = "outputDeviceAliases"; d.accessPolicy = sensitiveDescribed
+        },
+        pref("audio.inputDeviceAliases", "输入设备自定义名称", "audio", .map, "按设备 UID 保存的音频输入设备显示名称（设备标识属敏感信息）。") { d in
+            d.uiPath = "设置 › 音频 › 输入设备顺序"; d.storageKey = "inputDeviceAliases"; d.accessPolicy = sensitiveDescribed
+        },
         pref("brightness.hiddenDisplays", "隐藏的显示器", "brightness", .set, "按显示器 ID 隐藏的亮度设备（设备标识属敏感信息）。") { d in
             d.uiPath = "设置 › 亮度与灯光 › 已连接的显示器"; d.storageKey = "hiddenBrightnessDisplayIDs"; d.accessPolicy = sensitiveDescribed
         },

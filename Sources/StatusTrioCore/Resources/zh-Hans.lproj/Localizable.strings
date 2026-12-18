@@ -201,6 +201,9 @@
 "settings.audio.orderDescription" = "设备默认显示在面板中。拖动可调整顺序，取消勾选即可隐藏；当前输出设备始终显示。";
 "settings.audio.orderEmpty" = "无可用输出设备。";
 "settings.audio.showDevice" = "在状态面板中显示";
+"settings.audio.alias" = "自定义名称（留空恢复系统名称）";
+"settings.audio.aliasEdit" = "编辑设备名称";
+"settings.audio.aliasSystemName" = "系统名称：%@";
 "settings.audio.inputOrderTitle" = "输入设备顺序";
 "settings.audio.inputOrderDescription" = "输入设备默认显示在面板中。拖动可调整顺序，取消勾选即可隐藏；当前输入设备始终显示。";
 "settings.audio.inputOrderEmpty" = "无可用输入设备。";

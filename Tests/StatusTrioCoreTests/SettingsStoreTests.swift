@@ -1241,6 +1241,92 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.hiddenBrightnessDisplayIDs, ["display-b"])
     }
 
+    func testAudioDeviceAliasesAreIndependentSanitizedAndPersist() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let store = SettingsStore(defaults: suite.defaults)
+        store.setOutputDeviceAlias("  Desk speakers \n", for: "output-uid")
+        store.setInputDeviceAlias("Mic", for: "input-uid")
+        store.setOutputDeviceAlias("ignored", for: "  ")
+
+        XCTAssertEqual(store.outputDeviceAliases, ["output-uid": "Desk speakers"])
+        XCTAssertEqual(store.inputDeviceAliases, ["input-uid": "Mic"])
+        XCTAssertEqual(store.outputDeviceAlias(for: "output-uid"), "Desk speakers")
+        XCTAssertNil(store.inputDeviceAlias(for: "output-uid"))
+        XCTAssertEqual(
+            store.outputDeviceListPreferences.aliasesByUID,
+            ["output-uid": "Desk speakers"]
+        )
+        XCTAssertEqual(
+            store.inputDeviceListPreferences.aliasesByUID,
+            ["input-uid": "Mic"]
+        )
+
+        let reloaded = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(reloaded.outputDeviceAliases, ["output-uid": "Desk speakers"])
+        XCTAssertEqual(reloaded.inputDeviceAliases, ["input-uid": "Mic"])
+
+        reloaded.setOutputDeviceAlias("   ", for: "output-uid")
+        XCTAssertNil(reloaded.outputDeviceAlias(for: "output-uid"))
+        let afterClear = SettingsStore(defaults: suite.defaults)
+        XCTAssertTrue(afterClear.outputDeviceAliases.isEmpty)
+        XCTAssertEqual(afterClear.inputDeviceAliases, ["input-uid": "Mic"])
+    }
+
+    func testStoredAudioDeviceAliasesAreSanitizedWhenLoaded() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let data = try JSONEncoder().encode([
+            " output-uid ": "  Desk speakers  ",
+            "": "orphan",
+            "blank": " \n ",
+            "mic": "Mic"
+        ])
+        suite.defaults.set(data, forKey: SettingsStore.outputDeviceAliasesDefaultsKey)
+
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(store.outputDeviceAliases, ["output-uid": "Desk speakers", "mic": "Mic"])
+    }
+
+    func testAudioDeviceDisplayHelpersApplyTheAliasAndKeepTheSystemNameFallback() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let store = SettingsStore(defaults: suite.defaults)
+        let output = AudioOutputDevice(
+            id: 1,
+            name: "Studio Speaker",
+            uid: "output-uid",
+            isCurrent: true
+        )
+        let input = AudioInputDevice(id: 1, uid: "input-uid", name: "Studio Mic")
+
+        XCTAssertEqual(
+            store.outputDeviceDisplayName(for: output, unknownName: "Unknown output device"),
+            "Studio Speaker"
+        )
+        store.setOutputDeviceAlias("Desk speakers", for: "output-uid")
+        store.setInputDeviceAlias("Desk mic", for: "input-uid")
+
+        XCTAssertEqual(
+            store.outputDeviceDisplayName(for: output, unknownName: "Unknown output device"),
+            "Desk speakers"
+        )
+        XCTAssertEqual(
+            store.inputDeviceDisplayName(for: input, unknownName: "Unknown input device"),
+            "Desk mic"
+        )
+        XCTAssertEqual(
+            store.outputDeviceDisplayName(
+                for: AudioOutputDevice(id: 2, name: nil, uid: nil, isCurrent: false),
+                unknownName: "Unknown output device"
+            ),
+            "Unknown output device"
+        )
+    }
+
     func testHidingAnUnknownBrightnessDisplayIsANoOp() {
         let suite = makeSuite()
         defer { clear(suite) }

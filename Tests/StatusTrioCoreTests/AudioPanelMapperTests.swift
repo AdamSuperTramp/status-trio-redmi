@@ -44,6 +44,80 @@ final class AudioPanelMapperTests: XCTestCase {
         XCTAssertFalse(state.rows[1].selected)
     }
 
+    func testOutputAliasChangesVisibleNamesWithoutReplacingTheSystemName() throws {
+        let localization = makeLocalization(.english)
+        let airPods = AudioOutputDevice(
+            id: 42,
+            name: "AirPods Pro",
+            uid: "pods-output",
+            isCurrent: true,
+            transport: .bluetooth,
+            modelUID: "2024 4c"
+        )
+        let status = VolumeStatus(
+            scalar: 0.4,
+            isMuted: false,
+            deviceName: "AirPods Pro",
+            currentDevice: airPods,
+            outputDevices: [airPods],
+            canSetVolume: true,
+            canMute: true
+        )
+
+        let state = AudioPanelMapper.volume(
+            status,
+            controllerAvailable: true,
+            deviceList: AudioOutputListPreferences(aliasesByUID: ["pods-output": "My AirPods"]),
+            localization: localization
+        )
+
+        let row = try XCTUnwrap(state.rows.first)
+        XCTAssertEqual(row.name, "AirPods Pro")
+        XCTAssertEqual(row.alias, "My AirPods")
+        XCTAssertEqual(row.displayName, "My AirPods")
+        XCTAssertEqual(state.summary.title, "My AirPods")
+        XCTAssertTrue(row.accessibilityLabel.contains("My AirPods"))
+        XCTAssertTrue(row.accessibilityLabel.contains("AirPods Pro"))
+        XCTAssertTrue(row.helpText.contains("My AirPods"))
+        XCTAssertTrue(row.helpText.contains("AirPods Pro"))
+        XCTAssertEqual(row.key.uid, "pods-output")
+        XCTAssertTrue(row.supportsAirPodsSystemControls)
+    }
+
+    func testInputAliasAppliesToSummaryAndRowsWithoutChangingTheSortOrder() throws {
+        let localization = makeLocalization(.english)
+        let alpha = AudioInputDevice(id: AudioDeviceID(1), uid: "alpha-uid", name: "Alpha Mic")
+        let zeta = AudioInputDevice(id: AudioDeviceID(2), uid: "zeta-uid", name: "Zeta Mic")
+        let preferences = AudioInputListPreferences(aliasesByUID: ["zeta-uid": "AAA"])
+
+        let state = AudioPanelMapper.input(
+            makeInputStatus(devices: [zeta, alpha], defaultDeviceID: zeta.id),
+            deviceList: preferences,
+            localization: localization
+        )
+
+        let row = try XCTUnwrap(state.rows.first)
+        XCTAssertEqual(row.name, "Zeta Mic")
+        XCTAssertEqual(row.alias, "AAA")
+        XCTAssertEqual(row.displayName, "AAA")
+        XCTAssertEqual(state.summary.subtitle, "AAA")
+        XCTAssertTrue(row.accessibilityLabel.contains("AAA"))
+        XCTAssertTrue(row.accessibilityLabel.contains("Zeta Mic"))
+        XCTAssertTrue(row.helpText.contains("Zeta Mic"))
+        XCTAssertEqual(state.rows.map(\.key.id), [2, 1])
+
+        let alphabetical = AudioPanelMapper.input(
+            makeInputStatus(devices: [zeta, alpha], defaultDeviceID: nil),
+            deviceList: preferences,
+            localization: localization
+        )
+        XCTAssertEqual(
+            alphabetical.rows.map(\.key.id),
+            [1, 2],
+            "a display alias must not reorder the list; the system-name order stays"
+        )
+    }
+
     func testInputKeepsBusyAndCapabilitiesAsSeparateControlRules() {
         let localization = makeLocalization(.english)
         let busyButCapable = AudioPanelMapper.input(

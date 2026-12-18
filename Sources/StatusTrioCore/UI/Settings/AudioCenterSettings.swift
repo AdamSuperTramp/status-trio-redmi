@@ -9,6 +9,8 @@ struct AudioCenterSettings: View {
     private struct Row: Identifiable {
         let id: String
         let name: String
+        /// System name kept in the saved icon entry as an offline fallback.
+        let storedName: String
         let device: AudioOutputDevice?
     }
 
@@ -19,11 +21,22 @@ struct AudioCenterSettings: View {
         for device in volume.outputDevices + [volume.currentDevice].compactMap({ $0 }) {
             let key = AudioCenterIcons.key(device)
             guard seen.insert(key).inserted else { continue }
-            rows.append(Row(id: key, name: device.name ?? localization.string(.audioCenterTitle), device: device))
+            let unknownName = localization.string(.audioCenterTitle)
+            rows.append(Row(
+                id: key,
+                name: store.outputDeviceDisplayName(for: device, unknownName: unknownName),
+                storedName: device.name ?? unknownName,
+                device: device
+            ))
         }
         for key in store.audioCenterIcons.devices.keys.sorted() where !seen.contains(key) {
             if let entry = store.audioCenterIcons.devices[key] {
-                rows.append(Row(id: key, name: entry.name, device: nil))
+                rows.append(Row(
+                    id: key,
+                    name: store.outputDeviceAlias(for: AudioCenterIcons.deviceUID(forKey: key)) ?? entry.name,
+                    storedName: entry.name,
+                    device: nil
+                ))
             }
         }
         return rows
@@ -34,7 +47,7 @@ struct AudioCenterSettings: View {
             store.audioCenterIcons.devices[row.id]?.style
                 ?? row.device.map { store.audioCenterIcons.style(for: $0) } ?? .init()
         } set: { style in
-            store.audioCenterIcons.devices[row.id] = .init(name: row.name, style: style)
+            store.audioCenterIcons.devices[row.id] = .init(name: row.storedName, style: style)
         }
     }
 
@@ -60,7 +73,7 @@ struct AudioCenterSettings: View {
                         store.audioCenterIcons.devices.removeValue(forKey: row.id)
                     } else if let device = row.device {
                         let style = store.audioCenterIcons.style(for: device)
-                        store.audioCenterIcons.devices[row.id] = .init(name: row.name, style: style)
+                        store.audioCenterIcons.devices[row.id] = .init(name: row.storedName, style: style)
                     }
                 }
             }

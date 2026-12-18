@@ -198,6 +198,9 @@
 "settings.audio.orderDescription" = "Devices appear in the panel by default. Drag to reorder; uncheck one to hide it. The active output always stays visible.";
 "settings.audio.orderEmpty" = "No output devices available.";
 "settings.audio.showDevice" = "Show in Status Panel";
+"settings.audio.alias" = "Custom name (blank restores system name)";
+"settings.audio.aliasEdit" = "Edit Device Name";
+"settings.audio.aliasSystemName" = "System name: %@";
 "settings.audio.inputOrderTitle" = "Input Device Order";
 "settings.audio.inputOrderDescription" = "Input devices appear in the panel by default. Drag to reorder; uncheck one to hide it. The current input always stays visible.";
 "settings.audio.inputOrderEmpty" = "No input devices available.";

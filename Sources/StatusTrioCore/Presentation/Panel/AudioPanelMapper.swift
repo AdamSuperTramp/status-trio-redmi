@@ -23,6 +23,7 @@ enum AudioPanelMapper {
         let percentageText = percentage(scalar, locale: localization.resolvedLanguage.locale)
         let currentDevice = status.outputDevices.first(where: \.isCurrent)
         let currentOutput = status.currentDevice ?? currentDevice
+        let aliasesByUID = deviceList.aliasesByUID
         let outputIdentity = currentOutput.map {
             PanelAudioDeviceID(id: $0.id, uid: $0.uid)
         }
@@ -34,18 +35,32 @@ enum AudioPanelMapper {
         let canMute = controllerAvailable
             && status.canMute
             && status.muteState != .unknown
-        let summaryIconDevice: AudioOutputDevice?
+        let hasNameMismatch: Bool
         if let currentDevice,
            let liveName = status.deviceName,
            let cachedName = currentDevice.name,
            liveName != cachedName {
-            summaryIconDevice = nil
+            hasNameMismatch = true
         } else {
-            summaryIconDevice = currentDevice
+            hasNameMismatch = false
         }
-        let name = cleanedName(status.deviceName)
-            ?? cleanedName(currentDevice?.name)
-            ?? localization.string(.volumeNoDefaultDevice)
+        let summaryIconDevice: AudioOutputDevice? = hasNameMismatch ? nil : currentDevice
+        let currentAliasUID: String? = hasNameMismatch ? nil : currentOutput?.uid
+        let systemName = cleanedName(status.deviceName) ?? cleanedName(currentDevice?.name)
+        let name = AudioDeviceAlias.displayName(
+            systemName: systemName,
+            uid: currentAliasUID,
+            aliases: aliasesByUID,
+            unknownName: localization.string(.volumeNoDefaultDevice)
+        )
+        let accessibleName: String
+        if let systemName,
+           AudioDeviceAlias.alias(for: currentAliasUID, in: aliasesByUID) != nil,
+           systemName != name {
+            accessibleName = localization.format(.commonParenthetical, name, systemName)
+        } else {
+            accessibleName = name
+        }
         let subtitle: String
         if status.isMuted {
             subtitle = localization.string(.volumeMuted)
@@ -62,7 +77,7 @@ enum AudioPanelMapper {
             symbol: summaryIconDevice.map { iconSource(for: $0) }
                 ?? .symbol(name: "speaker.wave.2.fill", variableValue: nil, fallback: nil),
             tint: .secondary,
-            accessibilityLabel: localization.format(.commonLabelValue, name, subtitle),
+            accessibilityLabel: localization.format(.commonLabelValue, accessibleName, subtitle),
             accessibilityValue: subtitle,
             showsSettings: true,
             intent: .none
@@ -73,11 +88,15 @@ enum AudioPanelMapper {
             order: deviceList.order,
             hiddenUIDs: deviceList.hiddenUIDs
         )
-        let rows = outputRows(orderedDevices, listeningModes: listeningModes,
-                              showsAirPodsSystemControls: showsAirPodsSystemControls,
-                              showsSpatialAudioControls: showsSpatialAudioControls,
-                              showsConversationAwarenessControls: showsConversationAwarenessControls,
-                              localization: localization)
+        let rows = outputRows(
+            orderedDevices,
+            listeningModes: listeningModes,
+            showsAirPodsSystemControls: showsAirPodsSystemControls,
+            showsSpatialAudioControls: showsSpatialAudioControls,
+            showsConversationAwarenessControls: showsConversationAwarenessControls,
+            aliasesByUID: aliasesByUID,
+            localization: localization
+        )
         // A lone row is not a choice, unless the panel kept it because it is the active
         // output: hiding every device must never hide what is playing right now.
         let keepsHiddenActiveDevice = orderedDevices.count == 1
@@ -142,6 +161,7 @@ enum AudioPanelMapper {
             locale: localization.resolvedLanguage.locale
         )
         let unknownName = localization.string(.audioInputUnknownDevice)
+        let aliasesByUID = deviceList.aliasesByUID
         let orderedDevices = AudioInputPresentation.panelDevices(
             status.devices,
             currentID: status.defaultDeviceID,
@@ -155,9 +175,15 @@ enum AudioPanelMapper {
             isBusy: presentation.blocksControls,
             unknownName: unknownName,
             locale: presentation.locale,
+            aliasesByUID: aliasesByUID,
             localization: localization
         )
-        let name = inputDefaultName(status, unknownName: unknownName, localization: localization)
+        let name = inputDefaultName(
+            status,
+            unknownName: unknownName,
+            aliasesByUID: aliasesByUID,
+            localization: localization
+        )
         let usageText = presentation.isDefaultInputInUse
             ? localization.string(.audioInputInUse)
             : nil
@@ -225,21 +251,39 @@ enum AudioPanelMapper {
         showsAirPodsSystemControls: Bool = true,
         showsSpatialAudioControls: Bool = true,
         showsConversationAwarenessControls: Bool = true,
+        aliasesByUID: [String: String] = [:],
         localization: Localization
     ) -> [PanelAudioDeviceRow] {
-        devices.enumerated().map { index, device in
-            let name = cleanedName(device.name) ?? localization.string(.volumeOutputUnknownDevice)
+        let unknownName = localization.string(.volumeOutputUnknownDevice)
+        let displayNames = devices.map {
+            AudioDeviceAlias.displayName(
+                systemName: $0.name,
+                uid: $0.uid,
+                aliases: aliasesByUID,
+                unknownName: unknownName
+            )
+        }
+        let resolvedNames: [String?] = devices.map { device in
+            AudioDeviceAlias.alias(for: device.uid, in: aliasesByUID) ?? cleanedName(device.name)
+        }
+        return devices.enumerated().map { index, device in
+            let name = cleanedName(device.name) ?? unknownName
+            let displayName = displayNames[index]
+            let alias = AudioDeviceAlias.alias(for: device.uid, in: aliasesByUID)
+            let accessibleName = alias != nil && name != displayName
+                ? localization.format(.commonParenthetical, displayName, name)
+                : displayName
             let needsPosition = AudioInputPresentation.needsDevicePosition(
-                name: device.name,
+                name: resolvedNames[index],
                 id: device.id,
-                among: devices.map { (id: $0.id, name: $0.name) },
-                unknownName: localization.string(.volumeOutputUnknownDevice),
+                among: devices.indices.map { (id: devices[$0].id, name: resolvedNames[$0]) },
+                unknownName: unknownName,
                 locale: localization.resolvedLanguage.locale
             )
             let position = needsPosition ? String(index + 1) : nil
             let current = device.isCurrent ? localization.string(.volumeOutputCurrent) : nil
             let label = AudioInputPresentation.deviceAccessibilityLabel(
-                name: name,
+                name: accessibleName,
                 position: position,
                 current: current
             ) { first, second in
@@ -307,13 +351,14 @@ enum AudioPanelMapper {
             return PanelAudioDeviceRow(
                 key: PanelAudioDeviceID(id: device.id, uid: device.uid),
                 name: name,
+                alias: alias,
                 symbol: iconSource(for: device),
                 selected: device.isCurrent,
                 enabled: true,
                 accessibilityLabel: label,
                 helpText: device.isCurrent
-                    ? localization.format(.commonLabelValue, name, localization.string(.volumeOutputCurrent))
-                    : localization.format(.volumeOutputSwitchTo, name),
+                    ? localization.format(.commonLabelValue, accessibleName, localization.string(.volumeOutputCurrent))
+                    : localization.format(.volumeOutputSwitchTo, accessibleName),
                 volumeText: outputVolumeText(device, isPreview: isPreview, locale: localization.resolvedLanguage.locale),
                 listeningModeAddress: control?.address,
                 listeningMode: control?.presentation,
@@ -353,15 +398,27 @@ enum AudioPanelMapper {
         isBusy: Bool,
         unknownName: String,
         locale: Locale,
+        aliasesByUID: [String: String] = [:],
         localization: Localization
     ) -> [PanelAudioDeviceRow] {
         devices.enumerated().map { index, device in
-            let name = AudioInputPresentation.displayName(for: device, unknownName: unknownName)
+            let name = cleanedName(device.name) ?? unknownName
+            let alias = AudioDeviceAlias.alias(for: device.uid, in: aliasesByUID)
+            let displayName = AudioDeviceAlias.displayName(
+                systemName: device.name,
+                uid: device.uid,
+                aliases: aliasesByUID,
+                unknownName: unknownName
+            )
+            let accessibleName = alias != nil && name != displayName
+                ? localization.format(.commonParenthetical, displayName, name)
+                : displayName
             let needsPosition = AudioInputPresentation.needsDevicePosition(
                 for: device,
                 among: devices,
                 unknownName: unknownName,
-                locale: locale
+                locale: locale,
+                aliasesByUID: aliasesByUID
             )
             let position = needsPosition
                 ? localization.format(.audioInputDevicePosition, index + 1)
@@ -369,7 +426,7 @@ enum AudioPanelMapper {
             let selected = device.id == currentID
             let current = selected ? localization.string(.audioInputCurrent) : nil
             let label = AudioInputPresentation.deviceAccessibilityLabel(
-                name: name,
+                name: accessibleName,
                 position: position,
                 current: current
             ) { first, second in
@@ -378,10 +435,14 @@ enum AudioPanelMapper {
             return PanelAudioDeviceRow(
                 key: PanelAudioDeviceID(id: device.id, uid: device.uid),
                 name: name,
+                alias: alias,
                 symbol: .symbol(name: selected ? "mic.fill" : "mic", variableValue: nil, fallback: nil),
                 selected: selected,
                 enabled: !isBusy,
-                accessibilityLabel: label
+                accessibilityLabel: label,
+                helpText: selected
+                    ? localization.format(.commonLabelValue, accessibleName, localization.string(.audioInputCurrent))
+                    : localization.format(.audioInputSwitchTo, accessibleName)
             )
         }
     }
@@ -389,16 +450,20 @@ enum AudioPanelMapper {
     private static func inputDefaultName(
         _ status: AudioInputStatus,
         unknownName: String,
+        aliasesByUID: [String: String],
         localization: Localization
     ) -> String {
         guard let defaultDeviceID = status.defaultDeviceID else {
             return localization.string(.audioInputNoDefault)
         }
-        if let deviceName = cleanedName(status.deviceName) { return deviceName }
-        if let device = status.devices.first(where: { $0.id == defaultDeviceID }) {
-            return AudioInputPresentation.displayName(for: device, unknownName: unknownName)
-        }
-        return unknownName
+        let device = status.devices.first(where: { $0.id == defaultDeviceID })
+        let systemName = cleanedName(status.deviceName) ?? cleanedName(device?.name)
+        return AudioDeviceAlias.displayName(
+            systemName: systemName,
+            uid: device?.uid,
+            aliases: aliasesByUID,
+            unknownName: unknownName
+        )
     }
 
     private static func volumeSymbol(scalar: Double?, muted: Bool) -> String {
@@ -515,19 +580,23 @@ struct AudioInputPresentation {
         for device: AudioInputDevice,
         among devices: [AudioInputDevice],
         unknownName: String,
-        locale: Locale
+        locale: Locale,
+        aliasesByUID: [String: String] = [:]
     ) -> Bool {
-        guard let name = device.name?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !name.isEmpty else { return true }
+        let name = AudioDeviceAlias.alias(for: device.uid, in: aliasesByUID)
+            ?? device.name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let name, !name.isEmpty else { return true }
         return devices.contains { candidate in
             guard candidate.id != device.id else { return false }
-            return displayName(for: candidate, unknownName: unknownName)
-                .compare(
-                    displayName(for: device, unknownName: unknownName),
-                    options: [.caseInsensitive, .diacriticInsensitive, .numeric],
-                    range: nil,
-                    locale: locale
-                ) == .orderedSame
+            let candidateName = AudioDeviceAlias.alias(for: candidate.uid, in: aliasesByUID)
+                ?? candidate.name?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let resolvedCandidateName = candidateName.flatMap { $0.isEmpty ? nil : $0 } ?? unknownName
+            return resolvedCandidateName.compare(
+                name,
+                options: [.caseInsensitive, .diacriticInsensitive, .numeric],
+                range: nil,
+                locale: locale
+            ) == .orderedSame
         }
     }
 

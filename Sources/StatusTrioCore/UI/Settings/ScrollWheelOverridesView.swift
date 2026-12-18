@@ -8,6 +8,7 @@ struct ScrollWheelOverridesView: View {
     private struct Device: Identifiable {
         let id: String
         let name: String
+        let storedName: String
     }
 
     var body: some View {
@@ -51,12 +52,12 @@ struct ScrollWheelOverridesView: View {
                     get: { entry.deviceID },
                     set: { value in update(entry.id) { item in
                         item.deviceID = value
-                        item.deviceName = devices(for: item.kind).first(where: { $0.id == value })?.name
+                        item.deviceName = devices(for: item.kind).first(where: { $0.id == value })?.storedName
                     } }
                 )) {
                     Text(localization.string(.scrollOverridesDevice)).tag(nil as String?)
                     if let id = entry.deviceID, !devices(for: entry.kind).contains(where: { $0.id == id }) {
-                        Text(entry.deviceName ?? id).tag(Optional(id))
+                        Text(displayName(for: entry) ?? entry.deviceName ?? id).tag(Optional(id))
                     }
                     ForEach(devices(for: entry.kind).filter { device in
                         device.id == entry.deviceID || !store.scrollWheelOverrides.contains {
@@ -106,16 +107,39 @@ struct ScrollWheelOverridesView: View {
             var seen = Set<String>()
             return devices.compactMap { device in
                 guard let uid = device.uid, !uid.isEmpty, seen.insert(uid).inserted else { return nil }
-                return Device(id: uid, name: device.name ?? uid)
+                let systemName = device.name ?? uid
+                return Device(
+                    id: uid,
+                    name: store.outputDeviceDisplayName(for: device, unknownName: systemName),
+                    storedName: systemName
+                )
             }
         case .brightness:
-            return statusStore.liveBrightness.displays.map { Device(id: $0.id, name: $0.name) }
+            return statusStore.liveBrightness.displays.map {
+                Device(id: $0.id, name: $0.name, storedName: $0.name)
+            }
         case .input:
             return statusStore.liveInput.devices.compactMap { device in
                 guard let uid = device.uid, !uid.isEmpty else { return nil }
-                return Device(id: uid, name: device.name ?? uid)
+                let systemName = device.name ?? uid
+                return Device(
+                    id: uid,
+                    name: store.inputDeviceDisplayName(for: device, unknownName: systemName),
+                    storedName: systemName
+                )
             }
         case nil: return []
+        }
+    }
+
+    private func displayName(for entry: ScrollWheelOverride) -> String? {
+        switch entry.kind {
+        case .output:
+            return store.outputDeviceAlias(for: entry.deviceID)
+        case .input:
+            return store.inputDeviceAlias(for: entry.deviceID)
+        case .brightness, .none:
+            return nil
         }
     }
 }

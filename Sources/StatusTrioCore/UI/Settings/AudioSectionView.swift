@@ -16,6 +16,7 @@ struct AudioSectionView: View {
     @State private var liveInputSlice: AudioInputStatus?
     @State private var betterDisplayCatalogSlice: BetterDisplayCatalogUpdate?
     @State private var snapshotOutputDevicesSlice: [AudioOutputDevice]?
+    @State private var editingAlias: AudioDeviceAliasEditTarget?
 
     var body: some View {
         // The lifecycle stays on this concrete, stable container so the device
@@ -50,6 +51,17 @@ struct AudioSectionView: View {
                 .removeDuplicates(by: Self.sameDeviceListing)
         ) {
             snapshotOutputDevicesSlice = $0
+        }
+        .sheet(item: $editingAlias) { target in
+            AudioDeviceAliasEditor(systemName: target.systemName, alias: target.alias) { alias in
+                switch target.direction {
+                case .output:
+                    store.setOutputDeviceAlias(alias, for: target.uid)
+                case .input:
+                    store.setInputDeviceAlias(alias, for: target.uid)
+                }
+            }
+            .environmentObject(localization)
         }
     }
 
@@ -271,15 +283,20 @@ struct AudioSectionView: View {
                                 device,
                                 in: store.hiddenOutputDeviceUIDs
                             )
+                            let aliasTarget = outputAliasTarget(for: device)
                             AudioDeviceOrderRow(
-                                name: device.name ?? localization.string(.volumeOutputUnknownDevice),
+                                name: store.outputDeviceDisplayName(
+                                    for: device,
+                                    unknownName: localization.string(.volumeOutputUnknownDevice)
+                                ),
                                 badge: device.isCurrent ? localization.string(.settingsAudioInUse) : nil,
                                 isHidden: isHidden,
                                 canHide: device.uid != nil,
                                 setHidden: { hidden in
                                     guard let uid = device.uid else { return }
                                     store.setOutputDeviceHidden(uid, hidden: hidden)
-                                }
+                                },
+                                editAlias: aliasTarget.map { target in { editingAlias = target } }
                             ) {
                                 AudioOutputDeviceIconView(source: AudioPanelMapper.iconSource(for: device))
                                     .foregroundStyle(device.isCurrent ? Color.accentColor : Color.secondary)
@@ -335,8 +352,9 @@ struct AudioSectionView: View {
                                 uid: device.uid,
                                 in: store.hiddenInputDeviceUIDs
                             )
+                            let aliasTarget = inputAliasTarget(for: device)
                             AudioDeviceOrderRow(
-                                name: AudioInputPresentation.displayName(
+                                name: store.inputDeviceDisplayName(
                                     for: device,
                                     unknownName: localization.string(.audioInputUnknownDevice)
                                 ),
@@ -346,7 +364,8 @@ struct AudioSectionView: View {
                                 setHidden: { hidden in
                                     guard let uid = device.uid else { return }
                                     store.setInputDeviceHidden(uid, hidden: hidden)
-                                }
+                                },
+                                editAlias: aliasTarget.map { target in { editingAlias = target } }
                             ) {
                                 Image(systemName: isCurrent ? "mic.fill" : "mic")
                                     .foregroundStyle(isCurrent ? Color.accentColor : Color.secondary)
@@ -380,7 +399,7 @@ struct AudioSectionView: View {
                 subtitle: localization.string(.settingsAudioExternalVolumeCurrentOutputDescription)
             ) {
                 ExternalVolumeTrailingControl {
-                    Text(currentOutputDevice?.name ?? localization.string(.volumeOutputUnknownDevice))
+                    Text(currentOutputName)
                         .lineLimit(2)
                         .multilineTextAlignment(.trailing)
                 }
@@ -552,6 +571,16 @@ struct AudioSectionView: View {
             ?? volumeStatus.outputDevices.first(where: \.isCurrent)
     }
 
+    private var currentOutputName: String {
+        guard let currentOutputDevice else {
+            return localization.string(.volumeOutputUnknownDevice)
+        }
+        return store.outputDeviceDisplayName(
+            for: currentOutputDevice,
+            unknownName: localization.string(.volumeOutputUnknownDevice)
+        )
+    }
+
     private var orderedInputDevices: [AudioInputDevice] {
         AudioInputPresentation.ordered(
             inputStatus.devices,
@@ -593,6 +622,49 @@ struct AudioSectionView: View {
     }
 }
 
+private struct AudioDeviceAliasEditTarget: Identifiable {
+    enum Direction {
+        case output
+        case input
+    }
+
+    let id: String
+    let direction: Direction
+    let uid: String
+    let systemName: String
+    let alias: String
+}
+
+private extension AudioSectionView {
+    func outputAliasTarget(for device: AudioOutputDevice) -> AudioDeviceAliasEditTarget? {
+        guard let uid = device.uid?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !uid.isEmpty
+        else { return nil }
+        return AudioDeviceAliasEditTarget(
+            id: "output:" + uid,
+            direction: .output,
+            uid: uid,
+            systemName: AudioDeviceAlias.normalized(device.name ?? "")
+                ?? localization.string(.volumeOutputUnknownDevice),
+            alias: store.outputDeviceAlias(for: uid) ?? ""
+        )
+    }
+
+    func inputAliasTarget(for device: AudioInputDevice) -> AudioDeviceAliasEditTarget? {
+        guard let uid = device.uid?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !uid.isEmpty
+        else { return nil }
+        return AudioDeviceAliasEditTarget(
+            id: "input:" + uid,
+            direction: .input,
+            uid: uid,
+            systemName: AudioDeviceAlias.normalized(device.name ?? "")
+                ?? localization.string(.audioInputUnknownDevice),
+            alias: store.inputDeviceAlias(for: uid) ?? ""
+        )
+    }
+}
+
 /// One row of an audio device order list: the show/hide checkbox, icon, name,
 /// current-device badge, and drag handle. A hidden row is dimmed, but it keeps
 /// its place and stays draggable so ordering never depends on the checkbox.
@@ -604,6 +676,7 @@ private struct AudioDeviceOrderRow<Icon: View>: View {
     let isHidden: Bool
     let canHide: Bool
     let setHidden: (Bool) -> Void
+    let editAlias: (() -> Void)?
     @ViewBuilder let icon: Icon
 
     var body: some View {
@@ -634,6 +707,15 @@ private struct AudioDeviceOrderRow<Icon: View>: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+            }
+
+            if let editAlias {
+                Button(action: editAlias) {
+                    Image(systemName: "pencil")
+                }
+                .buttonStyle(.borderless)
+                .help(localization.string(.settingsAudioAliasEdit))
+                .accessibilityLabel(localization.string(.settingsAudioAliasEdit))
             }
 
             PanelActionGlyph(

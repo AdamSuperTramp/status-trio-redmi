@@ -14,11 +14,18 @@ struct AudioInputListPreferences: Equatable, Sendable {
     let order: [String]
     let hiddenUIDs: Set<String>
     let visibleLimit: Int?
+    let aliasesByUID: [String: String]
 
-    init(order: [String] = [], hiddenUIDs: Set<String> = [], visibleLimit: Int? = 5) {
+    init(
+        order: [String] = [],
+        hiddenUIDs: Set<String> = [],
+        visibleLimit: Int? = 5,
+        aliasesByUID: [String: String] = [:]
+    ) {
         self.order = order
         self.hiddenUIDs = hiddenUIDs
         self.visibleLimit = visibleLimit.map { max(0, $0) }
+        self.aliasesByUID = aliasesByUID
     }
 
     static let `default` = Self()

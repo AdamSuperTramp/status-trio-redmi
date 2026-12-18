@@ -10,6 +10,13 @@ final class AudioCenterIconTests: XCTestCase {
     private let clip = AudioOutputDevice(id: 2, name: "HUAWEI FreeClip 2", uid: "test-clip",
                                          isCurrent: false, volume: nil, transport: .bluetooth)
 
+    func testSavedKeyResolvesDeviceUIDOnlyForStableKeys() {
+        XCTAssertEqual(AudioCenterIcons.deviceUID(forKey: AudioCenterIcons.key(monitor)), "test-screen")
+        XCTAssertEqual(AudioCenterIcons.deviceUID(forKey: "jack:test-jack"), "test-jack")
+        XCTAssertNil(AudioCenterIcons.deviceUID(forKey: "output:name:Studio Speaker"))
+        XCTAssertNil(AudioCenterIcons.deviceUID(forKey: "unrelated"))
+    }
+
     func testLegacyStyleInheritsAndResetOnlyClearsSize() throws {
         let legacy = Data(#"{"glyph":"automatic","rgb":123}"#.utf8)
         var style = try JSONDecoder().decode(AudioCenterStyle.self, from: legacy)
