@@ -92,6 +92,7 @@ struct AudioInputControlsView: View {
 
     @State private var volumeDraft = AudioInputVolumeDraft()
     @State private var isDeviceListExpanded = false
+    @State private var pendingRouteUnlockSwitch: PendingRouteUnlockSwitch?
 
     private var sliderAccessibilityValue: String {
         volumeDraft.accessibilityValue(
@@ -106,27 +107,12 @@ struct AudioInputControlsView: View {
             deviceList
 
             if let unavailableText = state.inputLockUnavailableText {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.orange)
-                        .accessibilityHidden(true)
-                    Text(unavailableText)
-                        .panelText(.note)
-                        .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    Button {
-                        actions.clearInputLock()
-                    } label: {
-                        Text(localization.string(.audioInputUnlock))
-                            .panelText(.note)
-                            .foregroundStyle(Color.accentColor)
-                    }
-                    .buttonStyle(.plain)
-                    .fixedSize()
-                    .help(localization.string(.audioInputUnlock))
-                }
+                PanelRouteLockNotice(
+                    text: unavailableText,
+                    help: state.inputLockUnavailableHelp,
+                    unlockLabel: localization.string(.audioInputUnlock),
+                    onUnlock: { actions.clearInputLock() }
+                )
             }
 
             if let error = state.errorText {
@@ -143,6 +129,41 @@ struct AudioInputControlsView: View {
         .onChange(of: state) { newState in
             synchronizeDraft(newState)
         }
+        .alert(
+            localization.string(.audioInputSwitchUnlockTitle),
+            isPresented: Binding(
+                get: { pendingRouteUnlockSwitch != nil },
+                set: { if !$0 { pendingRouteUnlockSwitch = nil } }
+            ),
+            presenting: pendingRouteUnlockSwitch
+        ) { pending in
+            Button(localization.string(.audioInputSwitchUnlockAction)) {
+                actions.clearInputLock()
+                actions.selectInput(pending.device)
+                pendingRouteUnlockSwitch = nil
+            }
+            Button(localization.string(.commonCancel), role: .cancel) {}
+        } message: { pending in
+            Text(localization.format(
+                .audioInputSwitchUnlockMessage,
+                pending.lockedTargetName,
+                pending.deviceName
+            ))
+        }
+    }
+
+    private func requestInputSelection(_ row: PanelAudioDeviceRow) {
+        guard !row.selected else { return }
+        guard row.requiresRouteUnlock else {
+            actions.selectInput(row.key)
+            return
+        }
+        pendingRouteUnlockSwitch = PendingRouteUnlockSwitch(
+            device: row.key,
+            deviceName: row.displayName,
+            lockedTargetName: state.rows.first(where: \.isRouteLocked)?.displayName
+                ?? localization.string(.audioInputUnknownDevice)
+        )
     }
 
     private func synchronizeDraft(_ state: AudioInputPanelState) {
@@ -323,8 +344,7 @@ struct AudioInputControlsView: View {
     private func deviceRow(_ row: PanelAudioDeviceRow) -> some View {
         HStack(spacing: 4) {
             Button {
-                guard !row.selected else { return }
-                actions.selectInput(row.key)
+                requestInputSelection(row)
             } label: {
                 HStack(spacing: 10) {
                     ZStack {

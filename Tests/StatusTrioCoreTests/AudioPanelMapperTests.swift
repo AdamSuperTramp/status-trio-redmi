@@ -511,7 +511,7 @@ final class AudioPanelMapperTests: XCTestCase {
         XCTAssertEqual(state.rows.filter(\.selected).map(\.key.uid), ["built-in"])
     }
 
-    func testOutputLockKeepsHiddenTargetVisibleAndBlocksSelectionOfOtherRows() throws {
+    func testOutputLockKeepsHiddenTargetVisibleAndOffersUnlockConfirmationForOtherRows() throws {
         let localization = makeLocalization(.english)
         let builtIn = AudioOutputDevice(
             id: AudioDeviceID(1),
@@ -560,18 +560,22 @@ final class AudioPanelMapperTests: XCTestCase {
         XCTAssertTrue(targetRow.isRouteLocked)
         XCTAssertTrue(targetRow.enabled)
         XCTAssertEqual(targetRow.routeLockHelp, "Unlock")
+        XCTAssertFalse(targetRow.requiresRouteUnlock)
 
         XCTAssertTrue(selectedRow.selected)
-        XCTAssertFalse(selectedRow.enabled)
+        XCTAssertTrue(selectedRow.enabled)
+        XCTAssertTrue(selectedRow.requiresRouteUnlock)
         XCTAssertTrue(selectedRow.helpText.contains("Locked to MacBook Pro Speakers"))
         XCTAssertFalse(selectedRow.showsRouteLock)
 
         XCTAssertTrue(composedRow.showsRouteLock)
         XCTAssertFalse(composedRow.isRouteLocked)
-        XCTAssertFalse(composedRow.enabled)
+        XCTAssertTrue(composedRow.enabled)
+        XCTAssertTrue(composedRow.requiresRouteUnlock)
         XCTAssertTrue(composedRow.canToggleRouteLock)
-        XCTAssertEqual(composedRow.routeLockHelp, "Lock to USB Speaker")
+        XCTAssertEqual(composedRow.routeLockHelp, "Change lock to USB Speaker")
         XCTAssertNil(state.outputLockUnavailableText)
+        XCTAssertNil(state.outputLockUnavailableHelp)
     }
 
     func testMissingOutputLockTargetShowsNoticeWithoutBlockingOtherSelections() {
@@ -609,10 +613,15 @@ final class AudioPanelMapperTests: XCTestCase {
 
         XCTAssertEqual(
             state.outputLockUnavailableText,
-            "Locked to Desk Speakers, but this output device is unavailable."
+            "Locked: Desk Speakers"
+        )
+        XCTAssertEqual(
+            state.outputLockUnavailableHelp,
+            "Locked to Desk Speakers. The device is not in the output device list right now and will switch back when it reconnects."
         )
         XCTAssertTrue(state.rows.allSatisfy(\.enabled))
         XCTAssertFalse(state.rows.contains(where: \.isRouteLocked))
+        XCTAssertTrue(state.rows.allSatisfy { !$0.requiresRouteUnlock })
     }
 
     func testInputHidesTheDeviceListWhenNoDefaultExistsAndEveryDeviceIsHidden() {
@@ -651,7 +660,7 @@ final class AudioPanelMapperTests: XCTestCase {
         XCTAssertTrue(state.showsDeviceList, "input keeps the list for a single row")
     }
 
-    func testInputLockKeepsHiddenTargetVisibleAndBlocksSelectionOfOtherRows() throws {
+    func testInputLockKeepsHiddenTargetVisibleAndOffersUnlockConfirmationForOtherRows() throws {
         let localization = makeLocalization(.english)
         let builtIn = AudioInputDevice(
             id: AudioDeviceID(1),
@@ -683,18 +692,22 @@ final class AudioPanelMapperTests: XCTestCase {
         XCTAssertTrue(targetRow.isRouteLocked)
         XCTAssertTrue(targetRow.enabled, "the locked target remains selectable in its own row")
         XCTAssertEqual(targetRow.routeLockHelp, "Unlock")
+        XCTAssertFalse(targetRow.requiresRouteUnlock)
 
         XCTAssertTrue(selectedRow.selected)
-        XCTAssertFalse(selectedRow.enabled, "another current input cannot be selected while a target is locked")
+        XCTAssertTrue(selectedRow.enabled, "another input can be selected after confirming the lock release")
+        XCTAssertTrue(selectedRow.requiresRouteUnlock)
         XCTAssertTrue(selectedRow.helpText.contains("Locked to MacBook Pro Microphone"))
         XCTAssertFalse(selectedRow.showsRouteLock)
 
         XCTAssertTrue(composedRow.showsRouteLock, "the per-source display opt-in still exposes its lock")
         XCTAssertFalse(composedRow.isRouteLocked)
-        XCTAssertFalse(composedRow.enabled)
+        XCTAssertTrue(composedRow.enabled)
+        XCTAssertTrue(composedRow.requiresRouteUnlock)
         XCTAssertTrue(composedRow.canToggleRouteLock, "changing the locked target stays available")
-        XCTAssertEqual(composedRow.routeLockHelp, "Lock to USB Mic")
+        XCTAssertEqual(composedRow.routeLockHelp, "Change lock to USB Mic")
         XCTAssertNil(state.inputLockUnavailableText)
+        XCTAssertNil(state.inputLockUnavailableHelp)
     }
 
     func testMissingInputLockTargetShowsNoticeWithoutBlockingOtherSelections() {
@@ -716,10 +729,15 @@ final class AudioPanelMapperTests: XCTestCase {
 
         XCTAssertEqual(
             state.inputLockUnavailableText,
-            "Locked to Air Mic, but this input device is unavailable."
+            "Locked: Air Mic"
+        )
+        XCTAssertEqual(
+            state.inputLockUnavailableHelp,
+            "Locked to Air Mic. The device is not in the input device list right now and will switch back when it reconnects."
         )
         XCTAssertTrue(state.rows.allSatisfy(\.enabled))
         XCTAssertFalse(state.rows.contains(where: \.isRouteLocked))
+        XCTAssertTrue(state.rows.allSatisfy { !$0.requiresRouteUnlock })
     }
 
     func testUnlockedInputShowsLockButtonOnlyForOptedInSources() throws {
@@ -743,9 +761,10 @@ final class AudioPanelMapperTests: XCTestCase {
         XCTAssertEqual(builtInRow.routeLockHelp, "")
         XCTAssertTrue(usbRow.showsRouteLock)
         XCTAssertFalse(usbRow.isRouteLocked)
-        XCTAssertEqual(usbRow.routeLockHelp, "Lock to USB Mic")
+        XCTAssertEqual(usbRow.routeLockHelp, "Change lock to USB Mic")
         XCTAssertTrue(state.rows.allSatisfy(\.enabled))
         XCTAssertNil(state.inputLockUnavailableText)
+        XCTAssertNil(state.inputLockUnavailableHelp)
     }
 
     func testInputRowsHonorTheVisibleLimitWithLocalExpansion() {

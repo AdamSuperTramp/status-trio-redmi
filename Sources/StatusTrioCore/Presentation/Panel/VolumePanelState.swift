@@ -57,6 +57,9 @@ struct PanelAudioDeviceRow: Equatable, Identifiable, Sendable {
     var isRouteLocked = false
     var canToggleRouteLock = true
     var routeLockHelp = ""
+    /// The row stays clickable, but selecting it must offer to release the
+    /// active lock first rather than switching immediately.
+    var requiresRouteUnlock = false
 }
 
 struct AudioOutputListPreferences: Equatable, Sendable {
@@ -111,6 +114,7 @@ struct VolumePanelState: Equatable, Sendable {
     let listeningModeTaskID: String
     let previewLanguageCode: String
     let outputLockUnavailableText: String?
+    var outputLockUnavailableHelp: String? = nil
 
     /// A readable level or a named current output keeps the slider usable even
     /// while the device list is still loading (or is hidden by preference).

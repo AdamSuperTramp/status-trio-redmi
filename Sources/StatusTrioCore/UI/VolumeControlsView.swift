@@ -46,6 +46,7 @@ struct VolumeControlsView: View {
     var selectionStyle: PanelAudioRoleColorStyle = .accent
 
     @State private var interaction: VolumeControlInteraction
+    @State private var pendingRouteUnlockSwitch: PendingRouteUnlockSwitch?
 
     init(
         state: VolumePanelState,
@@ -142,7 +143,7 @@ struct VolumeControlsView: View {
                     expandLabel: state.expandLabel,
                     collapseLabel: state.collapseLabel,
                     previewLanguageCode: state.previewLanguageCode,
-                    onSelect: { actions.selectOutput($0) },
+                    onSelect: { requestOutputSelection($0) },
                     onSelectListeningMode: { actions.setListeningMode(address: $0, mode: $1) },
                     onToggleLock: { actions.toggleOutputLock($0) },
                     skeleton: state.deviceListPlaceholder,
@@ -152,33 +153,53 @@ struct VolumeControlsView: View {
             }
 
             if let unavailableText = state.outputLockUnavailableText {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.orange)
-                        .accessibilityHidden(true)
-                    Text(unavailableText)
-                        .panelText(.note)
-                        .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    Button {
-                        actions.clearOutputLock()
-                    } label: {
-                        Text(localization.string(.volumeOutputUnlock))
-                            .panelText(.note)
-                            .foregroundStyle(Color.accentColor)
-                    }
-                    .buttonStyle(.plain)
-                    .fixedSize()
-                    .help(localization.string(.volumeOutputUnlock))
-                }
+                PanelRouteLockNotice(
+                    text: unavailableText,
+                    help: state.outputLockUnavailableHelp,
+                    unlockLabel: localization.string(.volumeOutputUnlock),
+                    onUnlock: { actions.clearOutputLock() }
+                )
             }
         }
         .onAppear { synchronizeVolume(synchronizationSnapshot) }
         .onChange(of: synchronizationSnapshot) { snapshot in
             synchronizeVolume(snapshot)
         }
+        .alert(
+            localization.string(.volumeOutputSwitchUnlockTitle),
+            isPresented: Binding(
+                get: { pendingRouteUnlockSwitch != nil },
+                set: { if !$0 { pendingRouteUnlockSwitch = nil } }
+            ),
+            presenting: pendingRouteUnlockSwitch
+        ) { pending in
+            Button(localization.string(.volumeOutputSwitchUnlockAction)) {
+                actions.clearOutputLock()
+                actions.selectOutput(pending.device)
+                pendingRouteUnlockSwitch = nil
+            }
+            Button(localization.string(.commonCancel), role: .cancel) {}
+        } message: { pending in
+            Text(localization.format(
+                .volumeOutputSwitchUnlockMessage,
+                pending.lockedTargetName,
+                pending.deviceName
+            ))
+        }
+    }
+
+    private func requestOutputSelection(_ key: PanelAudioDeviceID) {
+        guard let row = state.rows.first(where: { $0.key == key }),
+              row.requiresRouteUnlock else {
+            actions.selectOutput(key)
+            return
+        }
+        pendingRouteUnlockSwitch = PendingRouteUnlockSwitch(
+            device: key,
+            deviceName: row.displayName,
+            lockedTargetName: state.rows.first(where: \.isRouteLocked)?.displayName
+                ?? localization.string(.volumeOutputUnknownDevice)
+        )
     }
 
     /// Only a truly absent output means the slider has nothing to control. A

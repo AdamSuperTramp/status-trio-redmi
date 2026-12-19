@@ -395,6 +395,7 @@ struct OutputDeviceRow: View {
             .help(state.helpText)
             .accessibilityLabel(state.accessibilityLabel)
             .accessibilityValue(rowAccessibilityValue)
+            .accessibilityHint(state.requiresRouteUnlock ? state.helpText : "")
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if state.showsRouteLock, let onToggleLock {

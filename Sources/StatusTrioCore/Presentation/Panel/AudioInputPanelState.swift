@@ -58,6 +58,7 @@ struct AudioInputPanelState: Equatable, Sendable {
     /// remembered, and selecting another input is allowed only as a temporary
     /// system choice until the target returns.
     let inputLockUnavailableText: String?
+    var inputLockUnavailableHelp: String? = nil
 
     /// A readable level or a selected current input keeps the slider usable even
     /// while the device list is still loading.

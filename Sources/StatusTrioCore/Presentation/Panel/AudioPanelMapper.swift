@@ -109,6 +109,13 @@ enum AudioPanelMapper {
                 lockTargetName ?? localization.string(.volumeOutputUnknownDevice)
             )
         }()
+        let outputLockUnavailableHelp: String? = {
+            guard lockPreferences.target != nil, !lockTargetAvailable else { return nil }
+            return localization.format(
+                .volumeOutputLockedUnavailableHelp,
+                lockTargetName ?? localization.string(.volumeOutputUnknownDevice)
+            )
+        }()
         let rows = outputRows(
             orderedDevices,
             listeningModes: listeningModes,
@@ -172,7 +179,8 @@ enum AudioPanelMapper {
             collapseLabel: localization.string(.volumeOutputCollapse),
             listeningModeTaskID: listeningModeTaskID,
             previewLanguageCode: previewLanguageCode,
-            outputLockUnavailableText: outputLockUnavailableText
+            outputLockUnavailableText: outputLockUnavailableText,
+            outputLockUnavailableHelp: outputLockUnavailableHelp
         )
     }
 
@@ -212,6 +220,13 @@ enum AudioPanelMapper {
             guard lockPreferences.target != nil, !lockTargetAvailable else { return nil }
             return localization.format(
                 .audioInputLockedUnavailable,
+                lockTargetName ?? unknownName
+            )
+        }()
+        let inputLockUnavailableHelp: String? = {
+            guard lockPreferences.target != nil, !lockTargetAvailable else { return nil }
+            return localization.format(
+                .audioInputLockedUnavailableHelp,
                 lockTargetName ?? unknownName
             )
         }()
@@ -286,7 +301,8 @@ enum AudioPanelMapper {
             collapseLabel: localization.string(.audioInputCollapse),
             sliderLabel: localization.string(.audioInputVolume),
             completedScalarRequestID: status.completedScalarRequestID,
-            inputLockUnavailableText: inputLockUnavailableText
+            inputLockUnavailableText: inputLockUnavailableText,
+            inputLockUnavailableHelp: inputLockUnavailableHelp
         )
     }
 
@@ -406,7 +422,7 @@ enum AudioPanelMapper {
                 alias: alias,
                 symbol: iconSource(for: device),
                 selected: device.isCurrent,
-                enabled: !selectionBlocked,
+                enabled: true,
                 accessibilityLabel: label,
                 helpText: selectionBlocked
                     ? localization.format(.volumeOutputLockedSwitchBlocked, lockTargetName)
@@ -437,7 +453,8 @@ enum AudioPanelMapper {
                     ? (routeLocked
                         ? localization.string(.volumeOutputUnlock)
                         : localization.format(.volumeOutputLockTo, displayName))
-                    : ""
+                    : "",
+                requiresRouteUnlock: selectionBlocked
             )
         }
     }
@@ -506,7 +523,7 @@ enum AudioPanelMapper {
                 alias: alias,
                 symbol: iconSource(for: device),
                 selected: selected,
-                enabled: !isBusy && !selectionBlocked,
+                enabled: !isBusy,
                 accessibilityLabel: label,
                 helpText: selectionBlocked
                     ? localization.format(.audioInputLockedSwitchBlocked, lockTargetName)
@@ -520,7 +537,8 @@ enum AudioPanelMapper {
                     ? (inputLocked
                         ? localization.string(.audioInputUnlock)
                         : localization.format(.audioInputLockTo, displayName))
-                    : ""
+                    : "",
+                requiresRouteUnlock: selectionBlocked
             )
         }
     }
