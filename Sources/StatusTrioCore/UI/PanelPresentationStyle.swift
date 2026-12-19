@@ -2,9 +2,9 @@ import AppKit
 import SwiftUI
 
 enum PanelSummaryActionMetrics {
-    static let hitTarget: CGFloat = 24
+    static var hitTarget: CGFloat { RuntimeUIOverrides.shared.metric("panelAction.hitTarget", fallback: 24) }
     /// Named brightness rows add a fixed label column after this icon.
-    static let leadingGlyphSlot: CGFloat = 24
+    static var leadingGlyphSlot: CGFloat { RuntimeUIOverrides.shared.metric("panelAction.leadingGlyphSlot", fallback: 24) }
     /// One fixed square slot for every *trailing* action glyph in a summary row.
     ///
     /// Sizing each action to a fixed slot — instead of its SF Symbol's natural
@@ -20,14 +20,14 @@ enum PanelSummaryActionMetrics {
     /// same width for its text and sliders. A tighter slot would widen those
     /// columns and re-wrap the battery runtime subtitle; a wider one would drift
     /// from the established spacing budget.
-    static let actionSlot: CGFloat = 30
+    static var actionSlot: CGFloat { RuntimeUIOverrides.shared.metric("panelAction.actionSlot", fallback: 30) }
     /// The one gap between trailing action slots. Every summary row uses it, so
     /// a two-icon row and the four-icon battery row share a single rhythm.
-    static let actionSpacing: CGFloat = 2
+    static var actionSpacing: CGFloat { RuntimeUIOverrides.shared.metric("panelAction.actionSpacing", fallback: 2) }
     /// Horizontal padding around a natural-width glyph. Only the non-summary
     /// glyph path uses it (disclosure rows, section headers); summary rows size
     /// their trailing actions with `actionSlot` instead.
-    static let iconInset: CGFloat = 6
+    static var iconInset: CGFloat { RuntimeUIOverrides.shared.metric("panelAction.iconInset", fallback: 6) }
 }
 
 /// One optical and hit-target container for every trailing status-panel action.

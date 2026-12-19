@@ -151,6 +151,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func show(section: SettingsView.Section?, subtopic: SettingsSubtopic?, menuBarInstanceID: UUID? = nil) {
+        localization.reloadRuntimeOverrides()
         if let section {
             pendingSection = section
             pendingSubtopic = subtopic?.section == section ? subtopic : nil

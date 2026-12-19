@@ -1614,6 +1614,7 @@ final class StatusBarController: NSObject {
         presentedFromDock: Bool = false,
         instanceDetailOnly: Bool = false
     ) {
+        localization.reloadRuntimeOverrides()
         hasPresentedPopover = true
         coldOpenPrewarmTask?.cancel()
         coldOpenPrewarmTask = nil

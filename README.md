@@ -86,6 +86,13 @@ bash build.sh
 
 `.local/updates/` 保留最近三份完成更新的备份，失败备份单独保留。手动回退时退出应用，解压对应 `app.zip` 到临时目录，核验签名后替换原路径并启动。仅在需要恢复偏好时趁应用退出执行 `defaults import com.lingsmbp.StatusTrio.dev.redmiair /完整路径/preferences.plist`。回退到临时签名可能再次触发授权。
 
+### 界面文字与尺寸（不重新构建）
+
+文案、面板尺寸、字号、间距等展示数据放在
+`~/Library/Application Support/StatusTrio/ui-overrides.json`。改后重新打开状态面板或设置窗口
+即可生效，不用构建、签名或重启；文件缺失或无效时自动使用内置值。格式、可改 key 和范围见
+[界面文字与尺寸覆盖](docs/runtime-ui-overrides.md)。
+
 ## 验证
 
 | 命令 | 检查范围 |

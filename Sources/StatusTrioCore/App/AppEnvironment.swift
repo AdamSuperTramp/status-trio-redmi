@@ -599,6 +599,9 @@ final class AppEnvironment {
     static func live(
         backgroundUITesting: BackgroundUITestingConfiguration = .disabled
     ) -> AppEnvironment {
+        // Read presentation-only overrides once at startup; the compiled values
+        // remain the fallback. No observer or polling is installed.
+        RuntimeUIOverrides.shared.loadIfChanged()
         let settings = SettingsStore(
             backgroundUITestingForcesHardwareMonitor:
                 backgroundUITesting.isEnabled && backgroundUITesting.opensHardwareDetailRaw != nil

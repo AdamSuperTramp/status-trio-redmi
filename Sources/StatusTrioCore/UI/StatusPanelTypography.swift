@@ -25,13 +25,13 @@ extension EnvironmentValues {
 }
 
 enum PanelLayout {
-    static let width: CGFloat = 330
-    static let side: CGFloat = 14
-    static let end: CGFloat = 12
-    static let dividerGap: CGFloat = 8
-    static let gap: CGFloat = 10
-    static let nameWidth: CGFloat = 60
-    static let valueWidth: CGFloat = 34
+    static var width: CGFloat { RuntimeUIOverrides.shared.metric("panel.width", fallback: 330) }
+    static var side: CGFloat { RuntimeUIOverrides.shared.metric("panel.side", fallback: 14) }
+    static var end: CGFloat { RuntimeUIOverrides.shared.metric("panel.end", fallback: 12) }
+    static var dividerGap: CGFloat { RuntimeUIOverrides.shared.metric("panel.dividerGap", fallback: 8) }
+    static var gap: CGFloat { RuntimeUIOverrides.shared.metric("panel.gap", fallback: 10) }
+    static var nameWidth: CGFloat { RuntimeUIOverrides.shared.metric("panel.nameWidth", fallback: 60) }
+    static var valueWidth: CGFloat { RuntimeUIOverrides.shared.metric("panel.valueWidth", fallback: 34) }
 }
 
 enum PanelText {
@@ -39,10 +39,10 @@ enum PanelText {
 
     func font(bold: Bool = true, medium: Bool = true) -> Font {
         switch self {
-        case .name: return .system(size: 13, weight: medium ? .medium : .regular)
-        case .value: return .system(size: 11, weight: bold ? .semibold : .regular).monospacedDigit()
-        case .heading: return .system(size: 12, weight: bold ? .semibold : .regular)
-        case .note: return .system(size: 11)
+        case .name: return .system(size: RuntimeUIOverrides.shared.metric("panelText.nameSize", fallback: 13), weight: medium ? .medium : .regular)
+        case .value: return .system(size: RuntimeUIOverrides.shared.metric("panelText.valueSize", fallback: 11), weight: bold ? .semibold : .regular).monospacedDigit()
+        case .heading: return .system(size: RuntimeUIOverrides.shared.metric("panelText.headingSize", fallback: 12), weight: bold ? .semibold : .regular)
+        case .note: return .system(size: RuntimeUIOverrides.shared.metric("panelText.noteSize", fallback: 11))
         }
     }
 }

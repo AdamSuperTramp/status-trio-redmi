@@ -3,33 +3,38 @@ import SwiftUI
 
 /// Standard metrics matching macOS System Settings and Reff Mac App design language.
 enum SettingsMetrics {
-    static let groupSpacing: CGFloat = 20
-    static let cardCorner: CGFloat = 10
-    static let rowPaddingH: CGFloat = 14
-    static let rowPaddingV: CGFloat = 10
+    static var groupSpacing: CGFloat { RuntimeUIOverrides.shared.metric("settings.groupSpacing", fallback: 20) }
+    static var cardCorner: CGFloat { RuntimeUIOverrides.shared.metric("settings.cardCorner", fallback: 10) }
+    static var rowPaddingH: CGFloat { RuntimeUIOverrides.shared.metric("settings.rowPaddingH", fallback: 14) }
+    static var rowPaddingV: CGFloat { RuntimeUIOverrides.shared.metric("settings.rowPaddingV", fallback: 10) }
     /// Standard icon size matching System Settings.
-    static let iconSize: CGFloat = 26
-    static let iconCorner: CGFloat = 6.5
+    static var iconSize: CGFloat { RuntimeUIOverrides.shared.metric("settings.iconSize", fallback: 26) }
+    static var iconCorner: CGFloat { RuntimeUIOverrides.shared.metric("settings.iconCorner", fallback: 6.5) }
     /// Where a divider starts, clearing the icon column.
-    static let dividerInset: CGFloat = rowPaddingH + iconSize + 12
+    static var dividerInset: CGFloat { RuntimeUIOverrides.shared.metric("settings.dividerInset", fallback: rowPaddingH + iconSize + 12) }
     /// Outer margin of a settings page. The scrolling card groups and the pinned
     /// menu bar preview above them both span it, so the preview is exactly as
     /// wide as the groups.
-    static let pageMargin: CGFloat = 24
+    static var pageMargin: CGFloat { RuntimeUIOverrides.shared.metric("settings.pageMargin", fallback: 24) }
     /// The page's top margin, owned by the pinned menu bar preview when the page
     /// has one.
-    static let pageTopMargin: CGFloat = 20
+    static var pageTopMargin: CGFloat { RuntimeUIOverrides.shared.metric("settings.pageTopMargin", fallback: 20) }
     /// How far the selection ring is drawn outside its card: the gap plus the
     /// stroke, on every side.
-    static let selectionRingInset: CGFloat = 5
+    static var selectionRingInset: CGFloat { RuntimeUIOverrides.shared.metric("settings.selectionRingInset", fallback: 5) }
     /// Shared preview dimensions for the three-choice app icon settings.
-    static let appIconPictureOptionPreviewSize = CGSize(width: 64, height: 42)
-    static let appIconPictureOptionSpacing: CGFloat = 6
+    static var appIconPictureOptionPreviewSize: CGSize {
+        CGSize(
+            width: RuntimeUIOverrides.shared.metric("settings.appIconPictureOptionPreviewWidth", fallback: 64),
+            height: RuntimeUIOverrides.shared.metric("settings.appIconPictureOptionPreviewHeight", fallback: 42)
+        )
+    }
+    static var appIconPictureOptionSpacing: CGFloat { RuntimeUIOverrides.shared.metric("settings.appIconPictureOptionSpacing", fallback: 6) }
     /// Every pop-up menu in Settings keeps one width, independent of its items.
-    static let menuPickerWidth: CGFloat = 160
+    static var menuPickerWidth: CGFloat { RuntimeUIOverrides.shared.metric("settings.menuPickerWidth", fallback: 160) }
     /// Compact width for the data-collection cadence table, where two pickers
     /// share one card. Ordinary settings rows keep `menuPickerWidth`.
-    static let compactMenuPickerWidth: CGFloat = 96
+    static var compactMenuPickerWidth: CGFloat { RuntimeUIOverrides.shared.metric("settings.compactMenuPickerWidth", fallback: 96) }
     /// Shared card size for the horizontal picture-card pickers (the middle-icon
     /// source chooser and the ring-content chooser).
     ///
@@ -43,9 +48,9 @@ enum SettingsMetrics {
     /// to their per-card share and still fill the 940 pt window's content
     /// column, while two-option rows stay far below half the pane. The sizing
     /// rule is enforced by `SettingsVisualChoicePickerTests`.
-    static let visualChoiceCardWidth: CGFloat = 106
-    static let visualChoiceCardHeight: CGFloat = 42
-    static let visualChoiceSpacing: CGFloat = 8
+    static var visualChoiceCardWidth: CGFloat { RuntimeUIOverrides.shared.metric("settings.visualChoiceCardWidth", fallback: 106) }
+    static var visualChoiceCardHeight: CGFloat { RuntimeUIOverrides.shared.metric("settings.visualChoiceCardHeight", fallback: 42) }
+    static var visualChoiceSpacing: CGFloat { RuntimeUIOverrides.shared.metric("settings.visualChoiceSpacing", fallback: 8) }
 }
 
 /// A titled, rounded card group for settings rows.
@@ -1151,48 +1156,48 @@ extension View {
 /// row builders) makes the sidebar easy to retune without touching behaviour.
 enum SettingsSidebarMetrics {
     /// Space reserved below the traffic-light buttons.
-    static let topInset: CGFloat = 42
+    static var topInset: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.topInset", fallback: 42) }
     /// Outer horizontal margin of the scrolling sidebar content.
-    static let horizontalPadding: CGFloat = 10
+    static var horizontalPadding: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.horizontalPadding", fallback: 10) }
     /// Inner horizontal padding of a category row's own selection area.
-    static let rowHorizontalPadding: CGFloat = 8
+    static var rowHorizontalPadding: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.rowHorizontalPadding", fallback: 8) }
     /// Slightly tighter inner padding for leaf rows so their text keeps a usable
     /// width despite the extra indent.
-    static let subtopicRowHorizontalPadding: CGFloat = 6
+    static var subtopicRowHorizontalPadding: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.subtopicRowHorizontalPadding", fallback: 6) }
 
-    static let categoryRowHeight: CGFloat = 32
-    static let subtopicRowHeight: CGFloat = 26
+    static var categoryRowHeight: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.categoryRowHeight", fallback: 32) }
+    static var subtopicRowHeight: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.subtopicRowHeight", fallback: 26) }
     /// Gap between two folder blocks (folder row plus its pages). Kept in the
     /// 2–4 pt band so the list reads denser than the old 6 pt layout.
-    static let categoryGroupSpacing: CGFloat = 2
+    static var categoryGroupSpacing: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.categoryGroupSpacing", fallback: 2) }
     /// Vertical breathing room around the pinned app-wide group at the bottom.
-    static let pinnedGroupVerticalPadding: CGFloat = 6
+    static var pinnedGroupVerticalPadding: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.pinnedGroupVerticalPadding", fallback: 6) }
     /// Leading inset of the hairline between the scrolling folders and the
     /// pinned group.
-    static let groupSeparatorInset: CGFloat = 18
+    static var groupSeparatorInset: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.groupSeparatorInset", fallback: 18) }
 
     /// Side length of the coloured category tile in the sidebar.
-    static let tileSize: CGFloat = 22
+    static var tileSize: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.tileSize", fallback: 22) }
     /// Fixed glyph column so every category title starts at the same x.
-    static let iconSlotWidth: CGFloat = 18
-    static let iconPointSize: CGFloat = 16
-    static let iconTextSpacing: CGFloat = 10
+    static var iconSlotWidth: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.iconSlotWidth", fallback: 18) }
+    static var iconPointSize: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.iconPointSize", fallback: 16) }
+    static var iconTextSpacing: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.iconTextSpacing", fallback: 10) }
     /// Drawn box for the custom Bluetooth rune before it is centered in the slot.
-    static let runeFrame: CGFloat = 26
-    static let runeStroke: CGFloat = 1.8
+    static var runeFrame: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.runeFrame", fallback: 26) }
+    static var runeStroke: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.runeStroke", fallback: 1.8) }
 
-    static let categoryFontSize: CGFloat = 13
-    static let subtopicFontSize: CGFloat = 12
-    static let aboutVersionFontSize: CGFloat = 10
-    static let chevronPointSize: CGFloat = 10
+    static var categoryFontSize: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.categoryFontSize", fallback: 13) }
+    static var subtopicFontSize: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.subtopicFontSize", fallback: 12) }
+    static var aboutVersionFontSize: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.aboutVersionFontSize", fallback: 10) }
+    static var chevronPointSize: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.chevronPointSize", fallback: 10) }
 
     /// Leading inset of a leaf row from the sidebar content edge. It is chosen so
     /// the leaf *text* lines up on the same vertical column as the parent
     /// category's *text* (not its tile), so the whole group reads as one aligned
     /// text grid: outer padding + this indent + leaf row padding = parent text x.
-    static let subtopicIndent: CGFloat = 34
-    static let subtopicCornerRadius: CGFloat = 6
-    static let categoryCornerRadius: CGFloat = 6
+    static var subtopicIndent: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.subtopicIndent", fallback: 34) }
+    static var subtopicCornerRadius: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.subtopicCornerRadius", fallback: 6) }
+    static var categoryCornerRadius: CGFloat { RuntimeUIOverrides.shared.metric("settingsSidebar.categoryCornerRadius", fallback: 6) }
 
     /// Lightweight expand/collapse and selection animation (0.16–0.18 s).
     static let expandAnimationDuration: Double = 0.17

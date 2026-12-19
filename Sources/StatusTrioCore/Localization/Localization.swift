@@ -34,6 +34,7 @@ final class Localization: ObservableObject {
     private let defaults: UserDefaults
     private var preferredLanguages: [String]
     private let bundleProvider: (AppLanguage) -> Bundle?
+    private let runtimeOverrides: RuntimeUIOverrides
     private var bundleCache: [AppLanguage: Bundle] = [:]
     nonisolated(unsafe) private var localeObserver: NSObjectProtocol?
 
@@ -42,11 +43,13 @@ final class Localization: ObservableObject {
         preferredLanguages: [String] = Locale.preferredLanguages,
         bundleProvider: @escaping (AppLanguage) -> Bundle? = {
             Localization.resourceBundle(for: $0)
-        }
+        },
+        runtimeOverrides: RuntimeUIOverrides = .shared
     ) {
         self.defaults = defaults
         self.preferredLanguages = preferredLanguages
         self.bundleProvider = bundleProvider
+        self.runtimeOverrides = runtimeOverrides
 
         let storedPreference = defaults.string(forKey: Self.defaultsKey)
         let preference: LanguagePreference
@@ -131,6 +134,9 @@ final class Localization: ObservableObject {
         _ key: LocalizationKey,
         in language: AppLanguage
     ) -> String? {
+        if let value = runtimeOverrides.string(key: key.rawValue, language: language.rawValue) {
+            return value
+        }
         guard let bundle = bundle(for: language) else { return nil }
         let value = bundle.localizedString(
             forKey: key.rawValue,
@@ -139,6 +145,14 @@ final class Localization: ObservableObject {
         )
         guard !value.isEmpty, value != key.rawValue else { return nil }
         return value
+    }
+
+    /// Re-reads the presentation override file if it changed and lets SwiftUI
+    /// re-resolve localized strings. Called before opening UI, never on a timer.
+    func reloadRuntimeOverrides() {
+        if runtimeOverrides.loadIfChanged() {
+            objectWillChange.send()
+        }
     }
 
     static func resourceBundle(for language: AppLanguage) -> Bundle? {
