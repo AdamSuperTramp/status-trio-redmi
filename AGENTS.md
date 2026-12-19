@@ -6,6 +6,8 @@
 
 新增或修改看板模块、详情页和设置项前阅读[本应用设计规范](docs/design/STATUS-TRIO-DESIGN-SYSTEM.md)。复用 PanelText、PanelLayout、PanelSummaryActionMetrics、SettingsChrome 和共用交互组件。同类文字、数值、对齐和操作状态遵循统一规则，禁止按选中状态改变设备名字重。新增通用样式时同步更新规范和回归用例。
 
+新增或修改界面内容时按[界面内容的免构建归类](docs/runtime-ui-overrides.md#新增界面内容的默认归类)处理：只影响呈现的文案、尺寸、颜色、图标名和简单设置项的展示定义默认走运行时覆盖，不必逐次问用户；新增文案必须走 `LocalizationKey`，新增展示数值、颜色或图标名必须先在 `RuntimeUIOverrides` 登记 key、范围与回退值。控制逻辑、安全边界和持久化语义继续留在 Swift。
+
 ## 本项目 Git 自动同步
 
 用户于 2026-12-16 授权，每次本项目任务完成并通过相应验证后，自动暂存本次改动、提交并推送至本仓库 GitHub origin，无需再次询问。任务结束时执行，不设置定时任务或后台监听。

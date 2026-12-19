@@ -78,3 +78,33 @@
 ```swift
 static var width: CGFloat { RuntimeUIOverrides.shared.metric("panel.width", fallback: 330) }
 ```
+
+## 新增界面内容的默认归类
+
+以后新增或修改界面内容时直接按这张表处理，不用再逐次确认哪些能免构建。
+只影响呈现的数据优先外置；会影响行为、安全或存储的内容留在 Swift 里，按正常流程测试和构建。
+
+| 内容 | 默认归类 | 做法 |
+|---|---|---|
+| 所有用户可见文案：标题、说明、按钮、菜单、提示、tooltip、无障碍标签、空态和错误说明、单位 | 免构建 | 必须走 `LocalizationKey` 和 `Localization.string`，同步补中英资源。不得写 `chinese ? "…" : "…"` 或直接把中英文写进视图。新 key 编译一次后，以后改措辞只改覆盖值。 |
+| 展示尺寸与外观数值：宽高、边距、间距、行高、字号、圆角、图标尺寸、透明度、动画时长 | 免构建 | 在 `RuntimeUIOverrides` 登记 metric key、范围和内置回退值，调用点用 `RuntimeUIOverrides.shared.metric(...)` 读取。 |
+| 语义色、SF Symbol 名称、字体粗细 | 免构建 | 做成有白名单和校验的覆盖项（颜色按分量校验，Symbol 名确认系统能找到）；无效值回退内置值。 |
+| 简单设置项的展示定义：标题、说明、选项文字、分组内顺序 | 免构建 | 文字走 `LocalizationKey`；控件类型和页面结构仍由 Swift 决定。 |
+| 简单设置项的默认值、选项、范围、步长 | 可免构建，先接入统一 schema | 值仍写回原 `SettingsStore` key，只接受白名单内的合法值；存储 key、迁移和导入导出规则不变。 |
+| 本机数据和用户选择：设置当前值、设备别名/配色/顺序、终端设备清单、插件 data.json | 免构建 | 用原来的 `SettingsStore`、本机 JSON 或插件数据，不放进 `ui-overrides.json`。 |
+| 控制逻辑、条件分支、界面和控件结构、新增功能或交互 | 必须构建 | 留在 Swift，不属于界面覆盖。 |
+
+不纳入免构建范围：超时、刷新间隔、轮询、重试、并发、缓存有效期、校验门槛，
+设备身份核验、配对摘要、权限、签名，`UserDefaults` key、迁移和导入导出语义。
+
+### 新增覆盖项时
+
+1. 在 `RuntimeUIOverrides` 登记 key、类型、范围、白名单和内置回退值；
+2. 调用点改成读取这个 key，不再使用字面量；
+3. 同步更新本文档和回归测试：合法值生效，非法值回退，未覆盖时行为不变；
+4. 不新增定时器、文件监听、进程或网络请求，仍在打开状态面板或设置窗口时读取。
+
+目前已经接入的是 `strings`（1855 条 `LocalizationKey` 文案）和 `metrics`（63 项）。
+色板、图标名和简单设置项定义还没有接入。现存直接写死的中英文（`chinese ?` 三元式和
+`BluetoothPanelStrings.text` 一类 helper 等）也还没迁入；迁成 `LocalizationKey` 后
+即可用 `strings` 覆盖，迁移本身需构建一次。
