@@ -146,7 +146,7 @@ private struct BatterySummaryLabel: View {
                 .monospacedDigit()
             Text(
                 showsHighPowerMode
-                    ? localization.string(.highPowerModeToggle)
+                    ? localization.string(.powerModeHigh)
                     : subtitle
             )
             .panelText(.note)
@@ -344,7 +344,7 @@ private struct PairedPowerState: View {
     var body: some View {
         let showsHighPowerMode = controller.isHighPowerMode
         PairedSectionLabel(state: state,
-            subtitle: showsHighPowerMode ? localization.string(.highPowerModeToggle) : subtitle,
+            subtitle: showsHighPowerMode ? localization.string(.powerModeHigh) : subtitle,
             chevron: state.intent == .batteryDetails, caution: caution,
             subtitleColor: showsHighPowerMode ? Color.secondary : subtitleColor)
     }

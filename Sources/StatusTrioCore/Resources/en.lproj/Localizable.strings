@@ -333,8 +333,7 @@
 "battery.state.notPresent" = "No battery";
 "battery.state.charged" = "Fully charged";
 "battery.state.calculatingTimeToFull" = "Calculating…";
-"battery.state.trickleCharging" = "Still trickle charging";
-"battery.state.lowPowerMode" = "Low Power Mode";
+"battery.state.trickleCharging" = "Trickle charge";
 "battery.state.lowPowerMode.short" = "Low";
 "battery.state.connectedToPower" = "Connected to power";
 "battery.state.onBattery" = "On battery";

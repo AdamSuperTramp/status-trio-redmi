@@ -63,7 +63,7 @@ final class PresentationTextMapperTests: XCTestCase {
                 makeBattery(isLowPowerMode: true, isConnectedToPower: true),
                 localization: localization
             ),
-            "低电量模式"
+            "低电量"
         )
         XCTAssertEqual(
             PanelPresentationMapper.batterySubtitle(
@@ -84,7 +84,7 @@ final class PresentationTextMapperTests: XCTestCase {
     func testBatterySubtitleShowsTrickleChargingAtFullPercentage() {
         let localization = makeLocalization(.simplifiedChinese)
         let trickle = localization.string(.batteryStateTrickleCharging)
-        XCTAssertEqual(trickle, "仍在进行涓流充电")
+        XCTAssertEqual(trickle, "涓流充电中")
 
         // 100%, still charging, not yet reported charged → trickle copy.
         XCTAssertEqual(
@@ -152,7 +152,7 @@ final class PresentationTextMapperTests: XCTestCase {
         localization.setPreference(.language(.english))
         XCTAssertEqual(
             localization.string(.batteryStateTrickleCharging),
-            "Still trickle charging"
+            "Trickle charge"
         )
     }
     func testBatteryRuntimeFormattingAndUnknownFallback() {
@@ -188,10 +188,10 @@ final class PresentationTextMapperTests: XCTestCase {
              "25m"),
             (makeBattery(isConnectedToPower: true, timeToEmptyMinutes: 85), "已连接电源"),
             (makeBattery(isLowPowerMode: true, isConnectedToPower: true, timeToEmptyMinutes: 85),
-             "低电量模式"),
+             "低电量"),
             (makeBattery(isLowPowerMode: true, timeToEmptyMinutes: 85),
              "低· 1h 25m"),
-            (makeBattery(isLowPowerMode: true, timeToEmptyMinutes: 0), "低电量模式")
+            (makeBattery(isLowPowerMode: true, timeToEmptyMinutes: 0), "低电量")
         ]
         for (status, expected) in cases {
             XCTAssertEqual(
@@ -206,6 +206,10 @@ final class PresentationTextMapperTests: XCTestCase {
         let lowPowerExpected: [AppLanguage: String] = [
             .english: "Low· 1h 25m",
             .simplifiedChinese: "低· 1h 25m"
+        ]
+        let lowPowerStateExpected: [AppLanguage: String] = [
+            .english: "Low Power",
+            .simplifiedChinese: "低电量"
         ]
         for language in AppLanguage.allCases {
             localization.setPreference(.language(language))
@@ -232,6 +236,14 @@ final class PresentationTextMapperTests: XCTestCase {
                     localization: localization
                 ),
                 lowPowerExpected[language]!,
+                language.rawValue
+            )
+            XCTAssertEqual(
+                PanelPresentationMapper.batterySubtitle(
+                    makeBattery(isLowPowerMode: true, isConnectedToPower: true),
+                    localization: localization
+                ),
+                lowPowerStateExpected[language]!,
                 language.rawValue
             )
         }

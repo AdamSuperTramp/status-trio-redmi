@@ -336,8 +336,7 @@
 "battery.state.notPresent" = "无电池设备";
 "battery.state.charged" = "已充满";
 "battery.state.calculatingTimeToFull" = "计算中…";
-"battery.state.trickleCharging" = "仍在进行涓流充电";
-"battery.state.lowPowerMode" = "低电量模式";
+"battery.state.trickleCharging" = "涓流充电中";
 "battery.state.lowPowerMode.short" = "低";
 "battery.state.connectedToPower" = "已连接电源";
 "battery.state.onBattery" = "电池供电";
