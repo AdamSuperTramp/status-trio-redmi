@@ -269,6 +269,8 @@ enum PanelPresentationMapper {
         return localization.format(.batteryTitle, battery.percentage)
     }
 
+    /// Compact charging estimate for the battery summary: `53m`, or
+    /// `1h 25m → 90%` when a charge limit shortens the target.
     static func batteryTimeToFullText(
         minutes: Int?,
         targetPercent: Int? = nil,
@@ -278,37 +280,23 @@ enum PanelPresentationMapper {
             return localization.string(.batteryStateCalculatingTimeToFull)
         }
 
+        let duration = compactDuration(minutes: minutes)
+        guard let targetPercent else { return duration }
+        return "\(duration) → \(targetPercent)%"
+    }
+
+    /// Compact duration shared by the battery summary's runtime and charge
+    /// estimates. A zero minute part is omitted, so an exact hour reads `2h`.
+    private static func compactDuration(minutes: Int) -> String {
         let hours = minutes / 60
         let remainingMinutes = minutes % 60
-        if let targetPercent {
-            if hours == 0 {
-                return localization.format(
-                    .batteryTimeToChargeLimitMinutes,
-                    remainingMinutes,
-                    targetPercent
-                )
-            }
-            if remainingMinutes == 0 {
-                return localization.format(
-                    .batteryTimeToChargeLimitHours,
-                    hours,
-                    targetPercent
-                )
-            }
-            return localization.format(
-                .batteryTimeToChargeLimitHoursMinutes,
-                hours,
-                remainingMinutes,
-                targetPercent
-            )
-        }
         if hours == 0 {
-            return localization.format(.batteryTimeToFullMinutes, remainingMinutes)
+            return "\(remainingMinutes)m"
         }
         if remainingMinutes == 0 {
-            return localization.format(.batteryTimeToFullHours, hours)
+            return "\(hours)h"
         }
-        return localization.format(.batteryTimeToFullHoursMinutes, hours, remainingMinutes)
+        return "\(hours)h \(remainingMinutes)m"
     }
 
     /// IOKit's time-to-full estimate targets 100%. When macOS holds the battery
@@ -337,16 +325,7 @@ enum PanelPresentationMapper {
     static func batteryRuntimeText(_ battery: BatteryStatus) -> String? {
         guard !battery.isConnectedToPower, !battery.isCharging,
               let minutes = battery.timeToEmptyMinutes, minutes > 0 else { return nil }
-
-        let hours = minutes / 60
-        let remainingMinutes = minutes % 60
-        if hours == 0 {
-            return "\(remainingMinutes)m"
-        }
-        if remainingMinutes == 0 {
-            return "\(hours)h"
-        }
-        return "\(hours)h \(remainingMinutes)m"
+        return compactDuration(minutes: minutes)
     }
 
     static func batterySubtitle(
@@ -362,7 +341,7 @@ enum PanelPresentationMapper {
         // macOS already reports 100% while the battery management system is
         // still finishing the charge. `isCharged` stays false until that ends,
         // which can take about an hour, so without this branch the panel would
-        // keep saying "Calculating time to full" for a battery that is full.
+        // keep showing the calculating placeholder for a battery that is full.
         // This is a display-only description: it does not assert a strict
         // hardware trickle mode, and it never recomputes the percentage.
         if battery.isConnectedToPower,

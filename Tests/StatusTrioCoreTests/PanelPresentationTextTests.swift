@@ -49,14 +49,14 @@ final class PresentationTextMapperTests: XCTestCase {
                 ),
                 localization: localization
             ),
-            "预计 1 小时 25 分钟充满"
+            "1h 25m"
         )
         XCTAssertEqual(
             PanelPresentationMapper.batterySubtitle(
                 makeBattery(isCharging: true, isConnectedToPower: true, percentage: 80),
                 localization: localization
             ),
-            "正在计算充满时间"
+            "计算中…"
         )
         XCTAssertEqual(
             PanelPresentationMapper.batterySubtitle(
@@ -105,7 +105,7 @@ final class PresentationTextMapperTests: XCTestCase {
                 ),
                 localization: localization
             ),
-            "预计 35 分钟充满"
+            "35m"
         )
         XCTAssertEqual(
             PanelPresentationMapper.batterySubtitle(
@@ -117,7 +117,7 @@ final class PresentationTextMapperTests: XCTestCase {
                 ),
                 localization: localization
             ),
-            "预计 1 小时 25 分钟充满"
+            "1h 25m"
         )
         // System-reported charged always wins, even at 100% while charging.
         XCTAssertEqual(
@@ -146,7 +146,7 @@ final class PresentationTextMapperTests: XCTestCase {
                 makeBattery(isCharging: true, isConnectedToPower: false, percentage: 100),
                 localization: localization
             ),
-            "正在计算充满时间"
+            "计算中…"
         )
 
         localization.setPreference(.language(.english))
@@ -183,9 +183,9 @@ final class PresentationTextMapperTests: XCTestCase {
         let cases: [(BatteryStatus, String)] = [
             (makeBattery(isPresent: false, timeToEmptyMinutes: 85), "无电池设备"),
             (makeBattery(isCharged: true, timeToEmptyMinutes: 85), "已充满"),
-            (makeBattery(isCharging: true, timeToEmptyMinutes: 85), "正在计算充满时间"),
+            (makeBattery(isCharging: true, timeToEmptyMinutes: 85), "计算中…"),
             (makeBattery(isCharging: true, timeToFullChargeMinutes: 25, timeToEmptyMinutes: 85),
-             "预计 25 分钟充满"),
+             "25m"),
             (makeBattery(isConnectedToPower: true, timeToEmptyMinutes: 85), "已连接电源"),
             (makeBattery(isLowPowerMode: true, isConnectedToPower: true, timeToEmptyMinutes: 85),
              "低电量模式"),
@@ -240,14 +240,14 @@ final class PresentationTextMapperTests: XCTestCase {
     func testBatteryTimeToFullFormatting() {
         let localization = makeLocalization(.simplifiedChinese)
         let cases: [(Int?, String)] = [
-            (1, "预计 1 分钟充满"),
-            (59, "预计 59 分钟充满"),
-            (60, "预计 1 小时充满"),
-            (85, "预计 1 小时 25 分钟充满"),
-            (120, "预计 2 小时充满"),
-            (nil, "正在计算充满时间"),
-            (0, "正在计算充满时间"),
-            (-1, "正在计算充满时间")
+            (1, "1m"),
+            (59, "59m"),
+            (60, "1h"),
+            (85, "1h 25m"),
+            (120, "2h"),
+            (nil, "计算中…"),
+            (0, "计算中…"),
+            (-1, "计算中…")
         ]
 
         for (minutes, expected) in cases {
@@ -265,10 +265,10 @@ final class PresentationTextMapperTests: XCTestCase {
     func testBatteryTimeToFullFormattingTargetsChargeLimit() {
         let localization = makeLocalization(.simplifiedChinese)
         let cases: [(Int?, String)] = [
-            (1, "预计 1 分钟充到 90%"),
-            (60, "预计 1 小时充到 90%"),
-            (85, "预计 1 小时 25 分钟充到 90%"),
-            (nil, "正在计算充满时间")
+            (1, "1m → 90%"),
+            (60, "1h → 90%"),
+            (85, "1h 25m → 90%"),
+            (nil, "计算中…")
         ]
 
         for (minutes, expected) in cases {
@@ -334,7 +334,7 @@ final class PresentationTextMapperTests: XCTestCase {
                 ),
                 localization: localization
             ),
-            "预计 30 分钟充到 90%"
+            "30m → 90%"
         )
     }
 
@@ -415,7 +415,7 @@ final class PresentationTextMapperTests: XCTestCase {
                 snapshot,
                 localization: localization
             ),
-            "电池 73%（预计 1 小时 25 分钟充满），Wi-Fi 3 格，音量 50% · 2 格"
+            "电池 73%（1h 25m），Wi-Fi 3 格，音量 50% · 2 格"
         )
     }
 

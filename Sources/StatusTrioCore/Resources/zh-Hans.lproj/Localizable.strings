@@ -335,14 +335,8 @@
 "battery.title.powerUnavailable" = "功耗 · 暂不可用";
 "battery.state.notPresent" = "无电池设备";
 "battery.state.charged" = "已充满";
-"battery.state.calculatingTimeToFull" = "正在计算充满时间";
+"battery.state.calculatingTimeToFull" = "计算中…";
 "battery.state.trickleCharging" = "仍在进行涓流充电";
-"battery.timeToFull.minutes" = "预计 %d 分钟充满";
-"battery.timeToFull.hours" = "预计 %d 小时充满";
-"battery.timeToFull.hoursMinutes" = "预计 %d 小时 %d 分钟充满";
-"battery.timeToChargeLimit.minutes" = "预计 %d 分钟充到 %d%%";
-"battery.timeToChargeLimit.hours" = "预计 %d 小时充到 %d%%";
-"battery.timeToChargeLimit.hoursMinutes" = "预计 %d 小时 %d 分钟充到 %d%%";
 "battery.state.lowPowerMode" = "低电量模式";
 "battery.state.lowPowerMode.short" = "低";
 "battery.state.connectedToPower" = "已连接电源";
