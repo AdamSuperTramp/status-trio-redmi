@@ -1940,5 +1940,5 @@
 "panel.local.Alias" = "Short name (optional)";
 "panel.local.Battery" = "Low battery text (orange at 20%, red at 10%)";
 "panel.local.Feedback" = "Highlight errors and unknown states";
-"panel.local.Screen" = "Use a bordered screen button";
+"panel.local.Screen" = "Use the power icon for the display";
 "panel.local.Updating" = "Refreshing";

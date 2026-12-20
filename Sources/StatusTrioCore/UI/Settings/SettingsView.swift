@@ -332,7 +332,7 @@ struct SettingsView: View {
             .frame(minHeight: SettingsSidebarMetrics.categoryRowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelRowStyle(compact: true))
         .accessibilityValue(
             isExpanded
                 ? localization.string(.commonExpanded)
@@ -394,7 +394,7 @@ struct SettingsView: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelRowStyle(compact: true))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         // The About row shows only the short version so it cannot wrap or
         // truncate; the full identity stays in the tooltip and the About pane.
@@ -459,7 +459,7 @@ struct SettingsView: View {
             .padding(.leading, SettingsSidebarMetrics.subtopicIndent)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelRowStyle(compact: true))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         // The About row shows only the short version so it cannot wrap or
         // truncate; the full identity (version + development codename) stays

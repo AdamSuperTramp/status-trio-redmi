@@ -134,15 +134,15 @@ struct LampPaletteSettings: View {
             Circle().fill(LampPalette.swatch(id)).frame(width: 15, height: 15)
             if editing == id {
                 TextField(name, text: $draft).onSubmit { save(id) }.onExitCommand { editing = nil }
-                Button(chinese ? "保存" : "Save") { save(id) }.buttonStyle(.borderless)
+                Button(chinese ? "保存" : "Save") { save(id) }.buttonStyle(.borderless).panelLinkFeedback()
             } else {
-                Text(name).lineLimit(1).onTapGesture(count: 2) { draft = name; editing = id }
+                Text(name).lineLimit(1).panelLinkFeedback().onTapGesture(count: 2) { draft = name; editing = id }
                 Spacer()
                 Text(chinese ? "可调亮度" : "Dimmable")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Button(preview.color == id ? "…" : (chinese ? "预览" : "Preview")) { preview.start(id) }
-                .buttonStyle(.borderless).disabled(preview.color != nil)
+                .buttonStyle(.borderless).panelLinkFeedback().disabled(preview.color != nil)
             PanelActionGlyph(systemName: "line.3.horizontal", font: .caption, size: 18).foregroundStyle(.tertiary)
         }.padding(.vertical, 3)
     }

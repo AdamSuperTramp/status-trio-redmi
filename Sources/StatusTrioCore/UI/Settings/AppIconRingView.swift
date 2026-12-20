@@ -924,6 +924,7 @@ struct AppIconRingView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .panelLinkFeedback()
                 .onTapGesture { openBatteryChargeSettings() }
                 .accessibilityAddTraits(.isLink)
             }

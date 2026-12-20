@@ -272,7 +272,7 @@ struct BluetoothSectionView: View {
                                     Image(systemName: isShown ? "checkmark.square.fill" : (isHidden ? "xmark.square.fill" : "square"))
                                         .foregroundStyle(isShown ? Color.accentColor : Color.secondary)
                                 }
-                                .buttonStyle(.plain)
+                                .panelGlyphFeedback()
                                 .accessibilityLabel(device.name)
                                 .accessibilityValue(localization.string(isShown ? .bluetoothVisibilityAlways : (isHidden ? .bluetoothVisibilityHidden : .bluetoothVisibilityDefault)))
 

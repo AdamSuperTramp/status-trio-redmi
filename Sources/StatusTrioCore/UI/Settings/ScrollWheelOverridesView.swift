@@ -22,7 +22,7 @@ struct ScrollWheelOverridesView: View {
                 } label: {
                     Image(systemName: "plus.circle")
                 }
-                .buttonStyle(.plain)
+                .panelGlyphFeedback()
                 .help(localization.string(.scrollOverridesAdd))
                 Spacer()
             }.padding(.horizontal, 2)
@@ -70,7 +70,7 @@ struct ScrollWheelOverridesView: View {
                 Button {
                     store.scrollWheelOverrides.removeAll { $0.id == entry.id }
                 } label: { Image(systemName: "trash") }
-                .buttonStyle(.plain)
+                .panelGlyphFeedback()
                 .help(localization.string(.scrollOverridesDelete))
             }
             HStack {

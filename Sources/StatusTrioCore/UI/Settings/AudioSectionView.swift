@@ -743,7 +743,7 @@ private struct AudioDeviceOrderRow<Icon: View>: View {
                 Button(action: editAlias) {
                     Image(systemName: "pencil")
                 }
-                .buttonStyle(.borderless)
+                .panelGlyphFeedback()
                 .help(localization.string(.settingsAudioAliasEdit))
                 .accessibilityLabel(localization.string(.settingsAudioAliasEdit))
             }
@@ -756,7 +756,7 @@ private struct AudioDeviceOrderRow<Icon: View>: View {
                         .frame(width: 20, height: 20)
                         .foregroundStyle(showsRouteLock ? Color.accentColor : Color.secondary)
                 }
-                .buttonStyle(.borderless)
+                .panelGlyphFeedback()
                 .help(localization.string(.settingsAudioInputLockToggle))
                 .accessibilityLabel(localization.string(.settingsAudioInputLockToggle))
                 .accessibilityValue(localization.string(

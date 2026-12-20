@@ -78,7 +78,7 @@ struct TerminalSettings: View {
             Text(item.available ? item.detail : l.string(.terminalOffline) + " · " + item.detail)
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             Button { editing = item } label: { Image(systemName: "pencil") }
-                .buttonStyle(.borderless).help(l.string(.terminalEdit))
+                .panelGlyphFeedback().help(l.string(.terminalEdit))
         }
     }
 
@@ -202,7 +202,7 @@ struct DeviceAppearancePicker: View {
                 Button { tint = choice } label: {
                     Circle().fill(choice.color).frame(width: 22, height: 22)
                         .overlay { if tint == choice { Image(systemName: "checkmark").foregroundStyle(.white) } }
-                }.buttonStyle(.plain).accessibilityLabel(choice.rawValue)
+                }.buttonStyle(PanelSurfaceButtonStyle(.swatch)).accessibilityLabel(choice.rawValue)
             }
         }
     }

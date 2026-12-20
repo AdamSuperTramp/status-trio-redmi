@@ -81,46 +81,32 @@ struct SignalScreenButton: View {
     @ObservedObject var monitor: SignalMonitor
     @EnvironmentObject private var l: Localization
 
-    @AppStorage("local.panel.screenButton") private var bordered = true
-    private var title: LocalizationKey {
-        guard let on = monitor.reading.screenOn else { return .signalScreen }
-        return on ? .signalScreenOff : .signalScreenOn
+    @AppStorage("local.panel.screenButton") private var usePowerIcon = true
+
+    static func actionTitle(screenOn: Bool?) -> LocalizationKey {
+        guard let screenOn else { return .signalScreenUnknown }
+        return screenOn ? .signalScreenOff : .signalScreenOn
     }
 
     var body: some View {
-        Button { monitor.toggleScreen() } label: {
-            Text(l.string(title))
-                .font(.system(.caption, weight: .medium))
-                .lineLimit(1)
-                .fixedSize()
+        let on = monitor.reading.screenOn
+        let label = l.string(Self.actionTitle(screenOn: on))
+        Group {
+            if usePowerIcon {
+                PanelPowerButton(isOn: on, canSet: !monitor.busy,
+                                 size: PanelSummaryActionMetrics.hitTarget) {
+                    monitor.toggleScreen()
+                }
+            } else {
+                Button(l.string(on == nil ? .signalScreen : Self.actionTitle(screenOn: on))) {
+                    monitor.toggleScreen()
+                }
+                .buttonStyle(PanelRowStyle(compact: true))
+                .disabled(monitor.busy || on == nil)
+            }
         }
-        .buttonStyle(ScreenActionStyle(bordered: bordered, wake: monitor.reading.screenOn == false))
-        .disabled(monitor.busy || monitor.reading.screenOn == nil)
-        .help(l.string(.signalScreenHint))
-    }
-}
-
-private struct ScreenActionStyle: ButtonStyle {
-    let bordered: Bool
-    let wake: Bool
-    @Environment(\.isEnabled) private var enabled
-    @State private var hovered = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        let metrics = RuntimeUIOverrides.shared
-        let active = enabled && (hovered || configuration.isPressed)
-        let color: Color = wake && enabled ? .accentColor : .primary
-        let shape = RoundedRectangle(cornerRadius: metrics.metric("panel.screenRadius", fallback: 6), style: .continuous)
-        let fill = metrics.metric(active ? "panel.screenHover" : "panel.screenTint", fallback: active ? 0.11 : 0.055)
-        return configuration.label
-            .foregroundStyle(enabled ? color.opacity(0.82) : Color.secondary)
-            .padding(.horizontal, metrics.metric("panel.screenPadding", fallback: 10))
-            .frame(minHeight: PanelSummaryActionMetrics.hitTarget)
-            .background(shape.fill(color.opacity(bordered || active ? Double(fill) : 0)))
-            .overlay(shape.strokeBorder(color.opacity(bordered
-                ? Double(metrics.metric("panel.screenBorder", fallback: 0.12)) : 0)))
-            .contentShape(shape)
-            .opacity(configuration.isPressed ? 0.68 : 1)
-            .onHover { hovered = $0 }
+        .help(monitor.busy ? l.string(.localPanelUpdating) : label)
+        .accessibilityLabel(label)
+        .accessibilityHint(l.string(.signalScreenHint))
     }
 }

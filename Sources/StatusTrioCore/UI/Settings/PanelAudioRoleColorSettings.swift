@@ -63,7 +63,7 @@ struct PanelAudioRoleColorSettings: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
             }
-            .buttonStyle(.plain)
+            .panelGlyphFeedback()
             .help(localization.string(.settingsBatteryColorsReset))
             .accessibilityLabel(
                 localization.format(

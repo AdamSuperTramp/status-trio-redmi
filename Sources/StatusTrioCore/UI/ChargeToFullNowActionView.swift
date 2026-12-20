@@ -87,7 +87,7 @@ struct ChargeToFullNowActionView: View {
         }
     }
 
-    /// Mirrors the button's disabled state so the hover sheen only appears on
+    /// Mirrors the button's disabled state so the highlight only appears on
     /// a button the user can actually press.
     private var isActionEnabled: Bool {
         !(presentation.isApplying
@@ -182,29 +182,23 @@ struct ChargeActionButton: View {
             .modifier(
                 ChargeActionSurface(
                     cardStyle: cardStyle,
-                    scheme: scheme,
-                    isInteractive: isEnabled && !isBusy
+                    scheme: scheme
                 )
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelSurfaceButtonStyle(.charge))
         .disabled(!isEnabled || isBusy)
         .accessibilityLabel(label)
     }
 }
 
-/// Panel-aware surface for the Charge to Full Now action: interactive native
+/// The button style owns hover and press feedback over this native
 /// glass on Liquid Glass, a light wash over the frosted panel, and an opaque
 /// adaptive base on solid — with a shared corner aligned to the cards.
 struct ChargeActionSurface: ViewModifier {
     let cardStyle: PanelCardSurfaceStyle
     let scheme: ColorScheme
-    /// Only a button the user can actually press earns the hover sheen.
-    let isInteractive: Bool
-
-    @State private var isHovering = false
-
     private var shape: RoundedRectangle {
         RoundedRectangle(
             cornerRadius: ChargeToFullNowActionMetrics.cornerRadius,
@@ -212,44 +206,12 @@ struct ChargeActionSurface: ViewModifier {
         )
     }
 
-    /// The liquid-glass gloss kept in sync with the quick-action pills: a
-    /// faint white fill plus a brighter rim, revealed only while the pointer
-    /// rests on an enabled button.
-    private var showsHoverGloss: Bool {
-        isInteractive && isHovering
-    }
-
     @ViewBuilder
     func body(content: Content) -> some View {
-        surface(content)
-            .overlay {
-                if showsHoverGloss {
-                    shape.fill(Color.white.opacity(0.06))
-                        .overlay {
-                            shape.strokeBorder(
-                                Color.white.opacity(0.22),
-                                lineWidth: 1
-                            )
-                        }
-                        .allowsHitTesting(false)
-                }
-            }
-            .animation(.easeOut(duration: 0.12), value: showsHoverGloss)
-            .onHover { hovering in
-                if isInteractive {
-                    isHovering = hovering
-                } else {
-                    isHovering = false
-                }
-            }
-    }
-
-    @ViewBuilder
-    private func surface(_ content: Content) -> some View {
         switch cardStyle {
         case .glass:
             if #available(macOS 26.0, *), PanelCardSurfaceExperiment.useNative {
-                content.glassEffect(.regular.interactive(), in: shape)
+                content.glassEffect(.regular, in: shape)
             } else {
                 content
                     .background(shape.fill(Color.secondary.opacity(0.08)))

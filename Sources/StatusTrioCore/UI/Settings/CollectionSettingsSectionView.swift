@@ -746,7 +746,7 @@ private struct HardwareCadenceRowView: View {
                            height: HardwareCadenceLayout.dotHitSize)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PanelSurfaceButtonStyle(.swatch))
             .accessibilityLabel(localization.string(
                 isForeground ? .collectionForegroundFrequency : .collectionBackgroundFrequency))
             .accessibilityValue(localization.string(

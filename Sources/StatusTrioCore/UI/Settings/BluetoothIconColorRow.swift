@@ -69,7 +69,7 @@ struct BluetoothIconColorRow: View {
                 .padding(3)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelSurfaceButtonStyle(.swatch))
         .help(label)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])

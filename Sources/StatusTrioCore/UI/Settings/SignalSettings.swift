@@ -92,7 +92,7 @@ struct SignalSettings: View {
                                     }))
                                 Text(item.id.detail).font(.caption).foregroundStyle(.secondary)
                                 Button { editing = item } label: { Image(systemName: "pencil") }
-                                    .buttonStyle(.borderless).help(l.string(.signalEdit))
+                                    .panelGlyphFeedback().help(l.string(.signalEdit))
                             }
                         }.onMove { offsets, index in
                             var next = SignalItem.decode(data)

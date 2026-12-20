@@ -25,7 +25,7 @@ struct IconDesignerDisclosureStyle: DisclosureGroupStyle {
                 .padding(12)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PanelRowStyle(compact: true))
             .accessibilityValue(localization.string(
                 SettingsDisclosurePresentation.accessibilityValueKey(isExpanded: configuration.isExpanded)
             ))

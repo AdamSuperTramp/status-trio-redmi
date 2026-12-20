@@ -80,7 +80,7 @@ private struct BatteryStatusColorRow: View {
                     } label: {
                         Image(systemName: "arrow.counterclockwise")
                     }
-                    .buttonStyle(.borderless)
+                    .panelGlyphFeedback()
                     .controlSize(.small)
                     .disabled(selection.isSystem)
                     .help(localization.string(.settingsBatteryColorsReset))
@@ -128,7 +128,7 @@ private struct BatteryStatusColorRow: View {
         } label: {
             swatchCircle(fill: color, isSelected: isSelected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelSurfaceButtonStyle(.swatch))
         .help(localization.string(.settingsBatteryColorsSystem))
         .accessibilityLabel("\(title), \(localization.string(.settingsBatteryColorsSystem))")
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
@@ -145,7 +145,7 @@ private struct BatteryStatusColorRow: View {
         } label: {
             swatchCircle(fill: color, isSelected: isSelected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelSurfaceButtonStyle(.swatch))
         .help(localization.string(presetKey(preset)))
         .accessibilityLabel("\(title), \(localization.string(presetKey(preset)))")
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])

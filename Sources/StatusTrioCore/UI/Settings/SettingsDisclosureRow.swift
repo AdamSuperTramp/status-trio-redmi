@@ -78,7 +78,7 @@ struct SettingsDisclosureRow: View {
             // the glyphs it draws, not to the whole width it occupies.
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelRowStyle(compact: true))
         .accessibilityLabel(
             SettingsDisclosurePresentation.accessibilityLabel(title: title, subtitle: subtitle)
         )

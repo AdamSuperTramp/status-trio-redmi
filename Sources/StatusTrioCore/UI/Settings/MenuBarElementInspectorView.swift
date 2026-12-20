@@ -90,7 +90,7 @@ struct MenuBarElementInspectorView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(.tertiary)
             }
-            .buttonStyle(.plain)
+            .panelGlyphFeedback()
             .accessibilityLabel(L(.commonCloseDetail))
             .help(L(.commonCloseDetail))
         }

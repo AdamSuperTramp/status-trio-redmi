@@ -59,7 +59,7 @@ struct BluetoothVolumeColorRow: View {
                 } label: {
                     swatch(fill: preset.fill, isSelected: currentSelection == preset.selection)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PanelSurfaceButtonStyle(.swatch))
                 .help(localization.string(preset.label))
                 .accessibilityLabel(localization.string(preset.label))
                 .accessibilityAddTraits(currentSelection == preset.selection ? [.isSelected] : [])
@@ -84,7 +84,7 @@ struct BluetoothVolumeColorRow: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
             }
-            .buttonStyle(.plain)
+            .panelGlyphFeedback()
             .help(localization.string(.settingsBatteryColorsReset))
             .accessibilityLabel(localization.string(.settingsBatteryColorsReset))
             .disabled(currentSelection == .automatic)

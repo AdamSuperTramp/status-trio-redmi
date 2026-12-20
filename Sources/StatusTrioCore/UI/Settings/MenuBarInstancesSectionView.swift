@@ -96,7 +96,7 @@ struct MenuBarInstancesSectionView: View {
                     Image(systemName: "plus")
                         .font(.system(size: 12, weight: .medium))
                 }
-                .buttonStyle(.borderless)
+                .panelGlyphFeedback()
                 .disabled(!listModel.canAdd)
                 .help(L(.menuBarEditorNewBlankInstance))
                 .accessibilityLabel(L(.menuBarEditorNewBlankInstance))
@@ -129,7 +129,7 @@ struct MenuBarInstancesSectionView: View {
                     Label(L(.menuBarEditorImportInstance), systemImage: "square.and.arrow.down")
                         .font(.system(size: 11.5))
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.borderless).panelLinkFeedback()
                 .disabled(!listModel.canAdd)
 
                 Button {
@@ -138,7 +138,7 @@ struct MenuBarInstancesSectionView: View {
                     Label(L(.menuBarEditorExportAllInstances), systemImage: "square.and.arrow.up.on.square")
                         .font(.system(size: 11.5))
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.borderless).panelLinkFeedback()
                 .disabled(listModel.instances.isEmpty)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

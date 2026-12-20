@@ -277,6 +277,7 @@ struct SettingsRow<Leading: View, Trailing: View>: View {
                         .font(PanelText.note.font())
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .panelLinkFeedback(enabled: subtitleLinkAction != nil)
                         .onTapGesture {
                             subtitleLinkAction?()
                         }
@@ -706,7 +707,7 @@ struct SettingsVisualChoicePicker<Option: Hashable & Identifiable, Preview: View
                     .frame(maxWidth: .infinity)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelRowStyle(compact: true))
         .focusable()
         .focused($focusedOption, equals: option)
         // Same native keyboard path as `SettingsPictureRow`: macOS 14+ keeps the
@@ -812,7 +813,7 @@ struct SettingsPictureRow<T: Hashable & Identifiable, Leading: View, Preview: Vi
                                     .frame(width: previewSize.width)
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PanelRowStyle(compact: true))
                         .focusable()
                         .focused($focusedOption, equals: option)
                         // macOS 13 has no onKeyPress/focusEffectDisabled.

@@ -264,7 +264,7 @@ struct PopoverSectionView: View {
                                     Image(systemName: "gearshape")
                                         .foregroundStyle(editingSection == row.left ? Color.accentColor : Color.secondary)
                                 }
-                                .buttonStyle(.borderless)
+                                .panelGlyphFeedback()
                                 .help(chinese ? "编辑行布局" : "Edit row layout")
                             }
                             PanelActionGlyph(systemName: "line.3.horizontal", font: .caption, size: 18)

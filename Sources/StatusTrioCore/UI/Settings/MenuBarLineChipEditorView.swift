@@ -165,7 +165,7 @@ struct MenuBarRowCanvasView: View {
                             .foregroundStyle(.tertiary)
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PanelRowStyle(compact: true))
             .help(L(.menuBarEditorLeadingIcon))
             .accessibilityLabel(L(.menuBarEditorLeadingIcon))
             }
@@ -210,7 +210,7 @@ struct MenuBarRowCanvasView: View {
                     .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelRowStyle(compact: true))
         .help(L(.menuBarEditorLeadingIcon))
         .accessibilityLabel(L(.menuBarEditorLeadingIcon))
     }
@@ -528,7 +528,7 @@ struct MenuBarLeadingIconPicker: View {
                     Label(L(.menuBarEditorRemoveIcon), systemImage: "xmark.circle")
                         .font(.system(size: 11))
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.borderless).panelLinkFeedback()
 
                 Spacer(minLength: 8)
 

@@ -612,7 +612,7 @@ struct IconGuideView: View {
                             )
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PanelRowStyle(compact: true))
                 .accessibilityHint(localization.string(part.explanationKey(volumeStyle: settings.volumeDisplayStyle)))
                 .accessibilityAddTraits(selectedPart == part ? .isSelected : [])
             }

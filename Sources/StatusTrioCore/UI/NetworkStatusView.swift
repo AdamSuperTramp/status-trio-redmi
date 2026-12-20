@@ -117,7 +117,7 @@ struct NetworkStatusView: View {
     }
 
     private var powerToggle: some View {
-        Button {
+        PanelPowerButton(isOn: wifiPowerIsOn, canSet: wifiPowerCanSet) {
             switch WiFiPowerTogglePolicy.decision(
                 isOn: wifiPowerIsOn,
                 requiresConfirmation: wifiPowerRequiresConfirmation
@@ -127,12 +127,7 @@ struct NetworkStatusView: View {
             case .confirmOff:
                 confirmingPowerOff = true
             }
-        } label: {
-            PanelActionGlyph(systemName: "power", size: PanelSummaryActionMetrics.actionSlot)
         }
-        .panelGlyphFeedback()
-        .foregroundStyle(wifiPowerIsOn ? Color.accentColor : Color.secondary)
-        .disabled(!wifiPowerCanSet)
         .help(
             WiFiPowerTogglePolicy.accessibilityLabel(isOn: wifiPowerIsOn, localization: localization)
         )

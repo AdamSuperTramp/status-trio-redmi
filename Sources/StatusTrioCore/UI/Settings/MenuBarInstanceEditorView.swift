@@ -227,7 +227,7 @@ struct MenuBarInstanceEditorView: View {
                     Button(L(.iconDesignerControlAutomatic)) {
                         model.setFontSize(nil, slot: selectedSlot)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.borderless).panelLinkFeedback()
                     .disabled(currentLine?.fontSize == nil)
                 }
             }

@@ -4,6 +4,22 @@ import Testing
 
 @MainActor
 struct RoundTwoTests {
+    @Test func surfaceFeedbackTracksEnabledHoverAndPress() {
+        typealias Phase = PanelSurfaceButtonStyle.Phase
+        #expect(Phase.resolve(enabled: true, hovered: false, pressed: false) == .idle)
+        #expect(Phase.resolve(enabled: true, hovered: true, pressed: false) == .hovered)
+        #expect(Phase.resolve(enabled: true, hovered: true, pressed: true) == .pressed)
+        #expect(Phase.resolve(enabled: true, hovered: false, pressed: true) == .pressed)
+        #expect(Phase.resolve(enabled: false, hovered: true, pressed: true) == .idle)
+        #expect(Phase.resolve(enabled: false, hovered: true, pressed: false) == .idle)
+    }
+
+    @Test func displayPowerLabelTracksConfirmedState() {
+        #expect(SignalScreenButton.actionTitle(screenOn: true) == .signalScreenOff)
+        #expect(SignalScreenButton.actionTitle(screenOn: false) == .signalScreenOn)
+        #expect(SignalScreenButton.actionTitle(screenOn: nil) == .signalScreenUnknown)
+    }
+
     @Test func localDimensions() {
         #expect(PanelLayout.resolvedWidth(300) == 300)
         #expect(PanelLayout.resolvedWidth(400) == 400)

@@ -231,7 +231,7 @@ struct LocalIconPluginPackageSettings: View {
                         Button(localization.string(.settingsLocalPluginsRemove)) {
                             store.removeLocalIconPluginDirectory(row.directory)
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.borderless).panelLinkFeedback()
                     }
                     SettingsDivider()
                 }

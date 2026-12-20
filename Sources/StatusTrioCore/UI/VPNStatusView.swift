@@ -42,14 +42,9 @@ struct VPNStatusView: View {
     }
 
     private func powerButton(_ power: VPNPowerPresentation) -> some View {
-        Button {
+        PanelPowerButton(isOn: power.isOn, canSet: power.canSetPower && !power.isChanging) {
             onSetPower(!power.isOn)
-        } label: {
-            PanelActionGlyph(systemName: "power", size: PanelSummaryActionMetrics.actionSlot)
         }
-        .panelGlyphFeedback()
-        .foregroundStyle(power.isOn ? Color.accentColor : Color.secondary)
-        .disabled(!power.canSetPower || power.isChanging)
         .help(power.isChanging
             ? power.changingHelp
             : (power.isOn ? power.turnOffHelp : power.turnOnHelp))

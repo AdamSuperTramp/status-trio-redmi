@@ -349,7 +349,7 @@ struct PreviewAppearanceToggle: View {
                     .fill(isDarkBackground ? Color.white.opacity(0.15) : Color.black.opacity(0.08))
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelRowStyle(compact: true))
         .help(localization.string(.settingsPreviewToggleHelp))
         .accessibilityLabel(localization.string(.settingsPreviewToggleHelp))
     }

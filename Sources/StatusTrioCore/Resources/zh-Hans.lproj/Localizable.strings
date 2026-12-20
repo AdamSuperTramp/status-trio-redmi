@@ -1941,5 +1941,5 @@
 "panel.local.Alias" = "简称（留空使用设备名）";
 "panel.local.Battery" = "低电量文字提醒（20% 橙色，10% 红色）";
 "panel.local.Feedback" = "突出显示异常状态";
-"panel.local.Screen" = "熄屏和亮屏使用按钮外观";
+"panel.local.Screen" = "用电源图标控制熄屏和亮屏";
 "panel.local.Updating" = "正在刷新";

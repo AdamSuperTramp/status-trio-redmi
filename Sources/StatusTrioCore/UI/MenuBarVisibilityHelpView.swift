@@ -78,7 +78,7 @@ struct MenuBarVisibilityHelpView: View {
                     .font(.system(size: 11, weight: .semibold))
                     .frame(width: 24, height: 24)
             }
-            .buttonStyle(.plain)
+            .panelGlyphFeedback()
             .accessibilityLabel(localization.string(.guideMenuBarHelpClose))
         }
     }

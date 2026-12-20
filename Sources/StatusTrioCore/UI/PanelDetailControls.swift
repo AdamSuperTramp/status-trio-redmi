@@ -4,6 +4,81 @@ extension Color {
     static let panelConnection = Color(red: 52.0 / 255, green: 184.0 / 255, blue: 154.0 / 255)
 }
 
+/// Draw within the existing hit area. Swatches keep their true color.
+struct PanelSurfaceButtonStyle: ButtonStyle {
+    enum Surface { case charge, swatch }
+    enum Phase: Equatable {
+        case idle, hovered, pressed
+
+        static func resolve(enabled: Bool, hovered: Bool, pressed: Bool) -> Self {
+            guard enabled else { return .idle }
+            if pressed { return .pressed }
+            return hovered ? .hovered : .idle
+        }
+    }
+
+    let surface: Surface
+
+    init(_ surface: Surface) { self.surface = surface }
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.modifier(SurfaceFeedback(surface: surface, pressed: configuration.isPressed))
+    }
+
+    private struct SurfaceFeedback: ViewModifier {
+        @Environment(\.isEnabled) private var enabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var hovered = false
+        let surface: Surface
+        let pressed: Bool
+
+        func body(content: Content) -> some View {
+            let phase = Phase.resolve(enabled: enabled, hovered: hovered, pressed: pressed)
+            return content
+                .overlay {
+                    highlight(phase).allowsHitTesting(false).accessibilityHidden(true)
+                }
+                .opacity(enabled ? 1 : 0.65)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: phase)
+                .onHover { hovered = $0 }
+        }
+
+        @ViewBuilder
+        private func highlight(_ phase: Phase) -> some View {
+            let metrics = RuntimeUIOverrides.shared
+            let rim = metrics.metric("panel.actionHoverRim", fallback: 0.55)
+            let strength = phase == .idle ? 0.0 : (phase == .pressed ? 1.0 : Double(rim))
+            switch surface {
+            case .charge:
+                let shape = RoundedRectangle(cornerRadius: ChargeToFullNowActionMetrics.cornerRadius,
+                                             style: .continuous)
+                let fill = metrics.metric("panel.actionHoverFill", fallback: 0.14)
+                shape.fill(Color.accentColor.opacity(phase == .idle ? 0 : Double(fill) * (phase == .pressed ? 2 : 1)))
+                    .overlay(shape.strokeBorder(Color.accentColor.opacity(strength)))
+            case .swatch:
+                Circle().strokeBorder(Color.primary.opacity(strength))
+            }
+        }
+    }
+}
+
+/// A shared indicator and hit target. Each owner validates its own command.
+struct PanelPowerButton: View {
+    let isOn: Bool?
+    let canSet: Bool
+    var size: CGFloat = PanelSummaryActionMetrics.actionSlot
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            PanelActionGlyph(systemName: "power", size: size)
+        }
+        .panelGlyphFeedback()
+        .foregroundStyle(isOn == true ? Color.accentColor : Color.secondary)
+        .disabled(!canSet || isOn == nil)
+    }
+}
+
 struct PanelPressStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var scale: CGFloat = 0.96
@@ -97,6 +172,15 @@ struct PanelNavigationChevron: View {
 }
 
 extension View {
+    @ViewBuilder
+    func panelLinkFeedback(enabled: Bool = true) -> some View {
+        if enabled {
+            modifier(PanelRowFeedback(pressed: false, compact: true))
+        } else {
+            self
+        }
+    }
+
     func panelGlyphFeedback() -> some View {
         buttonStyle(PanelPressStyle(scale: 0.91)).modifier(PanelGlyphHover())
     }

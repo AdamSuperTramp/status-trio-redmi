@@ -40,7 +40,7 @@ struct PanelRouteLockNotice: View {
                     .panelText(.note)
                     .foregroundStyle(Color.accentColor)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PanelRowStyle())
             .fixedSize()
             .help(unlockLabel)
         }
