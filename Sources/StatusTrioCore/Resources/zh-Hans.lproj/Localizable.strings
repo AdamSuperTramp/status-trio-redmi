@@ -1851,7 +1851,7 @@
 "signal.screenOn" = "亮屏";
 "signal.screen" = "显示屏";
 "signal.speaker" = "音箱模式";
-"signal.screenHint" = "熄屏进入音箱模式，亮屏退出。仅限配对的 USB 连接。";
+"signal.screenHint" = "熄屏进入音箱模式，亮屏退出。";
 "signal.showScreen" = "在信号源标题旁显示屏幕开关";
 "signal.screenUnknown" = "屏幕状态未知";
 "signal.refresh" = "刷新信号源";
@@ -1933,7 +1933,7 @@
 "panel.local.Width" = "面板宽度";
 "panel.local.Gap" = "分隔线上下间距";
 "panel.local.Compact" = "锁定后精简麦克风";
-"panel.local.HideVolume" = "输出锁按钮替代重复音量";
+"panel.local.HideVolume" = "当前输出显示锁，其他设备显示音量";
 "panel.local.Titles" = "显示模块标题";
 "panel.local.Reset" = "恢复本组默认值";
 "panel.local.Second" = "第二台设备";

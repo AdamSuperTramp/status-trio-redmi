@@ -769,7 +769,7 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
         localization.setPreference(.language(language))
 
-        // The Redmi header only contains text when a device is pinned.
+        // Without a pin, the section title aligns with the row name.
         // Keep the fixture independent of the running app's preferences.
         if let pinnedDevice {
             defaults.set(BluetoothPinnedDevice.encode(pinnedDevice), forKey: BluetoothPinnedDevice.preference)
@@ -886,11 +886,26 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
     /// Where each rendered text line starts, in points, skipping the section's
     /// icon column: index 0 is the title line and the rest are the device rows.
     /// This is how a test sees the alignment the eye sees.
+    func testSinglePinRendersDeviceGlyphBeforeItsLabel() async throws {
+        let device = BluetoothDevice(id: "AA:00:00:00:00:01", name: "Device 1", kind: .audio, isConnected: true)
+        let leadings = try await textLineLeadings(
+            language: .english, authorization: .allowed, devices: [device],
+            listOptions: BluetoothDeviceListOptions(showsList: true, maxVisibleDevices: 5, order: []),
+            pinDevice: true
+        )
+        let glyph = try XCTUnwrap(leadings.first)
+        let row = try XCTUnwrap(leadings.dropFirst().first)
+        // The centered glyph starts inside the icon slot, before the pinned name.
+        XCTAssertGreaterThan(glyph, row + 1)
+        XCTAssertLessThan(glyph, row + BluetoothPanelMetrics.iconColumnWidth)
+    }
+
     private func textLineLeadings(
         language: AppLanguage,
         authorization: BluetoothAuthorizationStatus,
         devices: [BluetoothDevice],
-        listOptions: BluetoothDeviceListOptions
+        listOptions: BluetoothDeviceListOptions,
+        pinDevice: Bool = false
     ) async throws -> [CGFloat] {
         let (hosting, controller) = try await makeHosting(
             language: language,
@@ -898,7 +913,7 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
             devices: devices,
             batteryLevels: [:],
             listOptions: listOptions,
-            pinnedDevice: devices.first
+            pinnedDevice: pinDevice ? devices.first : nil
         )
         defer { controller.deactivate() }
 
@@ -906,7 +921,7 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
         let scale = CGFloat(bitmap.pixelsWide) / hosting.bounds.width
         // Past the icon column (the harness pads the panel by 14 points), so the
-        // scan only ever measures text.
+        // scan measures the section title or the start of a pinned glyph.
         let textStart = Int((14 + BluetoothPanelMetrics.iconColumnWidth) * scale) + 1
 
         // The right-side power and refresh glyphs can extend above the

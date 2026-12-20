@@ -66,21 +66,19 @@ struct SignalSettings: View {
                 SettingsDivider()
                 ActionLayoutSettings(columns: $columns, height: $height, prefix: "signal")
             }
-            if RedmiVolumeReader.lanUID == nil {
-                SettingsGroup(l.string(.signalScreen)) {
-                    SettingsRow(PopupSection.signalSources.systemImage, tint: .blue,
-                                title: l.string(screenStatus), subtitle: l.string(.signalScreenHint)) {
-                        SignalScreenButton(monitor: monitor)
-                        Button { monitor.refresh() } label: { Image(systemName: "arrow.clockwise") }
-                            .help(l.string(.signalRefresh)).disabled(monitor.busy)
-                    }
-                    SettingsDivider()
-                    SettingsToggleRow(symbol: PopupSection.signalSources.systemImage,
-                        title: l.string(.signalShowScreen), isOn: $showScreen)
+            SettingsGroup(l.string(.signalScreen)) {
+                SettingsRow(PopupSection.signalSources.systemImage, tint: .blue,
+                            title: l.string(screenStatus), subtitle: l.string(.signalScreenHint)) {
+                    SignalScreenButton(monitor: monitor)
+                    Button { monitor.refresh() } label: { Image(systemName: "arrow.clockwise") }
+                        .help(l.string(.signalRefresh)).disabled(monitor.busy)
                 }
-                .onAppear { monitor.presentSettings(true) }
-                .onDisappear { monitor.presentSettings(false) }
+                SettingsDivider()
+                SettingsToggleRow(symbol: PopupSection.signalSources.systemImage,
+                    title: l.string(.signalShowScreen), isOn: $showScreen)
             }
+            .onAppear { monitor.presentSettings(true) }
+            .onDisappear { monitor.presentSettings(false) }
             SettingsGroup(l.string(.signalList), titleHint: l.string(.settingsReorderHint)) {
                 SettingsCustomRow {
                     List {

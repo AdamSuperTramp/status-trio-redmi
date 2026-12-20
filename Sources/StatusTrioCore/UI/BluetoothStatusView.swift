@@ -539,7 +539,7 @@ struct BluetoothStatusView: View {
             } else {
                 ForEach(pins, id: \.id) { pin in
                     HStack(spacing: PanelLayout.gap / 2) {
-                        if pins.count > 1, let device = pin.device {
+                        if let device = pin.device {
                             AudioOutputDeviceIconView(source: AudioDeviceIconSourceResolver.source(for: device))
                                 .frame(width: BluetoothPanelMetrics.iconColumnWidth, height: BluetoothPanelMetrics.iconColumnWidth)
                                 .foregroundStyle(pin.connected ? Color.accentColor : Color.secondary)

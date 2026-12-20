@@ -352,7 +352,7 @@ final class StatusPanelActions {
 
     func toggleOutputLock(_ key: PanelAudioDeviceID) {
         guard let device = outputDevices().first(where: {
-            $0.id == key.id && (key.uid == nil || $0.uid == key.uid)
+            $0.isCurrent && $0.id == key.id && (key.uid == nil || $0.uid == key.uid)
         }),
         let uid = device.uid?.trimmingCharacters(in: .whitespacesAndNewlines),
         !uid.isEmpty

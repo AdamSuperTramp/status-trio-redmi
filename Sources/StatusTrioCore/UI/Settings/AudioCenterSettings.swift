@@ -199,54 +199,71 @@ private struct AudioCenterRow: View {
         hex = formatted
     }
 
-    private func selection(_ rgb: UInt32?) -> Binding<Bool> {
-        Binding(get: { style.rgb == rgb }, set: { _ in style.rgb = rgb })
-    }
+    @State private var showingColors = false
 
-    private static func swatch(_ rgb: UInt32) -> NSImage {
-        NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
-            let dot = NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1))
-            NSColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
-                    blue: CGFloat(rgb & 255) / 255, alpha: 1).setFill()
-            dot.fill()
-            NSColor.gray.withAlphaComponent(0.6).setStroke()
-            dot.lineWidth = 0.75
-            dot.stroke()
-            return true
+    private func colorChoice(_ rgb: UInt32?) -> some View {
+        Button {
+            style.rgb = rgb
+            showingColors = false
+        } label: {
+            HStack {
+                Image(systemName: "checkmark").opacity(style.rgb == rgb ? 1 : 0)
+                if let rgb {
+                    Circle()
+                        .fill(Color(.sRGB, red: Double(rgb >> 16) / 255,
+                                    green: Double((rgb >> 8) & 255) / 255,
+                                    blue: Double(rgb & 255) / 255))
+                        .overlay(Circle().strokeBorder(Color.secondary.opacity(0.5)))
+                        .frame(width: 14, height: 14)
+                    Text(verbatim: String(format: "#%06X", rgb)).monospacedDigit()
+                } else {
+                    Label(localization.string(.audioCenterFollow), systemImage: "circle.lefthalf.filled")
+                }
+                Spacer()
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(PanelRowStyle(compact: true))
+        .accessibilityValue(style.rgb == rgb ? localization.string(.settingsAudioInUse) : "")
     }
 
     private var colorMenu: some View {
-        let favorites = store.audioColorFavorites
-        return Menu {
-            Toggle(localization.string(.audioCenterFollow), isOn: selection(nil))
-            if let rgb = style.rgb {
-                let saved = favorites.contains(rgb)
-                Button {
-                    store.toggleAudioColorFavorite(rgb)
-                } label: {
-                    Label(localization.string(saved ? .audioCenterUnsaveColor : .audioCenterSaveColor),
-                          systemImage: saved ? "star.fill" : "star")
-                }
+        Button { showingColors.toggle() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "circle.lefthalf.filled")
+                Image(systemName: "chevron.down").font(.caption2)
             }
-            if !favorites.isEmpty {
-                Divider()
-                ForEach(favorites, id: \.self) { rgb in
-                    Toggle(isOn: selection(rgb)) {
-                        Label {
-                            Text(verbatim: String(format: "#%06X", rgb))
-                        } icon: {
-                            Image(nsImage: Self.swatch(rgb)).renderingMode(.original)
-                        }
-                    }
-                }
-            }
-        } label: {
-            Image(systemName: "circle.lefthalf.filled")
         }
         .fixedSize()
         .accessibilityLabel(localization.string(.audioCenterColorMenu))
         .help(localization.string(.audioCenterColorMenu))
+        .popover(isPresented: $showingColors) {
+            VStack(alignment: .leading, spacing: SettingsMetrics.rowPaddingV) {
+                colorChoice(nil)
+                if let rgb = style.rgb {
+                    let saved = store.audioColorFavorites.contains(rgb)
+                    Button { store.toggleAudioColorFavorite(rgb) } label: {
+                        Label(localization.string(saved ? .audioCenterUnsaveColor : .audioCenterSaveColor),
+                              systemImage: saved ? "star.fill" : "star")
+                    }.buttonStyle(PanelRowStyle(compact: true))
+                }
+                if !store.audioColorFavorites.isEmpty {
+                    Divider()
+                    ViewThatFits(in: .vertical) {
+                        favoritesList
+                        ScrollView { favoritesList }
+                    }.frame(maxHeight: RuntimeUIOverrides.shared.metric("panel.paletteHeight", fallback: 240))
+                }
+            }
+            .padding(SettingsMetrics.rowPaddingH)
+            .frame(width: RuntimeUIOverrides.shared.metric("panel.paletteWidth", fallback: 172))
+        }
+    }
+
+    private var favoritesList: some View {
+        VStack(spacing: SettingsMetrics.rowPaddingV) {
+            ForEach(store.audioColorFavorites, id: \.self) { rgb in colorChoice(rgb) }
+        }.fixedSize(horizontal: false, vertical: true)
     }
 
     var body: some View {

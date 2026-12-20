@@ -37,7 +37,7 @@ struct SignalCard: View {
                 if slowRead || monitor.changingScreen {
                     ProgressView().controlSize(.mini).accessibilityLabel(l.string(.localPanelUpdating))
                 }
-                if showScreen && RedmiVolumeReader.lanUID == nil {
+                if showScreen {
                     SignalScreenButton(monitor: monitor)
                 }
                 Button { monitor.refresh() } label: {
@@ -82,31 +82,45 @@ struct SignalScreenButton: View {
     @EnvironmentObject private var l: Localization
 
     @AppStorage("local.panel.screenButton") private var bordered = true
-    @State private var hovering = false
     private var title: LocalizationKey {
         guard let on = monitor.reading.screenOn else { return .signalScreen }
         return on ? .signalScreenOff : .signalScreenOn
     }
 
     var body: some View {
-        let metrics = RuntimeUIOverrides.shared
-        let active = monitor.reading.screenOn == false || hovering
-        let tint = active ? Color.accentColor : Color.primary
-        let fill = active ? metrics.metric("panel.screenHover", fallback: 0.18)
-                          : metrics.metric("panel.screenTint", fallback: 0.08)
-        return Button { monitor.toggleScreen() } label: {
-            Text(l.string(title)).panelText(.heading)
-                .foregroundStyle(active ? Color.accentColor : Color.primary)
-                .padding(.horizontal, metrics.metric("panel.screenPadding", fallback: 9))
-                .frame(minHeight: PanelSummaryActionMetrics.hitTarget)
-                .background(Capsule().fill(tint.opacity(bordered ? Double(fill) : 0)))
-                .overlay(Capsule().strokeBorder(tint.opacity(bordered
-                    ? Double(metrics.metric("panel.screenBorder", fallback: 0.26)) : 0)))
-                .contentShape(Capsule())
+        Button { monitor.toggleScreen() } label: {
+            Text(l.string(title))
+                .font(.system(.caption, weight: .medium))
+                .lineLimit(1)
+                .fixedSize()
         }
-            .buttonStyle(PanelRowStyle())
-            .onHover { hovering = $0 }
-            .disabled(monitor.busy || monitor.reading.screenOn == nil)
-            .help(l.string(.signalScreenHint))
+        .buttonStyle(ScreenActionStyle(bordered: bordered, wake: monitor.reading.screenOn == false))
+        .disabled(monitor.busy || monitor.reading.screenOn == nil)
+        .help(l.string(.signalScreenHint))
+    }
+}
+
+private struct ScreenActionStyle: ButtonStyle {
+    let bordered: Bool
+    let wake: Bool
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let metrics = RuntimeUIOverrides.shared
+        let active = enabled && (hovered || configuration.isPressed)
+        let color: Color = wake && enabled ? .accentColor : .primary
+        let shape = RoundedRectangle(cornerRadius: metrics.metric("panel.screenRadius", fallback: 6), style: .continuous)
+        let fill = metrics.metric(active ? "panel.screenHover" : "panel.screenTint", fallback: active ? 0.11 : 0.055)
+        return configuration.label
+            .foregroundStyle(enabled ? color.opacity(0.82) : Color.secondary)
+            .padding(.horizontal, metrics.metric("panel.screenPadding", fallback: 10))
+            .frame(minHeight: PanelSummaryActionMetrics.hitTarget)
+            .background(shape.fill(color.opacity(bordered || active ? Double(fill) : 0)))
+            .overlay(shape.strokeBorder(color.opacity(bordered
+                ? Double(metrics.metric("panel.screenBorder", fallback: 0.12)) : 0)))
+            .contentShape(shape)
+            .opacity(configuration.isPressed ? 0.68 : 1)
+            .onHover { hovered = $0 }
     }
 }

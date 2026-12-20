@@ -2,6 +2,7 @@ import Combine
 import SwiftUI
 
 struct AudioSectionView: View {
+    @AppStorage("local.panel.hideDuplicate") private var automaticOutputLock = true
     @ObservedObject var store: SettingsStore
     let statusStore: SystemStatusStore
     @Binding var previewIsDark: Bool
@@ -302,7 +303,7 @@ struct AudioSectionView: View {
                                     store.setOutputDeviceHidden(uid, hidden: hidden)
                                 },
                                 editAlias: aliasTarget.map { target in { editingAlias = target } },
-                                showsRouteLock: device.uid.map {
+                                showsRouteLock: automaticOutputLock ? nil : device.uid.map {
                                     store.outputLockButtonDeviceUIDs.contains($0)
                                 } ?? false,
                                 setShowsRouteLock: device.uid.map { uid -> (Bool) -> Void in

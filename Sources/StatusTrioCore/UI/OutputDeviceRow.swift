@@ -356,8 +356,13 @@ struct OutputDeviceRow: View {
         disclosure.markSettled(at: 0)
     }
 
+    private var showLock: Bool {
+        state.selected && onToggleLock != nil && state.key.uid?.isEmpty == false
+            && (hideDuplicate || state.showsRouteLock)
+    }
+
     private var selectionButton: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             Button(action: onSelect) {
                 HStack(spacing: 10) {
                     ZStack {
@@ -383,11 +388,11 @@ struct OutputDeviceRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    if let volumeText = state.volumeText,
-                       !(hideDuplicate && state.selected && state.showsRouteLock && onToggleLock != nil) {
-                        Text(volumeText)
+                    if !showLock {
+                        Text(verbatim: state.volumeText ?? "")
                             .panelText(.value)
                             .foregroundStyle(.secondary)
+                            .frame(width: PanelLayout.valueWidth, alignment: .trailing)
                     }
                 }
                 .contentShape(Rectangle())
@@ -400,7 +405,7 @@ struct OutputDeviceRow: View {
             .accessibilityHint(state.requiresRouteUnlock ? state.helpText : "")
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if state.showsRouteLock, let onToggleLock {
+            if showLock, let onToggleLock {
                 Button(action: onToggleLock) {
                     PanelActionGlyph(
                         systemName: state.isRouteLocked ? "lock.fill" : "lock",
@@ -412,8 +417,9 @@ struct OutputDeviceRow: View {
                     )
                     .contentShape(Rectangle())
                 }
+                .frame(width: PanelLayout.valueWidth, alignment: .trailing)
                 .panelGlyphFeedback()
-                .disabled(!state.canToggleRouteLock)
+                .disabled(!state.enabled || !state.canToggleRouteLock)
                 .help(state.routeLockHelp)
                 .accessibilityLabel(state.routeLockHelp)
                 .accessibilityValue(

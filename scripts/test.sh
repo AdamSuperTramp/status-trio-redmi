@@ -25,6 +25,9 @@ bash "$SCRIPT_DIR/check-forbidden-patterns.sh"
 PARALLEL_ARGS=()
 if [[ "${STATUS_TRIO_TEST_PARALLEL:-0}" == "1" ]]; then
     PARALLEL_ARGS+=(--parallel)
+elif [[ "${STATUS_TRIO_TEST_PARALLEL:-}" == "0" ]]; then
+    # Explicit serial mode also avoids contention among Swift Testing suites.
+    PARALLEL_ARGS+=(--no-parallel)
 fi
 
 # cfprefsd can re-create removed suites after test teardown. Include XCTest

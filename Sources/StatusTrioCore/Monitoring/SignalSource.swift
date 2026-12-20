@@ -59,7 +59,7 @@ enum SignalSource: String, Codable, CaseIterable, Sendable {
 enum SignalReading: Equatable, Sendable {
     case offline, unavailable, connected(SignalSource?, screenOn: Bool? = nil)
 
-    static func usbSnapshot(_ output: String) -> Self {
+    static func screenSnapshot(_ output: String) -> Self {
         let lines = output.split(whereSeparator: \.isNewline)
         guard lines.count >= 2 else { return .unavailable }
         switch lines[0].trimmingCharacters(in: .whitespaces) {
@@ -113,8 +113,8 @@ final class SignalMonitor: ObservableObject {
     private let setScreen: (Bool) async -> Bool
 
     private static func requestScreen(_ on: Bool) async -> Bool {
-        guard RedmiVolumeReader.lanUID == nil else { return false }
-        let helper = NSHomeDirectory() + "/Projects/mac-control/devices/redmi-g-pro-32u/usb_source.py"
+        let file = RedmiVolumeReader.lanUID == nil ? "usb_source.py" : "lan_panel.py"
+        let helper = NSHomeDirectory() + "/Projects/mac-control/devices/redmi-g-pro-32u/" + file
         guard case .exited(let data) = await BoundedProcessInvocation.run(
             executableURL: URL(fileURLWithPath: "/opt/homebrew/bin/python3"),
             arguments: ["-B", helper, on ? "screen-on" : "screen-off"],

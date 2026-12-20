@@ -32,9 +32,7 @@ struct LocalPanelSettings: View {
                 Toggle(l.string(.localPanelHideVolume), isOn: $hideDuplicate)
                 Toggle(l.string(.localPanelCompact), isOn: $compact)
                 Toggle(l.string(.localPanelFeedback), isOn: $feedback)
-                if RedmiVolumeReader.lanUID == nil {
-                    Toggle(l.string(.localPanelScreen), isOn: $screenButton)
-                }
+                Toggle(l.string(.localPanelScreen), isOn: $screenButton)
                 Button(l.string(.localPanelReset)) {
                     width = 0
                     gap = 0

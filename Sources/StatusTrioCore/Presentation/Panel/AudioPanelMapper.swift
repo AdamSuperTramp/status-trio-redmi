@@ -449,7 +449,7 @@ enum AudioPanelMapper {
                 showsRouteLock: showsRouteLock,
                 isRouteLocked: showsRouteLock && routeLocked,
                 canToggleRouteLock: !isPreview,
-                routeLockHelp: showsRouteLock
+                routeLockHelp: (device.isCurrent || showsRouteLock)
                     ? (routeLocked
                         ? localization.string(.volumeOutputUnlock)
                         : localization.format(.volumeOutputLockTo, displayName))

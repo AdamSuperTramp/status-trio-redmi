@@ -108,10 +108,10 @@ struct SignalSourceTests {
 
     @Test func screenSnapshotRequiresConfirmedPowerAndSpeakerInput() {
         let player = "topResumedActivity=a com.xiaomi.mitv.tvplayer/.ExternalSourceActivity t3"
-        #expect(SignalReading.usbSnapshot("  mWakefulness=Awake\n" + player + "\n30") == .connected(.usb, screenOn: true))
-        #expect(SignalReading.usbSnapshot("mWakefulness=Asleep\n34") == .connected(nil, screenOn: false))
-        #expect(SignalReading.usbSnapshot("mWakefulness=Asleep\n30") == .unavailable)
-        #expect(SignalReading.usbSnapshot("mWakefulness=Dozing\n34") == .unavailable)
+        #expect(SignalReading.screenSnapshot("  mWakefulness=Awake\n" + player + "\n30") == .connected(.usb, screenOn: true))
+        #expect(SignalReading.screenSnapshot("mWakefulness=Asleep\n34") == .connected(nil, screenOn: false))
+        #expect(SignalReading.screenSnapshot("mWakefulness=Asleep\n30") == .unavailable)
+        #expect(SignalReading.screenSnapshot("mWakefulness=Dozing\n34") == .unavailable)
     }
 
     @Test func settingsAndPanelShareConfirmedScreenState() async {

@@ -282,7 +282,7 @@ struct StatusPopoverView: View {
     @AppStorage("signal.hide") private var hideDisconnected = true
     private var signalItems: [SignalItem] { SignalItem.decode(signalData).filter(\.enabled) }
     private var wantsSignals: Bool {
-        panel.displayedSummarySections.contains(.signalSources) && (!signalItems.isEmpty || (showScreen && RedmiVolumeReader.lanUID == nil))
+        panel.displayedSummarySections.contains(.signalSources) && (!signalItems.isEmpty || showScreen)
     }
 
     private let devices = TerminalStore.shared

@@ -17,6 +17,9 @@ final class RuntimeUIOverrides: @unchecked Sendable {
     /// All layout numbers that an override file may replace, with safe bounds.
     /// New call sites add a key here before reading it.
     static let metricBounds: [String: ClosedRange<CGFloat>] = [
+        "panel.paletteHeight": 120...480,
+        "panel.paletteWidth": 150...260,
+        "panel.screenRadius": 3...10,
         "panel.screenPadding": 3...18,
         "panel.screenTint": 0.05...0.35,
         "panel.screenHover": 0.1...0.5,

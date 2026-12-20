@@ -77,7 +77,10 @@ final class PanelActionRoutingTests: XCTestCase {
         let oldKey = PanelAudioDeviceID(id: 9, uid: "old")
 
         actions.toggleOutputLock(oldKey)
-        devices = [makeOutput(id: 9, uid: "replacement")]
+        XCTAssertTrue(lockedUIDs.isEmpty)
+        devices = [makeOutput(id: 9, uid: "old", current: true)]
+        actions.toggleOutputLock(oldKey)
+        devices = [makeOutput(id: 9, uid: "replacement", current: true)]
         actions.toggleOutputLock(oldKey)
         actions.toggleOutputLock(PanelAudioDeviceID(id: 9, uid: nil))
         actions.clearOutputLock()
@@ -366,7 +369,7 @@ final class PanelActionRoutingTests: XCTestCase {
         XCTAssertEqual(releasedNearby.map(\.1), [true, false])
     }
 
-    private func makeOutput(id: UInt32, uid: String?) -> AudioOutputDevice {
-        AudioOutputDevice(id: AudioDeviceID(id), name: "Speaker", uid: uid, isCurrent: false)
+    private func makeOutput(id: UInt32, uid: String?, current: Bool = false) -> AudioOutputDevice {
+        AudioOutputDevice(id: AudioDeviceID(id), name: "Speaker", uid: uid, isCurrent: current)
     }
 }

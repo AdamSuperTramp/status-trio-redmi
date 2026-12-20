@@ -116,4 +116,4 @@ static var width: CGFloat { RuntimeUIOverrides.shared.metric("panel.width", fall
 
 ## 本机面板设置
 
-本机设置 local.panel.width（300–400）、gap（4–16）优先，重置后沿用 panel.width 和 panel.dividerGap。Air 屏幕按钮的 panel.screenPadding、panel.screenTint、panel.screenHover、panel.screenBorder 分别调整内距、底色、悬停和描边强度。蓝牙固定设备及简称独立保存于本机。
+本机设置 local.panel.width（300–400）、gap（4–16）优先，重置后沿用 panel.width 和 panel.dividerGap。两端色板通过 panel.paletteHeight 和 panel.paletteWidth 调整。屏幕按钮用 panel.screenRadius 设置圆角， panel.screenPadding、panel.screenTint、panel.screenHover、panel.screenBorder 分别调整内距、底色、悬停和描边强度。蓝牙固定设备及简称独立保存于本机。

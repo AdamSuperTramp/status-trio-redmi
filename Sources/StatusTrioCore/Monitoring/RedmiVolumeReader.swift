@@ -68,12 +68,12 @@ enum RedmiVolumeReader {
         let query = sourceQuery
         if lanUID != nil {
             guard let result = await LANReads.shared.request(.signal) else { return .offline }
-            return .connected(SignalSource.parse(result))
+            return SignalReading.screenSnapshot(result)
         }
         guard let serial = await pairedUSBSerial() else { return .offline }
         let snapshot = "{ dumpsys power | grep '^ *mWakefulness='; " + query + "; }"
         guard let result = await pairedQuery(snapshot, verifiedSerial: serial) else { return .unavailable }
-        return SignalReading.usbSnapshot(result)
+        return SignalReading.screenSnapshot(result)
     }
 
     static func signalReady() async -> Bool {
@@ -110,7 +110,7 @@ enum RedmiVolumeReader {
                 let command: String
                 switch field {
                 case .panel: command = panelQuery
-                case .signal: command = sourceQuery
+                case .signal: command = "screen-snapshot"
                 case .volume: command = volumeQuery
                 }
                 result = await pairedQuery(command, timeout: field == .signal ? .seconds(8) : .seconds(4))
