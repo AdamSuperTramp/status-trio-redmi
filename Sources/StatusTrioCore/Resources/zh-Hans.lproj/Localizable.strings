@@ -1847,6 +1847,13 @@
 "signal.edit" = "编辑信号源";
 "signal.alias" = "自定义名称（留空恢复接口名称）";
 "signal.list" = "信号源列表";
+"signal.screenOff" = "熄屏";
+"signal.screenOn" = "亮屏";
+"signal.screen" = "显示屏";
+"signal.speaker" = "音箱模式";
+"signal.screenHint" = "熄屏进入音箱模式，亮屏退出。仅限配对的 USB 连接。";
+"signal.showScreen" = "在信号源标题旁显示屏幕开关";
+"signal.screenUnknown" = "屏幕状态未知";
 "signal.refresh" = "刷新信号源";
 "signal.offline" = "未连接显示器";
 "signal.unknown" = "无法确认当前信号源";
@@ -1921,3 +1928,18 @@
 "quickActions.personal.keyboardLockFailed" = "无法拦截按键，请检查辅助功能权限后重试。";
 "quickActions.personal.pointerFactor" = "演示指针倍数";
 "quickActions.personal.pointerFactorHelp" = "按原尺寸放大，最高为系统标准尺寸的 4 倍。下次开启演示时生效。通过系统设置的指针滑块调整，设置窗口可能短暂出现。";
+
+"panel.local.Layout" = "面板布局（本机）";
+"panel.local.Width" = "面板宽度";
+"panel.local.Gap" = "分隔线上下间距";
+"panel.local.Compact" = "锁定后精简麦克风";
+"panel.local.HideVolume" = "输出锁按钮替代重复音量";
+"panel.local.Titles" = "显示模块标题";
+"panel.local.Reset" = "恢复本组默认值";
+"panel.local.Second" = "第二台设备";
+"panel.local.Swap" = "交换顺序";
+"panel.local.Alias" = "简称（留空使用设备名）";
+"panel.local.Battery" = "低电量文字提醒（20% 橙色，10% 红色）";
+"panel.local.Feedback" = "突出显示异常状态";
+"panel.local.Screen" = "熄屏和亮屏使用按钮外观";
+"panel.local.Updating" = "正在刷新";

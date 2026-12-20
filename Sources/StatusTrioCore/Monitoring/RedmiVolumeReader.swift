@@ -71,8 +71,9 @@ enum RedmiVolumeReader {
             return .connected(SignalSource.parse(result))
         }
         guard let serial = await pairedUSBSerial() else { return .offline }
-        guard let result = await pairedQuery(query, verifiedSerial: serial) else { return .unavailable }
-        return .connected(SignalSource.parse(result))
+        let snapshot = "{ dumpsys power | grep '^ *mWakefulness='; " + query + "; }"
+        guard let result = await pairedQuery(snapshot, verifiedSerial: serial) else { return .unavailable }
+        return SignalReading.usbSnapshot(result)
     }
 
     static func signalReady() async -> Bool {

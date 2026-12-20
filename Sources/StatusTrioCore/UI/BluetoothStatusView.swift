@@ -57,6 +57,9 @@ struct BluetoothStatusView: View {
     /// Layout snapshots let the section draw a cache-sized skeleton while the
     /// controller re-reads its devices after the panel reopens.
     var onOpenDetails: (() -> Void)? = nil
+    @AppStorage(BluetoothPinnedDevice.secondPreference) private var secondPin = ""
+    @AppStorage("local.panel.pinAlias1") private var firstAlias = ""
+    @AppStorage("local.panel.pinAlias2") private var secondAlias = ""
     @AppStorage(BluetoothPinnedDevice.preference) private var pinnedDeviceRaw = ""
     var layoutSnapshots: PanelListLayoutSnapshotStore = PanelListLayoutSnapshotStore()
     var connectedBadgeStyle: PanelAudioRoleColorStyle? = nil
@@ -238,6 +241,7 @@ struct BluetoothStatusView: View {
         )
     }
 
+    @AppStorage("local.panel.batteryColor") private var colorLevels = true
     var body: some View {
         let appleProjection = appleProjection
         let appleRows = appleProjection.rows.filter {
@@ -527,16 +531,31 @@ struct BluetoothStatusView: View {
 
     private var titleContent: some View {
         HStack(spacing: BluetoothPanelMetrics.iconTextSpacing) {
-            if let pinnedText, isRadioOff {
-                Text(pinnedText).panelText(.note).foregroundStyle(.secondary).lineLimit(1)
-            } else if summaryPresentation.rowAction != nil || isRadioOff || effectiveAvailability == .failed
+            if summaryPresentation.rowAction != nil || isRadioOff || effectiveAvailability == .failed
                 || effectiveAvailability == .authorizationRestricted || effectiveAvailability == .unavailable {
                 subtitle
-            } else if let pinnedText {
-                Text(pinnedText)
+            } else if pins.isEmpty {
+                Text(localization.string(.bluetoothTitle)).panelText(.name)
+            } else {
+                ForEach(pins, id: \.id) { pin in
+                    HStack(spacing: PanelLayout.gap / 2) {
+                        if pins.count > 1, let device = pin.device {
+                            AudioOutputDeviceIconView(source: AudioDeviceIconSourceResolver.source(for: device))
+                                .frame(width: BluetoothPanelMetrics.iconColumnWidth, height: BluetoothPanelMetrics.iconColumnWidth)
+                                .foregroundStyle(pin.connected ? Color.accentColor : Color.secondary)
+                        }
+                        Text(pin.name).lineLimit(1).truncationMode(.middle)
+                            .foregroundStyle(pin.connected ? Color.primary : Color.secondary)
+                        if let level = pin.level {
+                            BluetoothBatteryLevelText.percentage(level, enabled: colorLevels)
+                                .foregroundStyle(.secondary).fixedSize()
+                        } else if !pin.connected {
+                            Text(pin.status).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                        }
+                    }
                     .panelText(.note)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .help(pin.description)
+                }
             }
             Spacer()
         }
@@ -667,15 +686,17 @@ struct BluetoothStatusView: View {
     /// already its own combined accessibility element, and announcing the names
     /// twice makes VoiceOver read each device twice. The decision stays inside
     /// the one tested rule.
-    private var pinnedText: String? {
-        BluetoothPinnedDevice(rawValue: pinnedDeviceRaw)?.summary(
+    private var pins: [BluetoothPanelPin] {
+        BluetoothPanelPin.resolve([(pinnedDeviceRaw, firstAlias), (secondPin, secondAlias)],
             devices: controller.devices, levels: rowBatteryLevels,
-            hasLiveStatus: controller.hasLoadedDevices && effectiveAvailability == .available,
+            live: controller.hasLoadedDevices && effectiveAvailability == .available,
             localization: localization)
     }
 
     private var rowAccessibilityLabel: String {
-        if let pinnedText, summaryPresentation.rowAction == nil { return pinnedText }
+        if !pins.isEmpty, summaryPresentation.rowAction == nil, !isRadioOff, effectiveAvailability == .available {
+            return pins.map(\.description).joined(separator: ", ")
+        }
         guard !hidesSubtitle else { return localization.string(.bluetoothTitle) }
         return "\(localization.string(.bluetoothTitle)), \(accessibilitySummary)"
     }
@@ -708,7 +729,7 @@ struct BluetoothStatusView: View {
             // The same pieces the device rows draw, so the charging case is one
             // glyph on both surfaces rather than a glyph here and a word there.
             // Every other state is one sentence of localized text.
-            BluetoothBatteryLevelText.drawn(segments)
+            BluetoothBatteryLevelText.drawn(segments, colorLevels: colorLevels)
                 .panelText(.note)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)

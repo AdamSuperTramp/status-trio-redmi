@@ -10,6 +10,10 @@ struct StatusPopoverView: View {
         case detail
     }
 
+    @AppStorage("local.panel.width") private var localWidth = 0
+    @AppStorage("local.panel.gap") private var localGap = 0
+    @AppStorage("local.panel.quickTitle") private var quickTitle = true
+    @AppStorage("local.panel.terminalTitle") private var terminalTitle = true
     @ObservedObject var panel: StatusPanelViewModel
     /// Legacy charge limit for the battery details page; nil in previews/tests.
     let scrollTargets: PopoverScrollTargets
@@ -73,7 +77,7 @@ struct StatusPopoverView: View {
         .environment(\.panelCardSurfaceStyle, PanelCardSurfaceStyle.resolve(panel.effectivePanelBackgroundStyle))
         .environment(\.statusPanelDetailHost, host == .detail)
         .environment(\.statusPanelInstanceDetailOnly, host == .primary && panel.isInstanceDetailOnly)
-        .frame(width: PanelLayout.width)
+        .frame(width: PanelLayout.resolvedWidth(localWidth))
         .environment(\.statusPanelBoldTextEnabled, panel.statusPanelBoldTextEnabled)
         .environment(\.statusPanelMediumTextEnabled, panel.statusPanelMediumTextEnabled)
     }
@@ -201,7 +205,7 @@ struct StatusPopoverView: View {
     private var summary: some View {
         let rows = panel.settings.panelColumns.rows(panel.settings.popupSectionOrder,
                                                    visible: Set(displayedSections))
-        return VStack(alignment: .leading, spacing: PanelLayout.dividerGap) {
+        return VStack(alignment: .leading, spacing: PanelLayout.resolvedGap(localGap)) {
             ForEach(rows) { row in
                 let section = row.left
                 if let right = row.right {
@@ -216,9 +220,11 @@ struct StatusPopoverView: View {
                     }
                 } else if section == .quickActions || section == .mijia {
                     VStack(alignment: .leading, spacing: 7) {
-                        Label(localization.string(section.titleKey), systemImage: section.systemImage)
-                            .panelText(.heading)
-                            .foregroundStyle(.secondary)
+                        if section == .quickActions ? quickTitle : terminalTitle {
+                            Label(localization.string(section.titleKey), systemImage: section.systemImage)
+                                .panelText(.heading)
+                                .foregroundStyle(.secondary)
+                        }
                         popupSection(section)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -270,12 +276,13 @@ struct StatusPopoverView: View {
     }
 
     @ObservedObject private var signals = SignalMonitor.shared
+    @AppStorage("signal.showScreen") private var showScreen = true
     @State private var signalPanelVisible = false
     @AppStorage("signal.items") private var signalData = Data()
     @AppStorage("signal.hide") private var hideDisconnected = true
     private var signalItems: [SignalItem] { SignalItem.decode(signalData).filter(\.enabled) }
     private var wantsSignals: Bool {
-        panel.displayedSummarySections.contains(.signalSources) && !signalItems.isEmpty
+        panel.displayedSummarySections.contains(.signalSources) && (!signalItems.isEmpty || (showScreen && RedmiVolumeReader.lanUID == nil))
     }
 
     private let devices = TerminalStore.shared

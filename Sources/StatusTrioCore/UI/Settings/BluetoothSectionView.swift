@@ -17,7 +17,7 @@ struct BluetoothSectionView: View {
     /// Bluetooth category; `nil` keeps the original full-pane layout.
     var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
-    @AppStorage(BluetoothPinnedDevice.preference) private var pinnedDeviceRaw = ""
+
     @State private var settingsDemandToken: BluetoothSettingsDemandToken?
     /// The order list needs only the store's last successful discovery IDs and
     /// the mobile-battery snapshots; it does not need every status publish.
@@ -81,20 +81,7 @@ struct BluetoothSectionView: View {
         }
 
         deviceListGroup
-        SettingsGroup(BluetoothPanelStrings.fixedDevice(localization)) {
-            let devices = bluetoothDevices.devices.filter { !$0.isUnpairedGhost && !$0.isReadOverTheAir }
-            let pinned = BluetoothPinnedDevice(rawValue: pinnedDeviceRaw)
-            Picker(BluetoothPanelStrings.fixedDevice(localization), selection: $pinnedDeviceRaw) {
-                Text(BluetoothPanelStrings.noFixedDevice(localization)).tag("")
-                ForEach(devices) { device in
-                    Text(device.name).tag(pinned?.id == device.id ? pinnedDeviceRaw : BluetoothPinnedDevice.encode(device))
-                }
-                if let pinned, !devices.contains(where: { $0.id == pinned.id }) {
-                    Text(pinned.name).tag(pinnedDeviceRaw)
-                }
-            }
-            .padding(14)
-        }
+        BluetoothPinSettings(devices: bluetoothDevices.devices.filter { !$0.isUnpairedGhost && !$0.isReadOverTheAir })
         deviceOrderGroup
 
         // Power, device batteries, Apple devices and listening mode live together

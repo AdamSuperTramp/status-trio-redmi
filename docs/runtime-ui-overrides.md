@@ -113,3 +113,7 @@ static var width: CGFloat { RuntimeUIOverrides.shared.metric("panel.width", fall
 色板、图标名和简单设置项定义还没有接入。现存直接写死的中英文（`chinese ?` 三元式和
 `BluetoothPanelStrings.text` 一类 helper 等）也还没迁入；迁成 `LocalizationKey` 后
 即可用 `strings` 覆盖，迁移本身需构建一次。
+
+## 本机面板设置
+
+本机设置 local.panel.width（300–400）、gap（4–16）优先，重置后沿用 panel.width 和 panel.dividerGap。Air 屏幕按钮的 panel.screenPadding、panel.screenTint、panel.screenHover、panel.screenBorder 分别调整内距、底色、悬停和描边强度。蓝牙固定设备及简称独立保存于本机。

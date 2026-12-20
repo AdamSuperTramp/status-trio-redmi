@@ -25,7 +25,13 @@ extension EnvironmentValues {
 }
 
 enum PanelLayout {
-    static var width: CGFloat { RuntimeUIOverrides.shared.metric("panel.width", fallback: 330) }
+    static var width: CGFloat { resolvedWidth(UserDefaults.standard.integer(forKey: "local.panel.width")) }
+    static func resolvedWidth(_ width: Int) -> CGFloat {
+        (300...400).contains(width) ? CGFloat(width) : RuntimeUIOverrides.shared.metric("panel.width", fallback: 330)
+    }
+    static func resolvedGap(_ gap: Int) -> CGFloat {
+        (4...16).contains(gap) ? CGFloat(gap) : dividerGap
+    }
     static var side: CGFloat { RuntimeUIOverrides.shared.metric("panel.side", fallback: 14) }
     static var end: CGFloat { RuntimeUIOverrides.shared.metric("panel.end", fallback: 12) }
     static var dividerGap: CGFloat { RuntimeUIOverrides.shared.metric("panel.dividerGap", fallback: 8) }

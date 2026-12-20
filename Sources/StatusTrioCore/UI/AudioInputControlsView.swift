@@ -80,6 +80,7 @@ struct AudioInputVolumeDraft {
 }
 
 struct AudioInputControlsView: View {
+    @AppStorage("local.panel.feedback") private var feedback = true
     @EnvironmentObject private var localization: Localization
 
     let state: AudioInputPanelState
@@ -89,6 +90,13 @@ struct AudioInputControlsView: View {
     var fillColor: Color = .primary
     var matchesBrightnessThickness: Bool = false
     var selectionStyle: PanelAudioRoleColorStyle = .accent
+
+    @AppStorage("local.panel.compactInput") private var compactInput = true
+    private var lockedInput: PanelAudioDeviceRow? {
+        guard compactInput, state.inputLockUnavailableText == nil, state.errorText == nil,
+              state.muteState != .partial else { return nil }
+        return state.rows.first { $0.selected && $0.isRouteLocked && $0.showsRouteLock }
+    }
 
     @State private var volumeDraft = AudioInputVolumeDraft()
     @State private var isDeviceListExpanded = false
@@ -104,7 +112,7 @@ struct AudioInputControlsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             controls
-            deviceList
+            if lockedInput == nil { deviceList }
 
             if let unavailableText = state.inputLockUnavailableText {
                 PanelRouteLockNotice(
@@ -118,7 +126,7 @@ struct AudioInputControlsView: View {
             if let error = state.errorText {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .panelText(.note)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(feedback ? Color.orange : Color.secondary)
                     .accessibilityElement(children: .combine)
             }
         }
@@ -220,6 +228,13 @@ struct AudioInputControlsView: View {
                     state.canMute ? "" : localization.string(.audioInputMuteUnavailable)
                 )
 
+                if let row = lockedInput {
+                    Text(row.displayName)
+                        .panelText(.name)
+                        .lineLimit(1)
+                        .frame(width: PanelLayout.nameWidth, alignment: .leading)
+                        .help(row.displayName)
+                }
                 ZStack {
                     PanelLevelSlider(
                         value: sliderValue,
@@ -266,6 +281,7 @@ struct AudioInputControlsView: View {
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 34, alignment: .trailing)
                     .accessibilityHidden(true)
+                if let row = lockedInput { routeLock(row) }
             }
             .contentShape(Rectangle())
             .contextMenu {
@@ -390,31 +406,35 @@ struct AudioInputControlsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if row.showsRouteLock {
-                Button {
-                    actions.toggleInputLock(row.key)
-                } label: {
-                    PanelActionGlyph(
-                        systemName: row.isRouteLocked ? "lock.fill" : "lock",
-                        font: .system(size: 12, weight: .semibold),
-                        size: PanelSummaryActionMetrics.hitTarget
-                    )
-                    .foregroundStyle(
-                        row.isRouteLocked ? selectionStyle.fill : Color.secondary
-                    )
-                    .contentShape(Rectangle())
-                }
-                .panelGlyphFeedback()
-                .disabled(!row.canToggleRouteLock)
-                .help(row.routeLockHelp)
-                .accessibilityLabel(row.routeLockHelp)
-                .accessibilityValue(
-                    localization.string(row.isRouteLocked ? .audioInputLocked : .audioInputUnlocked)
-                )
+                routeLock(row)
             }
         }
         // Same vertical insets as the Bluetooth device row
         // (top 0 / bottom 5): 8pt first-row gap, matching rhythm.
         .padding(.bottom, 5)
+    }
+
+    private func routeLock(_ row: PanelAudioDeviceRow) -> some View {
+        Button {
+            actions.toggleInputLock(row.key)
+        } label: {
+            PanelActionGlyph(
+                systemName: row.isRouteLocked ? "lock.fill" : "lock",
+                font: .system(size: 12, weight: .semibold),
+                size: PanelSummaryActionMetrics.hitTarget
+            )
+            .foregroundStyle(
+                row.isRouteLocked ? selectionStyle.fill : Color.secondary
+            )
+            .contentShape(Rectangle())
+        }
+        .panelGlyphFeedback()
+        .disabled(!row.canToggleRouteLock)
+        .help(row.routeLockHelp)
+        .accessibilityLabel(row.routeLockHelp)
+        .accessibilityValue(
+            localization.string(row.isRouteLocked ? .audioInputLocked : .audioInputUnlocked)
+        )
     }
 
     private var sliderValue: Binding<Double> {

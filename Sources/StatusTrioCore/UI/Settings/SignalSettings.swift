@@ -35,7 +35,17 @@ struct SignalSettings: View {
     @AppStorage("signal.height") private var height = QuickActionTileHeight.standard
     @AppStorage("signal.hide") private var hide = true
     @AppStorage("signal.highlight") private var highlight = true
+    @ObservedObject private var monitor = SignalMonitor.shared
+    @AppStorage("signal.showScreen") private var showScreen = true
     @State private var editing: SignalItem?
+
+    private var screenStatus: LocalizationKey {
+        if monitor.busy { return .quickActionsTileApplying }
+        if monitor.failed { return .signalFailed }
+        if monitor.reading == .offline { return .signalOffline }
+        if monitor.reading.screenOn == nil { return .signalScreenUnknown }
+        return monitor.reading.screenOn == false ? .signalSpeaker : .signalScreen
+    }
 
     private func update(_ item: SignalItem) {
         let items = SignalItem.decode(data).map { $0.id == item.id ? item : $0 }
@@ -55,6 +65,21 @@ struct SignalSettings: View {
                 SettingsToggleRow(symbol: "circle.inset.filled", title: l.string(.signalHighlight), isOn: $highlight)
                 SettingsDivider()
                 ActionLayoutSettings(columns: $columns, height: $height, prefix: "signal")
+            }
+            if RedmiVolumeReader.lanUID == nil {
+                SettingsGroup(l.string(.signalScreen)) {
+                    SettingsRow(PopupSection.signalSources.systemImage, tint: .blue,
+                                title: l.string(screenStatus), subtitle: l.string(.signalScreenHint)) {
+                        SignalScreenButton(monitor: monitor)
+                        Button { monitor.refresh() } label: { Image(systemName: "arrow.clockwise") }
+                            .help(l.string(.signalRefresh)).disabled(monitor.busy)
+                    }
+                    SettingsDivider()
+                    SettingsToggleRow(symbol: PopupSection.signalSources.systemImage,
+                        title: l.string(.signalShowScreen), isOn: $showScreen)
+                }
+                .onAppear { monitor.presentSettings(true) }
+                .onDisappear { monitor.presentSettings(false) }
             }
             SettingsGroup(l.string(.signalList), titleHint: l.string(.settingsReorderHint)) {
                 SettingsCustomRow {

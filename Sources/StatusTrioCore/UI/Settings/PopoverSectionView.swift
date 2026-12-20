@@ -13,6 +13,7 @@ struct PopoverSectionView: View {
             backgroundStyleGroup
             openAnimationGroup
             popupOrderGroup
+            LocalPanelSettings()
             levelSliderGroup
             scrollDirectionGroup
             ScrollWheelOverridesView(store: store, statusStore: statusStore)

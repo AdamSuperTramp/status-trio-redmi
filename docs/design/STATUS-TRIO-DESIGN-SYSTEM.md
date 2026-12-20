@@ -197,3 +197,7 @@ review and a documented reason. A page-specific view is fine.
 Upstream template files (`Theme.swift`, `AppearanceSettings.swift`,
 `Grid.swift`, snapshot tools) are not part of this project and must not be
 copied in as-is.
+
+## 本机面板设置
+
+看板默认宽 330 pt，可按本机调整宽度、分隔间距和分区标题。当前输出锁图标替代行内重复音量。锁定输入精简为单行，解锁或异常时恢复列表。蓝牙摘要可放两个设备，保留独立行，未知电量留空，电量 ≤10% 红色、11–20% 橙色。异常在原位提示，成功静默。Air 熄屏和亮屏使用带边框的胶囊按钮，信号源始终展开。

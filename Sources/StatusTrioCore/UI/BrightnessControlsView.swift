@@ -5,13 +5,16 @@ struct BrightnessControlsView: View {
     let state: BrightnessPanelState
     let actions: StatusPanelActions
     let scrollTargets: PopoverScrollTargets
+    @AppStorage("local.panel.brightnessTitle") private var showTitle = true
     private let gold = Color(red: 246.0 / 255, green: 195.0 / 255, blue: 84.0 / 255)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Label(localization.string(.settingsPopupOrderBrightness), systemImage: "sun.max.fill")
-                .panelText(.heading)
-                .foregroundStyle(.secondary)
+            if showTitle {
+                Label(localization.string(.settingsPopupOrderBrightness), systemImage: "sun.max.fill")
+                    .panelText(.heading)
+                    .foregroundStyle(.secondary)
+            }
 
             ForEach(state.rows) { row in
                 BrightnessRowView(row: row, actions: actions, scrollTargets: scrollTargets, fillColor: gold)

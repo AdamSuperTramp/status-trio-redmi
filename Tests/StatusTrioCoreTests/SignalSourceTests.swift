@@ -105,4 +105,58 @@ struct SignalSourceTests {
         #expect(monitor.failed)
         #expect(monitor.reading.current == .usb)
     }
+
+    @Test func screenSnapshotRequiresConfirmedPowerAndSpeakerInput() {
+        let player = "topResumedActivity=a com.xiaomi.mitv.tvplayer/.ExternalSourceActivity t3"
+        #expect(SignalReading.usbSnapshot("  mWakefulness=Awake\n" + player + "\n30") == .connected(.usb, screenOn: true))
+        #expect(SignalReading.usbSnapshot("mWakefulness=Asleep\n34") == .connected(nil, screenOn: false))
+        #expect(SignalReading.usbSnapshot("mWakefulness=Asleep\n30") == .unavailable)
+        #expect(SignalReading.usbSnapshot("mWakefulness=Dozing\n34") == .unavailable)
+    }
+
+    @Test func settingsAndPanelShareConfirmedScreenState() async {
+        var on = true
+        var writes: [Bool] = []
+        let monitor = SignalMonitor(read: { .connected(on ? .usb : nil, screenOn: on) },
+            setScreen: { writes.append($0); on = $0; return true },
+            write: { _ in Issue.record("Unexpected source change"); return false })
+        monitor.presentSettings(true)
+        while monitor.busy { await Task.yield() }
+        monitor.toggleScreen()
+        monitor.toggleScreen()
+        monitor.select(.home)
+        while monitor.busy { await Task.yield() }
+        #expect(!monitor.canSwitch)
+        #expect(monitor.reading.screenOn == false)
+        monitor.present(true)
+        monitor.presentSettings(false)
+        while monitor.busy { await Task.yield() }
+        monitor.toggleScreen()
+        while monitor.busy { await Task.yield() }
+        #expect(writes == [false, true])
+        #expect(monitor.canSwitch && !monitor.failed)
+    }
+
+    @Test func unpluggedScreenNeverReplays() async {
+        var state = SignalReading.offline
+        var writes = 0
+        let monitor = SignalMonitor(read: { state }, setScreen: { _ in
+            writes += 1
+            state = .offline
+            return false
+        })
+        monitor.present(true)
+        for next in [SignalReading.offline, .unavailable, .connected(.usb), .connected(.usb, screenOn: true)] {
+            state = next
+            monitor.refresh()
+            while monitor.busy { await Task.yield() }
+            monitor.toggleScreen()
+            while monitor.busy { await Task.yield() }
+        }
+        #expect(monitor.failed && monitor.reading == .offline)
+        state = .connected(.usb, screenOn: true)
+        monitor.refresh()
+        while monitor.busy { await Task.yield() }
+        #expect(writes == 1)
+    }
 }

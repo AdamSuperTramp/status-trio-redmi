@@ -30,6 +30,7 @@ enum BluetoothDeviceRowExternalStatusPresentation {
 /// Only the badge previews the requested state. Delay the progress label
 /// to avoid flashing it during quick operations.
 struct BluetoothDeviceRow: View {
+    @AppStorage("local.panel.feedback") private var feedback = true
     @Environment(\.colorScheme) private var panelScheme
     @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @EnvironmentObject private var localization: Localization
@@ -57,6 +58,7 @@ struct BluetoothDeviceRow: View {
     /// The radio is off and this is a last-known row. Only the identity badge
     /// dims, preserving its role hue; the row stops being an action button.
     var isDimmed = false
+    @AppStorage("local.panel.batteryColor") private var colorLevels = true
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             deviceRow
@@ -284,7 +286,7 @@ struct BluetoothDeviceRow: View {
             for: device,
             batteryLevels: batteryLevels
         ) {
-            BluetoothBatteryLevelText.drawn(segments)
+            BluetoothBatteryLevelText.drawn(segments, colorLevels: colorLevels)
                 .panelText(.value)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -390,7 +392,7 @@ struct BluetoothDeviceRow: View {
     private func failureLabel(_ text: String) -> some View {
         Text(text)
             .panelText(.note)
-            .foregroundStyle(.red)
+            .foregroundStyle(feedback ? Color.orange : Color.secondary)
             .lineLimit(1)
     }
 

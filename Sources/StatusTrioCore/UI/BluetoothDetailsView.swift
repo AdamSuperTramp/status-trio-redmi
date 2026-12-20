@@ -20,6 +20,7 @@ enum BluetoothPanelStrings {
 
 struct BluetoothPinnedDevice {
     static let preference = "redmi.panel.pinnedBluetoothDevice"
+    static let secondPreference = "local.panel.secondBluetoothDevice"
 
     let id: String
     let name: String
@@ -46,6 +47,36 @@ struct BluetoothPinnedDevice {
         guard let level = levels[BluetoothBatteryReader.normalizedAddress(id)],
               let battery = level.main ?? level.left ?? level.right else { return label }
         return label + " · " + (Double(battery) / 100).formatted(.percent.locale(localization.resolvedLanguage.locale))
+    }
+}
+
+struct BluetoothPanelPin {
+    let id: String
+    let name: String
+    let device: BluetoothDevice?
+    let connected: Bool
+    let status: String
+    let level: String?
+    var description: String { [name, status, level].compactMap { $0 }.joined(separator: " · ") }
+
+    @MainActor
+    static func resolve(_ slots: [(String, String)], devices: [BluetoothDevice],
+                        levels: [String: BluetoothBatteryLevel], live: Bool,
+                        localization: Localization) -> [Self] {
+        var seen = Set<String>()
+        return slots.prefix(2).compactMap { raw, alias in
+            guard let pin = BluetoothPinnedDevice(rawValue: raw), seen.insert(pin.id).inserted else { return nil }
+            let device = devices.first { $0.id == pin.id }
+            let short = alias.trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = short.isEmpty ? (device?.name ?? pin.name).trimmingCharacters(in: .whitespacesAndNewlines) : short
+            let connected = live && device?.isConnected == true
+            let status = live ? localization.string(connected ? .bluetoothConnected : .bluetoothNotConnected)
+                              : localization.string(.localPanelUpdating)
+            let reading = levels[BluetoothBatteryReader.normalizedAddress(pin.id)]
+            let percent = reading?.main ?? reading?.left ?? reading?.right
+            return Self(id: pin.id, name: name, device: device, connected: connected, status: status,
+                        level: connected ? percent.map { "\($0)%" } : nil)
+        }
     }
 }
 

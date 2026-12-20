@@ -3,6 +3,7 @@ import SwiftUI
 
 struct OutputDeviceRow: View {
     @EnvironmentObject private var localization: Localization
+    @AppStorage("local.panel.hideDuplicate") private var hideDuplicate = true
     let state: PanelAudioDeviceRow
     let onSelect: () -> Void
     let onSelectListeningMode: (BluetoothListeningMode) -> Void
@@ -382,7 +383,8 @@ struct OutputDeviceRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    if let volumeText = state.volumeText {
+                    if let volumeText = state.volumeText,
+                       !(hideDuplicate && state.selected && state.showsRouteLock && onToggleLock != nil) {
                         Text(volumeText)
                             .panelText(.value)
                             .foregroundStyle(.secondary)

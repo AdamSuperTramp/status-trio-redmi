@@ -9,15 +9,29 @@ import SwiftUI
 /// popover's summary line — go through here, so the charging case cannot be a
 /// glyph on one and a word on the other.
 enum BluetoothBatteryLevelText {
+    static func tint(_ level: Int, enabled: Bool) -> Color? {
+        guard enabled, (0...20).contains(level) else { return nil }
+        return level <= 10 ? .red : .orange
+    }
+
+    static func percentage(_ value: String, enabled: Bool) -> Text {
+        let text = Text(verbatim: value)
+        guard value.hasSuffix("%"),
+              let level = Int(value.dropLast().split(separator: " ").last ?? ""),
+              let color = tint(level, enabled: enabled) else { return text }
+        return text.foregroundColor(color)
+    }
+
     /// The pieces as one drawable run, in the order they were built.
     static func drawn(
         _ segments: [BluetoothBatterySegment],
+        colorLevels: Bool = true,
         symbolImage: (String) -> NSImage? = { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
     ) -> Text {
         segments.reduce(Text(verbatim: "")) { run, segment in
             switch segment {
             case .text(let value):
-                return run + Text(verbatim: value)
+                return run + percentage(value, enabled: colorLevels)
             case .symbol(let name, let label):
                 // A symbol Apple drops in a later release must not take the
                 // meaning with it: the label stands in for the glyph, the way

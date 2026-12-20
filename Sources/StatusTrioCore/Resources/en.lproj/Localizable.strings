@@ -1846,6 +1846,13 @@
 "signal.edit" = "Edit Signal Source";
 "signal.alias" = "Custom name (blank restores input name)";
 "signal.list" = "Inputs";
+"signal.screenOff" = "Turn Screen Off";
+"signal.screenOn" = "Turn Screen On";
+"signal.screen" = "Display";
+"signal.speaker" = "Speaker Mode";
+"signal.screenHint" = "Turn off the screen to enter speaker mode. Turn it on to exit. Requires paired USB.";
+"signal.showScreen" = "Show display control beside the source heading";
+"signal.screenUnknown" = "Display state unknown";
 "signal.refresh" = "Refresh sources";
 "signal.offline" = "Display disconnected";
 "signal.unknown" = "Current source unconfirmed";
@@ -1920,3 +1927,18 @@
 "quickActions.personal.keyboardLockFailed" = "Could not filter keystrokes. Check Accessibility access and try again.";
 "quickActions.personal.pointerFactor" = "Presentation Pointer";
 "quickActions.personal.pointerFactorHelp" = "Enlarge relative to the original size, up to 4× standard. Applies next time. Uses the pointer slider in System Settings, which may briefly appear.";
+
+"panel.local.Layout" = "Panel layout (this Mac)";
+"panel.local.Width" = "Panel width";
+"panel.local.Gap" = "Divider spacing";
+"panel.local.Compact" = "Compact locked microphone";
+"panel.local.HideVolume" = "Replace duplicate volume with output lock";
+"panel.local.Titles" = "Show section headings";
+"panel.local.Reset" = "Restore group defaults";
+"panel.local.Second" = "Second device";
+"panel.local.Swap" = "Swap order";
+"panel.local.Alias" = "Short name (optional)";
+"panel.local.Battery" = "Low battery text (orange at 20%, red at 10%)";
+"panel.local.Feedback" = "Highlight errors and unknown states";
+"panel.local.Screen" = "Use a bordered screen button";
+"panel.local.Updating" = "Refreshing";
