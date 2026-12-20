@@ -44,6 +44,11 @@
 `panelAction.actionSlot` 12–80，`panelAction.actionSpacing` 0–24，
 `panelAction.iconInset` 0–30。
 
+立即充满动作：`chargeToFullAction.stackSpacing` 0–24、
+`chargeToFullAction.iconTextSpacing` 0–24、`chargeToFullAction.iconSize` 8–28、
+`chargeToFullAction.horizontalPadding` 0–30、`chargeToFullAction.buttonHeight` 16–64、
+`chargeToFullAction.cornerRadius` 0–30。
+
 蓝牙：`bluetooth.iconColumnWidth` 12–64，`bluetooth.iconTextSpacing` 0–40，
 `bluetooth.componentBatteryLineSpacing` 0–24，`bluetooth.componentRowBottomPadding` 0–30，
 `bluetooth.inlineHeight` 12–100，`bluetooth.componentContentHeight` 12–160，
@@ -104,7 +109,7 @@ static var width: CGFloat { RuntimeUIOverrides.shared.metric("panel.width", fall
 3. 同步更新本文档和回归测试：合法值生效，非法值回退，未覆盖时行为不变；
 4. 不新增定时器、文件监听、进程或网络请求，仍在打开状态面板或设置窗口时读取。
 
-目前已经接入的是 `strings`（1855 条 `LocalizationKey` 文案）和 `metrics`（63 项）。
+目前已经接入的是 `strings`（1882 条 `LocalizationKey` 文案）和 `metrics`（69 项）。
 色板、图标名和简单设置项定义还没有接入。现存直接写死的中英文（`chinese ?` 三元式和
 `BluetoothPanelStrings.text` 一类 helper 等）也还没迁入；迁成 `LocalizationKey` 后
 即可用 `strings` 覆盖，迁移本身需构建一次。

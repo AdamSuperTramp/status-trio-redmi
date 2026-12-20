@@ -18,7 +18,7 @@ let package = Package(
         .target(
             name: "StatusTrioCore",
             dependencies: [
-                "DDCPrivateAPI", "PanelPowerRPC"
+                "DDCPrivateAPI", "PanelPowerRPC", "PowerUIPrivateAPI"
             ],
             path: "Sources/StatusTrioCore",
             resources: [.process("Resources")],
@@ -44,6 +44,11 @@ let package = Package(
         .target(
             name: "DDCPrivateAPI",
             path: "Sources/DDCPrivateAPI",
+            publicHeadersPath: "include"
+        ),
+        .target(
+            name: "PowerUIPrivateAPI",
+            path: "Sources/PowerUIPrivateAPI",
             publicHeadersPath: "include"
         ),
         .executableTarget(

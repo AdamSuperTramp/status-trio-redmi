@@ -7,11 +7,13 @@ struct BatterySectionView: View {
     @ObservedObject var store: SettingsStore
     let statusStore: SystemStatusStore
     @Binding var previewIsDark: Bool
+    var chargeToFullNow: ChargeToFullNowController? = nil
     /// When non-`nil` the pane shows only that leaf subtopic beneath the Battery
     /// category; `nil` keeps the original full-pane layout (used by tests and
     /// by any caller that does not drive the two-level sidebar).
     var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
+    @State private var showsCancelEnableConfirmation = false
     /// Only the battery value is read directly; folding its subscription in
     /// keeps volume and Wi-Fi publishes from re-rendering the whole pane.
     @State private var batterySlice: BatteryStatus?
@@ -46,6 +48,10 @@ struct BatterySectionView: View {
             noBatteryNoticeGroup
         }
         panelVisibilityGroup
+        if ChargeLimitSystemVersionGate.prefersSystemBatteryOptimization(),
+           battery.isPresent {
+            chargeManagementGroup
+        }
         if battery.isPresent { detailGroup }
         powerFlowGroup
         BatteryStatusColorsGroup(
@@ -94,6 +100,135 @@ struct BatterySectionView: View {
                 Button(localization.string(.batteryDetailReset)) { store.batteryLayout = BatteryDetailLayout() }
                     .disabled(store.batteryLayout == BatteryDetailLayout())
             }
+        }
+    }
+
+    /// Confirming an off->on transition keeps the system-limit write explicit.
+    private var chargeCancelToggle: Binding<Bool> {
+        Binding(
+            get: { store.enablesChargeToFullCancel },
+            set: { newValue in
+                if newValue, !store.enablesChargeToFullCancel {
+                    showsCancelEnableConfirmation = true
+                } else {
+                    store.enablesChargeToFullCancel = newValue
+                }
+            }
+        )
+    }
+
+    private var chargeManagementGroup: some View {
+        SettingsGroup(localization.string(.settingsBatteryGroupCharging)) {
+            chargeManagementContent
+        }
+    }
+
+    @ViewBuilder
+    private var chargeManagementContent: some View {
+        SettingsToggleRow(
+            symbol: "bolt.badge.clock.fill",
+            tint: .green,
+            title: localization.string(.settingsBatteryShowChargeToFullNow),
+            subtitle: localization.string(.settingsBatteryShowChargeToFullNowDescription)
+                + "\n"
+                + localization.string(.settingsBatteryChargeToFullNowOptimizedNote),
+            isOn: $store.showsChargeToFullNowButton
+        )
+
+        if let chargeToFullNow {
+            ChargeToFullNowDiagnosticsView(
+                controller: chargeToFullNow,
+                battery: battery,
+                batterySectionVisible: store.enabledPopupSections.contains(.battery)
+                    && store.popupSectionOrder.contains(.battery),
+                enabled: store.showsChargeToFullNowButton
+            )
+        } else if store.showsChargeToFullNowButton {
+            Text(localization.string(.settingsBatteryChargeHiddenControllerUnavailable))
+                .font(.system(size: 11))
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, SettingsMetrics.rowPaddingH)
+                .padding(.bottom, 8)
+        }
+
+        SettingsDivider()
+
+        SettingsToggleRow(
+            symbol: "arrow.uturn.backward.circle.fill",
+            tint: .green,
+            title: localization.string(.settingsBatteryEnableChargeToFullCancel),
+            subtitle: localization.string(
+                .settingsBatteryEnableChargeToFullCancelDescription
+            ),
+            isOn: chargeCancelToggle
+        )
+        .alert(
+            localization.string(
+                .settingsBatteryEnableChargeToFullCancelConfirmTitle
+            ),
+            isPresented: $showsCancelEnableConfirmation
+        ) {
+            Button(
+                localization.string(
+                    .settingsBatteryEnableChargeToFullCancelConfirmAction
+                )
+            ) {
+                store.enablesChargeToFullCancel = true
+            }
+            Button(
+                localization.string(
+                    .settingsBatteryEnableChargeToFullCancelConfirmDecline
+                ),
+                role: .cancel
+            ) {}
+        } message: {
+            Text(
+                localization.string(
+                    .settingsBatteryEnableChargeToFullCancelConfirmMessage
+                )
+            )
+        }
+
+        if store.enablesChargeToFullCancel {
+            SettingsDivider()
+
+            SettingsRow(
+                "arrow.uturn.backward.circle",
+                tint: .green,
+                title: localization.string(.settingsBatteryRestoreLimit),
+                subtitle: localization.string(
+                    .settingsBatteryRestoreLimitDescription
+                ),
+                trailing: {
+                    HStack(spacing: 8) {
+                        Slider(
+                            value: Binding(
+                                get: { store.chargeToFullRestoreLimit },
+                                set: {
+                                    store.chargeToFullRestoreLimit =
+                                        $0.rounded()
+                                }
+                            ),
+                            in: SettingsStore.chargeToFullRestoreLimitRange,
+                            step: 5
+                        )
+                        .controlSize(.small)
+                        .frame(width: 90)
+                        .accessibilityLabel(
+                            localization.string(.settingsBatteryRestoreLimit)
+                        )
+                        .accessibilityValue(
+                            "\(Int(store.chargeToFullRestoreLimit))%"
+                        )
+
+                        Text("\(Int(store.chargeToFullRestoreLimit))%")
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, alignment: .trailing)
+                    }
+                }
+            )
         }
     }
 

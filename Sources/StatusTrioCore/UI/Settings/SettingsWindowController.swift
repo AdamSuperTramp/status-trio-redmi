@@ -11,6 +11,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let localization: Localization
     private let inputSourceController: InputSourceController
     private let globalShortcutController: GlobalShortcutController?
+    private let chargeToFullNow: ChargeToFullNowController?
     private let activationPolicy: AppActivationPolicy
     private let showIconGuide: () -> Void
     private let backgroundUITesting: BackgroundUITestingConfiguration
@@ -47,6 +48,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         chargingEffectClock: ChargingEffectClock = ChargingEffectClock(),
         inputSourceController: InputSourceController? = nil,
         globalShortcutController: GlobalShortcutController? = nil,
+        chargeToFullNow: ChargeToFullNowController? = nil,
         backgroundUITesting: BackgroundUITestingConfiguration = .disabled,
         presentWindow: @escaping @MainActor (NSWindow, SettingsWindowPresentation) -> Void = {
             window, mode in mode.present(window)
@@ -58,6 +60,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         self.localization = localization
         self.inputSourceController = inputSourceController ?? InputSourceController()
         self.globalShortcutController = globalShortcutController
+        self.chargeToFullNow = chargeToFullNow
         self.activationPolicy = activationPolicy
         self.showIconGuide = showIconGuide
         self.backgroundUITesting = backgroundUITesting
@@ -310,6 +313,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                 localization: localization,
                 inputSourceController: inputSourceController,
                 globalShortcutController: globalShortcutController,
+                chargeToFullNow: chargeToFullNow,
                 onShowIconGuide: showIconGuide,
                 consumePendingSection: { [weak self] in self?.takePendingSection() },
                 consumePendingSubtopic: { [weak self] in self?.takePendingSubtopic() },

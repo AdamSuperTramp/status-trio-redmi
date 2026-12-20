@@ -113,6 +113,7 @@ enum SettingsSemanticCatalog {
     // MARK: - Actions
 
     static let actions: [SettingsActionDescriptor] = [
+        SettingsActionDescriptor(id: "action.chargeToFullNow", title: "立即充满电", description: "临时解除充电上限或优化充电暂停，立即把电量充至 100%。", systemSideEffect: true, accessPolicy: .restricted),
         SettingsActionDescriptor(id: "action.requestBluetoothPermission", title: "请求蓝牙权限", description: "弹出系统蓝牙授权提示。", systemSideEffect: true, accessPolicy: .restricted),
         SettingsActionDescriptor(id: "action.readChargeLimit", title: "读取系统充电上限", description: "读取当前系统充电上限。", systemSideEffect: false, accessPolicy: .uiOnly),
         SettingsActionDescriptor(id: "action.resetIcon", title: "重置图标", description: "把图标外观恢复为默认配置。", systemSideEffect: false, accessPolicy: .uiOnly),
@@ -717,6 +718,26 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 电池 › 电量流向"
             d.storageKey = "showsBatteryPowerFlow"
             d.accessPolicy = .transferable
+            d.provider = "core"
+        },
+        pref("battery.chargeToFullButton.enabled", "显示立即充满按钮", "battery", .boolean, "在电池详情页显示“立即充满电”按钮（仅显示控件，不代表执行）。") { d in
+            d.uiPath = "设置 › 电池 › 立即充满按钮"
+            d.storageKey = "showsChargeToFullNowButton"
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("battery.chargeToFullCancel.enabled", "启用取消立即充满", "battery", .boolean, "取消时把系统充电上限改回设定值。使用取消功能会修改电池充电上限。") { d in
+            d.uiPath = "设置 › 电池 › 取消立即充满"
+            d.storageKey = "enablesChargeToFullCancel"
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("battery.chargeToFullRestoreLimit", "取消后恢复的充电上限", "battery", .number, "取消“立即充满电”时，把系统充电上限设回这个百分比（80–95）。") { d in
+            d.uiPath = "设置 › 电池 › 取消后恢复的充电上限"
+            d.range = SettingsNumericRange(min: 80, max: 95)
+            d.unit = "%"
+            d.storageKey = "chargeToFullRestoreLimit"
+            d.accessPolicy = .profileSafe
             d.provider = "core"
         },
         pref("battery.highEnergyApps.enabled", "显示高耗能 App", "battery", .boolean, "在电池模块显示高耗能 App 列表。") { d in

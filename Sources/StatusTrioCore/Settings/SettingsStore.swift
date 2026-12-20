@@ -122,6 +122,9 @@ final class SettingsStore: ObservableObject {
     /// The charge limit the user cancels Charge to Full Now back to.
     /// macOS does not report the pre-override limit while its temporary
     /// override runs, so cancelling writes this explicit value back.
+    static let chargeToFullRestoreLimitRange: ClosedRange<Double> = 80...95
+    static let defaultChargeToFullRestoreLimit: Double = 95
+    static let chargeToFullRestoreLimitDefaultsKey = "chargeToFullRestoreLimit"
     static let batterySymbolScaleRange: ClosedRange<Double> = 0.9...1.2
     static let defaultBatterySymbolScale: Double = 1
     static let showsBatteryPercentageDefaultsKey = "showsBatteryPercentage"
@@ -158,6 +161,8 @@ final class SettingsStore: ObservableObject {
     static let highEnergyAppsRefreshIntervalDefaultsKey = "highEnergyAppsRefreshIntervalSeconds"
     static let highEnergyAppsRefreshIntervalRange: ClosedRange<Double> = 5...60
     static let defaultHighEnergyAppsRefreshIntervalSeconds: Double = 10
+    static let showsChargeToFullNowButtonDefaultsKey = "showsChargeToFullNowButton"
+    static let enablesChargeToFullCancelDefaultsKey = "enablesChargeToFullCancel"
     static let showsBatteryPowerModeButtonsDefaultsKey = "showsBatteryPowerModeButtons"
     static let showsChargingIndicatorDefaultsKey = "showsChargingIndicator"
     /// Legacy single-surface preference retained only for migration.
@@ -854,6 +859,27 @@ final class SettingsStore: ObservableObject {
         )
     }
 
+    @Published var showsChargeToFullNowButton: Bool {
+        didSet {
+            defaults.set(
+                showsChargeToFullNowButton,
+                forKey: Self.showsChargeToFullNowButtonDefaultsKey
+            )
+        }
+    }
+
+    /// Whether the battery details page offers "Cancel Charge to Full" and may
+    /// write the system charge limit back. Enabled by default on this build;
+    /// the restore target is seeded from the system's current charge limit.
+    @Published var enablesChargeToFullCancel: Bool {
+        didSet {
+            defaults.set(
+                enablesChargeToFullCancel,
+                forKey: Self.enablesChargeToFullCancelDefaultsKey
+            )
+        }
+    }
+
     /// Whether the battery summary row draws the Low/High Power Mode quick
     /// buttons. The same actions remain in Quick Actions when this is off.
     @Published var showsBatteryPowerModeButtons: Bool {
@@ -1090,6 +1116,26 @@ final class SettingsStore: ObservableObject {
                 return
             }
             defaults.set(clamped, forKey: Self.batteryFullThresholdDefaultsKey)
+        }
+    }
+
+    /// The charge limit the user cancels Charge to Full Now back to.
+    ///
+    /// macOS removes the persisted limit while its own temporary override runs,
+    /// so cancelling writes this explicit value back instead of guessing.
+    @Published var chargeToFullRestoreLimit: Double {
+        didSet {
+            let clamped = Self.clampedChargeToFullRestoreLimit(
+                chargeToFullRestoreLimit
+            )
+            guard clamped == chargeToFullRestoreLimit else {
+                chargeToFullRestoreLimit = clamped
+                return
+            }
+            defaults.set(
+                clamped,
+                forKey: Self.chargeToFullRestoreLimitDefaultsKey
+            )
         }
     }
 
@@ -3592,6 +3638,19 @@ final class SettingsStore: ObservableObject {
         batteryFullThresholdReadFailed = false
     }
 
+    /// Fills the restore-limit slider in from the system. One-shot convenience:
+    /// nothing re-reads the plist behind the user's back afterwards.
+    func applySystemChargeToFullRestoreLimit(from url: URL? = nil) {
+        let url = url ?? chargeLimitURLForTesting
+        let limit = url.map { SystemChargeLimitReader.chargeLimit(from: $0) }
+            ?? SystemChargeLimitReader.chargeLimit()
+        guard let limit,
+              Self.chargeToFullRestoreLimitRange.contains(Double(limit)) else {
+            return
+        }
+        chargeToFullRestoreLimit = Double(limit)
+    }
+
     var batteryIconOptions: BatteryIconOptions {
         BatteryIconOptions(
             showsChargingEffect: showsChargingEffect,
@@ -3786,6 +3845,9 @@ final class SettingsStore: ObservableObject {
         let storedIconSize = (defaults.object(forKey: Self.iconSizeDefaultsKey) as? NSNumber)?.doubleValue
         let storedCriticalThreshold = (defaults.object(forKey: Self.batteryCriticalThresholdDefaultsKey) as? NSNumber)?.doubleValue
         let storedFullThreshold = (defaults.object(forKey: Self.batteryFullThresholdDefaultsKey) as? NSNumber)?.doubleValue
+        let storedRestoreLimit = (defaults.object(
+            forKey: Self.chargeToFullRestoreLimitDefaultsKey
+        ) as? NSNumber)?.doubleValue
         let storedBatterySymbolScale = (defaults.object(forKey: Self.batterySymbolScaleDefaultsKey) as? NSNumber)?.doubleValue
         let storedOutputDeviceLimit = (defaults.object(forKey: Self.maxVisibleOutputDevicesDefaultsKey) as? NSNumber)?.intValue
         let storedInputDeviceLimit = (defaults.object(forKey: Self.maxVisibleInputDevicesDefaultsKey) as? NSNumber)?.intValue
@@ -3971,6 +4033,12 @@ final class SettingsStore: ObservableObject {
             defaults.object(forKey: Self.highEnergyAppsRefreshIntervalDefaultsKey) as? Double
                 ?? Self.defaultHighEnergyAppsRefreshIntervalSeconds
         )
+        self.showsChargeToFullNowButton = defaults.object(
+            forKey: Self.showsChargeToFullNowButtonDefaultsKey
+        ) as? Bool ?? true
+        self.enablesChargeToFullCancel = defaults.object(
+            forKey: Self.enablesChargeToFullCancelDefaultsKey
+        ) as? Bool ?? true
         self.showsBatteryPowerModeButtons = defaults.object(
             forKey: Self.showsBatteryPowerModeButtonsDefaultsKey
         ) as? Bool ?? true
@@ -4140,6 +4208,14 @@ final class SettingsStore: ObservableObject {
         self.batteryFullThreshold = Self.clampedBatteryFullThreshold(
             storedFullThreshold ?? Self.defaultBatteryFullThreshold
         )
+        let resolvedRestoreLimit = Self.resolvedChargeToFullRestoreLimit(
+            stored: storedRestoreLimit,
+            system: Self.systemChargeToFullRestoreLimit(read: systemChargeLimit)
+        )
+        self.chargeToFullRestoreLimit = resolvedRestoreLimit
+        // Initialization does not call didSet; keep the initial restore target
+        // even when macOS removes its charge-limit policy during an override.
+        defaults.set(resolvedRestoreLimit, forKey: Self.chargeToFullRestoreLimitDefaultsKey)
         self.showsWiFiIconForEthernet = defaults.object(
             forKey: Self.showsWiFiIconForEthernetDefaultsKey
         ) as? Bool ?? false
@@ -4938,6 +5014,44 @@ final class SettingsStore: ObservableObject {
             batteryFullThresholdRange.upperBound,
             max(batteryFullThresholdRange.lowerBound, value)
         ).rounded()
+    }
+
+    /// Resolves the stored restore limit into the supported 80...95 range.
+    /// A stored 100% from an older build resolves to the system's current
+    /// limit, or 95 when none is readable.
+    static func resolvedChargeToFullRestoreLimit(
+        stored: Double?,
+        system: Double
+    ) -> Double {
+        guard let stored, stored.isFinite else {
+            return clampedChargeToFullRestoreLimit(system)
+        }
+        if chargeToFullRestoreLimitRange.contains(stored.rounded()) {
+            return clampedChargeToFullRestoreLimit(stored)
+        }
+        return clampedChargeToFullRestoreLimit(system)
+    }
+
+    static func clampedChargeToFullRestoreLimit(_ value: Double) -> Double {
+        guard value.isFinite else { return defaultChargeToFullRestoreLimit }
+        let clamped = min(
+            chargeToFullRestoreLimitRange.upperBound,
+            max(chargeToFullRestoreLimitRange.lowerBound, value)
+        )
+        // PowerUI only accepts the standard five-percent steps.
+        return (clamped / 5).rounded() * 5
+    }
+
+    /// The first-run default: the limit macOS currently enforces, or 95 when
+    /// the system has no readable 80...95 limit.
+    static func systemChargeToFullRestoreLimit(
+        read: () -> Int? = { SystemChargeLimitReader.chargeLimit() }
+    ) -> Double {
+        guard let limit = read(),
+              chargeToFullRestoreLimitRange.contains(Double(limit)) else {
+            return defaultChargeToFullRestoreLimit
+        }
+        return Double(limit)
     }
 
     static func clampedRefreshInterval(_ value: Double) -> Double {

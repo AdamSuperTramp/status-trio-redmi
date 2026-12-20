@@ -22,6 +22,7 @@
 - 运行 bash scripts/test.sh '过滤条件' 做定向回归，交付时由日用更新脚本调用 bash scripts/verify-local.sh full，避免重复构建。可见界面测试默认关闭，未经明确授权不启用。没有实测的系统版本或硬件行为要单独说明。
 - 实机验证见 README。默认不执行音量、静音、亮度或灯效写入。设备配对、快捷键和亮度、灯控脚本在 mac-control 维护。
 - 保持菜单栏与 Dock 图标一致，界面文案同步英语和简体中文。修改设置时检查导入导出范围和设置目录，用 SettingsSchemaExporter 更新 .agents/skills/status-trio-settings/references 并验证一致性。
+- 立即充满电依赖 macOS 26.4+ 的 PowerUI 私有接口；只在电池详情页按需读取，不新增 Helper、常驻任务或后台轮询，接口校验失败时隐藏按钮。
 - 保留原作者声明、第三方许可与 Apple 设备电量组件。发布脚本和上游自动更新不属于本项目。
 
 ## 日用更新

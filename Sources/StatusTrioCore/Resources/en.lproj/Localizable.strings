@@ -338,6 +338,14 @@
 "battery.state.connectedToPower" = "Connected to power";
 "battery.state.onBattery" = "On battery";
 "battery.action.openSettings" = "Battery Settings…";
+"battery.action.chargeToFullNow" = "Charge to Full Now";
+"battery.action.chargeToFullNowApplying" = "Requesting Charge to Full…";
+"battery.action.chargeToFullNowCharging" = "Charging to 100%";
+"battery.action.chargeToFullNowFailed" = "Couldn’t request Charge to Full Now. Try again.";
+"battery.action.chargeToFullNowUnavailable" = "Charge to Full Now is unavailable right now.";
+"battery.action.cancelChargeToFullNow" = "Cancel Charge to Full";
+"battery.action.cancelChargeToFullNowApplying" = "Restoring Charge Limit…";
+"battery.action.cancelChargeToFullNowFailed" = "Couldn’t restore the charge limit. Try again.";
 "battery.lowPowerMode.control" = "Low Power Mode Control";
 "battery.lowPowerMode.controlDescription" = "Adds a switch in the battery details that turns Low Power Mode on or off. Requires a one-time approval in Login Items.";
 "battery.lowPowerMode.requiresApproval" = "Waiting for approval. Open System Settings › General › Login Items and turn on Status Trio under “Allow in the Background”.";
@@ -1105,6 +1113,17 @@
 "settings.battery.chargeHidden.noActiveChargeLimit" = "Button hidden: The battery-optimized charge limit is 100%, so this button isn't needed";
 "settings.battery.chargeHidden.unrecognizedChargeLimitState" = "Button hidden: System charge limit cannot currently be overridden";
 "settings.battery.chargeHidden.controllerUnavailable" = "Button hidden: Charging control is temporarily unavailable";
+"settings.battery.showChargeToFullNow" = "Show Charge to Full Now Button";
+"settings.battery.showChargeToFullNowDescription" = "Show a button in the battery details page to temporarily override the macOS charge limit or an Optimized Battery Charging pause and charge to 100%.";
+"settings.battery.enableChargeToFullCancel" = "Enable Cancel Charge to Full";
+"settings.battery.enableChargeToFullCancelDescription" = "Cancelling Charge to Full Now sets the system charge limit back to the value below. Using this feature changes your battery charge limit.";
+"settings.battery.enableChargeToFullCancel.confirmTitle" = "Enable Cancel Charge to Full?";
+"settings.battery.enableChargeToFullCancel.confirmMessage" = "Once enabled, you can choose the charge limit to restore (80–95%). Cancelling Charge to Full Now changes the system battery charge limit to that value, so this modifies your battery charge limit.";
+"settings.battery.enableChargeToFullCancel.confirmAction" = "Enable";
+"settings.battery.enableChargeToFullCancel.confirmDecline" = "Not Now";
+"settings.battery.chargeToFullNowOptimizedNote" = "This button matches the “Charge to Full Now” action built into the macOS battery menu.";
+"settings.battery.restoreLimit" = "Restore Limit After Cancelling";
+"settings.battery.restoreLimitDescription" = "The charge limit to restore when you cancel Charge to Full Now.";
 // AirPods system controls
 "airPods.controls" = "AirPods Controls…";
 "airPods.adaptive" = "Adaptive Audio";

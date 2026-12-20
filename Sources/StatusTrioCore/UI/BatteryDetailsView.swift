@@ -12,6 +12,8 @@ struct BatteryDetailsView: View {
     private let percentage: Int?
     private let showsLowPowerControl: Bool
     private let isConnectedToPower: Bool
+    private let chargeToFullNow: ChargeToFullNowPresentation
+    private let onChargeToFullNow: () -> Void
 
     init(
         state: PanelDetailState,
@@ -22,7 +24,9 @@ struct BatteryDetailsView: View {
         layout: BatteryDetailLayout = BatteryDetailLayout(),
         percentage: Int? = nil,
         showsLowPowerControl: Bool = false,
-        isConnectedToPower: Bool = true
+        isConnectedToPower: Bool = true,
+        chargeToFullNow: ChargeToFullNowPresentation = .hidden,
+        onChargeToFullNow: @escaping () -> Void = {}
     ) {
         self.state = state
         self.onBack = onBack
@@ -33,6 +37,8 @@ struct BatteryDetailsView: View {
         self.percentage = percentage
         self.showsLowPowerControl = showsLowPowerControl
         self.isConnectedToPower = isConnectedToPower
+        self.chargeToFullNow = chargeToFullNow
+        self.onChargeToFullNow = onChargeToFullNow
     }
 
     private var detailRows: [PanelDetailRow] {
@@ -60,6 +66,12 @@ struct BatteryDetailsView: View {
                 if let percentage {
                     Text("\(percentage)%").font(.headline.monospacedDigit())
                 }
+            }
+            if chargeToFullNow.showsActionArea {
+                ChargeToFullNowActionView(
+                    presentation: chargeToFullNow,
+                    onAction: onChargeToFullNow
+                )
             }
             if showsLowPowerControl {
                 PanelLowPowerSwitch()

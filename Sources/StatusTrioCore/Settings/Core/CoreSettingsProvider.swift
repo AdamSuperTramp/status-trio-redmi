@@ -27,6 +27,9 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "battery.appleDevicesAndBattery.enabled",
         "battery.bluetoothPowerControl.enabled",
         "battery.bottomIndicatorStyle",
+        "battery.chargeToFullButton.enabled",
+        "battery.chargeToFullCancel.enabled",
+        "battery.chargeToFullRestoreLimit",
         "battery.charging.boltHeartbeat",
         "battery.charging.dockEffect",
         "battery.charging.menuBarEffect",
@@ -306,6 +309,12 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.showsBatteryPowerFlow)
         case "battery.powerInfoBar.enabled":
             return .bool(store.showsBatteryPowerInfoBar)
+        case "battery.chargeToFullButton.enabled":
+            return .bool(store.showsChargeToFullNowButton)
+        case "battery.chargeToFullCancel.enabled":
+            return .bool(store.enablesChargeToFullCancel)
+        case "battery.chargeToFullRestoreLimit":
+            return .number(store.chargeToFullRestoreLimit)
         case "battery.highEnergyApps.enabled":
             return .bool(store.showsHighEnergyApps)
         case "keepAwake.displayControl":
@@ -644,6 +653,12 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.showsBatteryPowerFlow = flag }
         case "battery.powerInfoBar.enabled":
             if case .bool(let flag) = value { store.showsBatteryPowerInfoBar = flag }
+        case "battery.chargeToFullButton.enabled":
+            if case .bool(let flag) = value { store.showsChargeToFullNowButton = flag }
+        case "battery.chargeToFullCancel.enabled":
+            if case .bool(let flag) = value { store.enablesChargeToFullCancel = flag }
+        case "battery.chargeToFullRestoreLimit":
+            if let number = Self.number(value) { store.chargeToFullRestoreLimit = number }
         case "battery.highEnergyApps.enabled":
             if case .bool(let flag) = value { store.showsHighEnergyApps = flag }
         case "keepAwake.displayControl":

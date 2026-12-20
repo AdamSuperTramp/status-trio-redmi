@@ -17,6 +17,7 @@ struct SettingsView: View {
     /// guides that do not carry the app's controller.
     var inputSourceController: InputSourceController? = nil
     var globalShortcutController: GlobalShortcutController? = nil
+    var chargeToFullNow: ChargeToFullNowController? = nil
     let onShowIconGuide: () -> Void
     /// Returns the tab the window controller wants to reveal, if any. The
     /// controller stores the request because the first presentation can post
@@ -41,6 +42,7 @@ struct SettingsView: View {
         localization: Localization,
         inputSourceController: InputSourceController? = nil,
         globalShortcutController: GlobalShortcutController? = nil,
+        chargeToFullNow: ChargeToFullNowController? = nil,
         onShowIconGuide: @escaping () -> Void,
         consumePendingSection: @escaping () -> Section? = { nil },
         consumePendingSubtopic: @escaping () -> SettingsSubtopic? = { nil },
@@ -52,6 +54,7 @@ struct SettingsView: View {
         self.localization = localization
         self.inputSourceController = inputSourceController
         self.globalShortcutController = globalShortcutController
+        self.chargeToFullNow = chargeToFullNow
         self.onShowIconGuide = onShowIconGuide
         self.consumePendingSection = consumePendingSection
         self.consumePendingSubtopic = consumePendingSubtopic
@@ -517,6 +520,7 @@ struct SettingsView: View {
                 store: store,
                 statusStore: statusStore,
                 previewIsDark: previewIsDarkBinding,
+                chargeToFullNow: chargeToFullNow,
                 subtopic: subtopicIfSelectionMatches(.battery)
             )
         case .signalSources:

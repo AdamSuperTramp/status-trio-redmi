@@ -176,6 +176,7 @@ final class StatusPanelViewModel: ObservableObject {
     private let localization: Localization
     private let inputSourceController: InputSourceController
     private let vpnPower: VPNPowerController
+    private let chargeToFullNow: ChargeToFullNowController?
     private let updateScheduler: any PanelPresentationUpdateScheduling
     let actions: StatusPanelActions
     private var cancellables: Set<AnyCancellable> = []
@@ -200,10 +201,11 @@ final class StatusPanelViewModel: ObservableObject {
     @Published private(set) var panelLevelSliderMatchesBrightnessThickness: Bool
     @Published private(set) var statusPanelBoldTextEnabled: Bool
     @Published private(set) var statusPanelMediumTextEnabled: Bool
-    /// Legacy macOS 13–15 "立即充满电" row on the battery details page. Mirrored
-    /// here so turning its setting off hides the row in an already-open panel;
-    /// reading `SettingsStore` directly left the row visible until the panel
-    /// was recreated.
+    /// Live charge-to-full state; only the battery details page requests it.
+    @Published private(set) var chargeToFullNowPresentation: ChargeToFullNowPresentation = .hidden
+    /// The charge-to-full state after the display setting and full-charge hide
+    /// rule have been applied.
+    @Published private(set) var displayedChargeToFullNowPresentation: ChargeToFullNowPresentation = .hidden
     /// Broadband caps (Mbps) for the network-speed tiles.
     @Published private(set) var hardwareSpeedCapsMbps: [HardwareMonitorMetric: Double]
     /// Which hardware-summary blocks are visible.
@@ -286,7 +288,8 @@ final class StatusPanelViewModel: ObservableObject {
         actions: StatusPanelActions,
         updateScheduler: any PanelPresentationUpdateScheduling = YieldingPanelPresentationUpdateScheduler(),
         inputSourceController: InputSourceController? = nil,
-        vpnPower: VPNPowerController? = nil
+        vpnPower: VPNPowerController? = nil,
+        chargeToFullNow: ChargeToFullNowController? = nil
     ) {
         let resolvedInputSourceController = inputSourceController ?? InputSourceController()
         self.store = store
@@ -295,6 +298,7 @@ final class StatusPanelViewModel: ObservableObject {
         self.localization = localization
         self.inputSourceController = resolvedInputSourceController
         self.vpnPower = vpnPower ?? store.vpnPower
+        self.chargeToFullNow = chargeToFullNow
         self.updateScheduler = updateScheduler
         self.actions = actions
         visiblePopupSections = settings.visiblePopupSections
@@ -434,6 +438,7 @@ final class StatusPanelViewModel: ObservableObject {
         if hardwareSpeedCapsMbps != caps { hardwareSpeedCapsMbps = caps }
         subscribeToPopupPresentationSources()
         subscribeToEffectivePanelBackgroundStyle()
+        subscribeToChargeToFullNow()
         reconcileSourceSubscriptions()
         refreshAll()
         updatePowerSamplingDemand()
@@ -759,6 +764,87 @@ final class StatusPanelViewModel: ObservableObject {
         }
     }
 
+    private func subscribeToChargeToFullNow() {
+        guard let chargeToFullNow else {
+            chargeToFullNowPresentation = .hidden
+            displayedChargeToFullNowPresentation = .hidden
+            return
+        }
+
+        chargeToFullNow.$presentation
+            .removeDuplicates()
+            .sink { [weak self] presentation in
+                guard let self, !self.isUpdatingChargeDemand else { return }
+                self.applyChargeToFullNowPresentation(presentation)
+            }
+            .store(in: &cancellables)
+
+        settings.$showsChargeToFullNowButton
+            .removeDuplicates()
+            .sink { [weak self] enabled in
+                guard let self, !self.isUpdatingChargeDemand else { return }
+                self.applyChargeToFullNowPresentation(
+                    chargeToFullNow.presentation,
+                    settingEnabled: enabled
+                )
+            }
+            .store(in: &cancellables)
+
+        store.$isPopoverVisible
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                self?.updateChargeToFullNowDemand()
+            }
+            .store(in: &cancellables)
+    }
+
+    private func updateChargeToFullNowDemand(battery deliveredBattery: BatteryStatus? = nil) {
+        guard isStarted, let chargeToFullNow else {
+            chargeToFullNowPresentation = .hidden
+            displayedChargeToFullNowPresentation = .hidden
+            return
+        }
+        let battery = deliveredBattery ?? store.popupSnapshot.battery
+        let detailsVisible = store.isPopoverVisible && route == .battery
+        isUpdatingChargeDemand = true
+        defer { isUpdatingChargeDemand = false }
+        if detailsVisible {
+            chargeToFullNow.update(
+                ChargeToFullNowDemand(
+                    popoverVisible: true,
+                    batterySectionVisible: true,
+                    battery: battery
+                )
+            )
+        } else {
+            chargeToFullNow.clearDemand()
+        }
+        applyChargeToFullNowPresentation(chargeToFullNow.presentation, battery: battery)
+    }
+
+    private func applyChargeToFullNowPresentation(
+        _ presentation: ChargeToFullNowPresentation,
+        battery deliveredBattery: BatteryStatus? = nil,
+        settingEnabled: Bool? = nil
+    ) {
+        let battery = deliveredBattery ?? store.popupSnapshot.battery
+        let detailsVisible = isStarted
+            && store.isPopoverVisible
+            && route == .battery
+        let resolved = detailsVisible
+            ? presentation.hidingPanelActionAtFullCharge(percentage: battery.percentage)
+            : .hidden
+        if chargeToFullNowPresentation != resolved {
+            chargeToFullNowPresentation = resolved
+        }
+        let displayed = (settingEnabled ?? settings.showsChargeToFullNowButton)
+            ? resolved
+            : .hidden
+        if displayedChargeToFullNowPresentation != displayed {
+            displayedChargeToFullNowPresentation = displayed
+        }
+    }
+
     func stop() {
         guard isStarted else { return }
         isStarted = false
@@ -778,6 +864,10 @@ final class StatusPanelViewModel: ObservableObject {
         store.powerSampling.end(.powerInfoBar)
         store.hardwareMetrics.end(.panel)
         store.topApps.setDemand(nil)
+        chargeToFullNow?.clearDemand()
+        chargeToFullNowPresentation = .hidden
+        displayedChargeToFullNowPresentation = .hidden
+        isUpdatingChargeDemand = false
         cancellables.removeAll()
     }
 
@@ -1488,6 +1578,9 @@ final class StatusPanelViewModel: ObservableObject {
             if brightness != brightnessState { brightness = brightnessState }
         }
         if batteryChanged && store.batteryDetails.isActive { refreshBatteryDetails(status: snapshot.battery) }
+        if batteryChanged && route == .battery {
+            updateChargeToFullNowDemand(battery: snapshot.battery)
+        }
         if wifiChanged && store.wifiNetworks.isActive { refreshWiFiDetails(status: snapshot.wifi) }
         if !isRouteAvailable(route) { closeCurrentPage() }
     }
@@ -1556,6 +1649,7 @@ final class StatusPanelViewModel: ObservableObject {
         if route != .summary { endCurrentPageActions() }
         route = next
         updateHardwareMetricsDemand()
+        updateChargeToFullNowDemand()
         return true
     }
 
@@ -1576,6 +1670,7 @@ final class StatusPanelViewModel: ObservableObject {
         endCurrentPageActions()
         route = .summary
         updateHardwareMetricsDemand()
+        updateChargeToFullNowDemand()
     }
 
     private func endCurrentPageActions() {

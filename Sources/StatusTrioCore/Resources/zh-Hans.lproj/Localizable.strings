@@ -341,6 +341,14 @@
 "battery.state.connectedToPower" = "已连接电源";
 "battery.state.onBattery" = "电池供电";
 "battery.action.openSettings" = "电池设置…";
+"battery.action.chargeToFullNow" = "立即充满电";
+"battery.action.chargeToFullNowApplying" = "正在请求立即充满电…";
+"battery.action.chargeToFullNowCharging" = "正在充电至 100%";
+"battery.action.chargeToFullNowFailed" = "无法请求立即充满电，请重试。";
+"battery.action.chargeToFullNowUnavailable" = "立即充满电当前不可用。";
+"battery.action.cancelChargeToFullNow" = "取消立即充满电";
+"battery.action.cancelChargeToFullNowApplying" = "正在恢复充电上限…";
+"battery.action.cancelChargeToFullNowFailed" = "无法恢复充电上限，请重试。";
 "battery.lowPowerMode.control" = "低电量模式控制";
 "battery.lowPowerMode.controlDescription" = "在电池详情中增加一个开关，用于打开或关闭低电量模式。需要先在“登录项”中批准一次。";
 "battery.lowPowerMode.requiresApproval" = "正在等待批准。请打开 系统设置 › 通用 › 登录项与扩展，在“允许在后台”中打开 Status Trio。";
@@ -1109,6 +1117,17 @@
 "settings.battery.chargeHidden.noActiveChargeLimit" = "按钮未显示：当前电池优化的充电上限为 100% 不需要这个按钮";
 "settings.battery.chargeHidden.unrecognizedChargeLimitState" = "按钮未显示：系统充电上限当前未处于可覆盖状态";
 "settings.battery.chargeHidden.controllerUnavailable" = "按钮未显示：充电控制暂不可用";
+"settings.battery.showChargeToFullNow" = "显示立即充满电按钮";
+"settings.battery.showChargeToFullNowDescription" = "在电池详情页显示立即充满电按钮，允许临时解除 macOS 的充电上限或优化充电暂停，并充至 100%。";
+"settings.battery.enableChargeToFullCancel" = "启用取消立即充满电";
+"settings.battery.enableChargeToFullCancelDescription" = "取消「立即充满电」时会把系统充电上限改回下方设置的值。使用取消功能会修改你的电池充电上限。";
+"settings.battery.enableChargeToFullCancel.confirmTitle" = "启用取消立即充满电？";
+"settings.battery.enableChargeToFullCancel.confirmMessage" = "启用后，你可以自行设置恢复的充电上限（80–95%）。取消立即充满电时，系统会把电池充电上限调整为该值；此操作会修改你的电池充电上限。";
+"settings.battery.enableChargeToFullCancel.confirmAction" = "启用";
+"settings.battery.enableChargeToFullCancel.confirmDecline" = "暂不启用";
+"settings.battery.chargeToFullNowOptimizedNote" = "此按钮与 macOS 电池菜单栏自带的「立即充满电」功能一致。";
+"settings.battery.restoreLimit" = "取消后恢复的充电上限";
+"settings.battery.restoreLimitDescription" = "取消立即充满电后要恢复的充电上限。";
 // AirPods system controls
 "airPods.controls" = "AirPods 控制…";
 "airPods.adaptive" = "自适应音频";

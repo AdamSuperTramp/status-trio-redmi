@@ -120,7 +120,9 @@ struct StatusPopoverView: View {
                     percentage: panel.store.popupSnapshot.battery.rawPercentage,
                     showsLowPowerControl: panel.batteryLayout.showsSwitch && panel.store.popupSnapshot.battery.isPresent,
                     isConnectedToPower:
-                        panel.store.popupSnapshot.battery.isConnectedToPower
+                        panel.store.popupSnapshot.battery.isConnectedToPower,
+                    chargeToFullNow: panel.displayedChargeToFullNowPresentation,
+                    onChargeToFullNow: { panel.actions.requestChargeToFullNow() }
                 )
                 .background {
                     if panel.batteryLayout.showsSwitch && panel.store.popupSnapshot.battery.isPresent {

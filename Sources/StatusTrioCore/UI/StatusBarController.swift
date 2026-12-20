@@ -112,8 +112,6 @@ final class StatusBarController: NSObject {
     private let store: SystemStatusStore
     private let settings: SettingsStore
     private let panelActions: StatusPanelActions
-    /// Retained so the right-click quick action can reuse the same
-    /// charge-to-full start/cancel path the panel button uses.
     private let panelViewModel: StatusPanelViewModel
     private let iconPresentation: IconPresentationViewModel
     private let localization: Localization
@@ -352,6 +350,7 @@ final class StatusBarController: NSObject {
             )
         },
         inputSourceController: InputSourceController? = nil,
+        chargeToFullNow: ChargeToFullNowController? = nil,
         appearanceProvider: (@MainActor () -> NSAppearance)? = nil
     ) {
         self.appearanceProvider = appearanceProvider
@@ -362,7 +361,8 @@ final class StatusBarController: NSObject {
         let panelActions = StatusPanelActions(
             store: store,
             settings: settings,
-            inputSourceController: resolvedInputSourceController
+            inputSourceController: resolvedInputSourceController,
+            chargeToFullNow: chargeToFullNow
         )
         self.panelActions = panelActions
         let resolvedPanelUpdateScheduler: any PanelPresentationUpdateScheduling
@@ -377,7 +377,8 @@ final class StatusBarController: NSObject {
             localization: localization,
             actions: panelActions,
             updateScheduler: resolvedPanelUpdateScheduler,
-            inputSourceController: resolvedInputSourceController
+            inputSourceController: resolvedInputSourceController,
+            chargeToFullNow: chargeToFullNow
         )
         self.iconPresentation = iconPresentation
         self.localization = localization

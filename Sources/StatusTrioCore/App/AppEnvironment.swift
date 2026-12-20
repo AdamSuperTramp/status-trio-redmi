@@ -722,6 +722,16 @@ final class AppEnvironment {
         )
         let chargingEffectClock = ChargingEffectClock()
         let chargingEffectMotionMonitor = ChargingEffectMotionMonitor()
+        let chargeToFullNow = ChargeToFullNowController(
+            backend: PowerUIChargeController(),
+            sessionStore: UserDefaultsChargeToFullNowSessionStore(
+                defaults: .standard
+            ),
+            restoreLimit: {
+                Int(settings.chargeToFullRestoreLimit.rounded())
+            },
+            cancelEnabled: { settings.enablesChargeToFullCancel }
+        )
         let dockChargingAnimationPresenter: any DockChargingAnimationPresenting =
             DockChargingAnimationRendererMode.usesApplicationIconFrames()
                 ? DockApplicationIconChargingPresenter()
@@ -746,7 +756,8 @@ final class AppEnvironment {
             quitAction: { NSApplication.shared.terminate(nil) },
             chargingEffectClock: chargingEffectClock,
             backgroundUITesting: backgroundUITesting,
-            inputSourceController: inputSourceController
+            inputSourceController: inputSourceController,
+            chargeToFullNow: chargeToFullNow
         )
         let globalShortcutController = GlobalShortcutController(
             settings: settings,
@@ -766,6 +777,7 @@ final class AppEnvironment {
             chargingEffectClock: chargingEffectClock,
             inputSourceController: inputSourceController,
             globalShortcutController: globalShortcutController,
+            chargeToFullNow: chargeToFullNow,
             backgroundUITesting: backgroundUITesting
         )
         settingsWindowController = resolvedSettingsWindowController

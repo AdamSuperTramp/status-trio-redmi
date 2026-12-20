@@ -2,6 +2,22 @@
   "actions" : [
     {
       "accessPolicy" : {
+        "containsSensitiveInfo" : true,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : true,
+        "systemSideEffect" : true,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "description" : "临时解除充电上限或优化充电暂停，立即把电量充至 100%。",
+      "id" : "action.chargeToFullNow",
+      "systemSideEffect" : true,
+      "title" : "立即充满电"
+    },
+    {
+      "accessPolicy" : {
         "containsSensitiveInfo" : false,
         "developmentProfile" : false,
         "externalRead" : false,
