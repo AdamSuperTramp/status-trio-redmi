@@ -902,6 +902,43 @@ final class VolumeMonitorTests: XCTestCase {
         XCTAssertFalse(CoreAudioVolumeReader.isMuted(from: [0, 1, 2, 3, 4]) { _ in nil })
     }
 
+    func testMultiOutputFollowsSystemPrimaryAndStopsWhenUnavailable() {
+        let client = FakeCoreAudioClient()
+        client.configureDevice(95, scalar: 0.6, isMuted: false, name: "A", uid: "a")
+        client.configureDevice(106, scalar: 0.5, isMuted: false, name: "B", uid: "b")
+        client.configureStackedAggregate(117, name: "Pair", uid: "multi", subDeviceUIDs: ["a", "b"])
+        let key = client.propertyKey(objectID: 117, selector: kAudioAggregateDevicePropertyMainSubDevice,
+                                     scope: kAudioObjectPropertyScopeGlobal, element: 0)
+        let source = CoreAudioVolumeReader(client: client)
+        XCTAssertNil(source.read()?.adjustment)
+        client.stringValues[key] = "b"
+        let reading = source.read()
+        XCTAssertEqual(reading?.scalar, 0.5)
+        XCTAssertEqual(reading?.currentDevice?.volume, 0.5)
+        XCTAssertEqual(reading?.adjustment, MultiOutputAdjustment(
+            aggregate: 117, primary: 106, follower: 95, target: 0.5, previous: 0.6
+        ))
+        let outputs = FakeAudioOutputController(devices: [])
+        let reader = FakeVolumeReader(result: reading)
+        let monitor = VolumeMonitor(
+            statusReader: InlineAudioStatusReader(reader: reader, outputController: outputs),
+            eventMonitor: FakeVolumeEventMonitor(), outputController: outputs
+        )
+        monitor.start()
+        monitor.refresh()
+        XCTAssertEqual(outputs.adjustments.count, 1)
+        client.stringValues[key] = "a"
+        reader.result = source.read()
+        monitor.refresh()
+        XCTAssertEqual(outputs.adjustments.map(\.follower), [95, 106])
+        monitor.stop()
+        client.aliveDevices.remove(95)
+        XCTAssertNil(source.read()?.adjustment)
+        client.configureDevice(95, scalar: 0.501, isMuted: false, name: "A", uid: "a")
+        client.defaultDeviceID = 117
+        XCTAssertNil(source.read()?.adjustment)
+    }
+
     func testReaderSynthesizesMultiOutputVolumeFromMembers() {
         let client = FakeCoreAudioClient()
         client.configureDevice(
@@ -1580,6 +1617,11 @@ private final class FakeAudioOutputController: AudioOutputControlling {
         return devices
     }
 
+    var adjustments: [MultiOutputAdjustment] = []
+    func followPrimary(_ adjustment: MultiOutputAdjustment) -> Bool {
+        adjustments.append(adjustment)
+        return true
+    }
     func setVolume(_ scalar: Double) -> Bool { true }
     func toggleMute() -> Bool { true }
     func selectOutputDevice(_ deviceID: AudioDeviceID) -> Bool { true }
@@ -1830,7 +1872,7 @@ private final class FakeCoreAudioClient: CoreAudioClient {
     ) {
         defaultDeviceID = deviceID
         if !deviceIDs.contains(deviceID) { deviceIDs.append(deviceID) }
-        deviceClasses[deviceID] = kAudioDeviceClassID
+        deviceClasses[deviceID] = kAudioAggregateDeviceClassID
         aliveDevices.insert(deviceID)
         outputChannelsByDevice[deviceID] = [1, 2]
         stackedAggregateSubDevices[deviceID] = subDeviceUIDs

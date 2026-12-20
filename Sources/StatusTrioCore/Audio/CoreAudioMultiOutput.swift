@@ -100,7 +100,16 @@ enum CoreAudioDeviceVolume {
     }
 }
 
+struct MultiOutputAdjustment: Equatable, Sendable {
+    let aggregate: AudioDeviceID
+    let primary: AudioDeviceID
+    let follower: AudioDeviceID
+    let target: Float32
+    let previous: Float32
+}
+
 struct CoreAudioMultiOutputReading: Equatable, Sendable {
+    let adjustment: MultiOutputAdjustment?
     let scalar: Double?
     let canSetVolume: Bool
     let canMute: Bool
@@ -135,8 +144,21 @@ enum CoreAudioMultiOutput {
         return uids.compactMap { idsByUID[$0] }
     }
 
-    /// The multi-output level is the average of its controllable member
-    /// volumes. A member that cannot be resolved or written is skipped.
+    nonisolated static func primaryID(
+        for deviceID: AudioDeviceID, members: [AudioDeviceID], client: any CoreAudioClient
+    ) -> AudioDeviceID? {
+        guard let uid = client.readString(
+            objectID: deviceID, selector: kAudioAggregateDevicePropertyMainSubDevice,
+            scope: kAudioObjectPropertyScopeGlobal, element: kAudioObjectPropertyElementMain
+        ), !uid.isEmpty else { return nil }
+        return members.first {
+            client.readString(
+                objectID: $0, selector: kAudioDevicePropertyDeviceUID,
+                scope: kAudioObjectPropertyScopeGlobal, element: kAudioObjectPropertyElementMain
+            ) == uid
+        }
+    }
+
     nonisolated static func reading(
         deviceID: AudioDeviceID,
         client: any CoreAudioClient
@@ -145,11 +167,25 @@ enum CoreAudioMultiOutput {
             return nil
         }
 
-        let volumes = memberIDs.compactMap { CoreAudioDeviceVolume.scalar(for: $0, client: client) }
+        let primary = primaryID(for: deviceID, members: memberIDs, client: client)
+        var volumes: [AudioDeviceID: Float32] = [:]
+        for id in memberIDs where client.isDeviceAlive(id) {
+            volumes[id] = CoreAudioDeviceVolume.scalar(for: id, client: client)
+        }
         let canSetVolume = memberIDs.contains { CoreAudioDeviceVolume.canSetVolume(for: $0, client: client) }
-        let scalar = volumes.isEmpty
-            ? nil
-            : Double(volumes.reduce(Float32(0), +) / Float32(volumes.count))
+        let mainVolume = primary.flatMap { volumes[$0] }
+        // Keep the legacy display fallback, but never use an average as a command.
+        let scalar = mainVolume.map(Double.init) ?? (volumes.isEmpty ? nil :
+            Double(volumes.values.reduce(0, +)) / Double(volumes.count))
+        var adjustment: MultiOutputAdjustment?
+        if let primary, let target = mainVolume, memberIDs.count == 2,
+           let follower = memberIDs.first(where: { $0 != primary }),
+           let previous = volumes[follower],
+           (Double(target) * 100).rounded() != (Double(previous) * 100).rounded() {
+            adjustment = MultiOutputAdjustment(
+                aggregate: deviceID, primary: primary, follower: follower, target: target, previous: previous
+            )
+        }
 
         var canMute = false
         var muteCapableCount = 0
@@ -163,6 +199,7 @@ enum CoreAudioMultiOutput {
         }
 
         return CoreAudioMultiOutputReading(
+            adjustment: adjustment,
             scalar: scalar,
             canSetVolume: canSetVolume,
             canMute: canMute,

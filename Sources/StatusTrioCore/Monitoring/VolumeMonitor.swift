@@ -9,6 +9,7 @@ private let volumeMonitorLogger = Logger(
 )
 
 struct VolumeReading: Equatable, Sendable {
+    var adjustment: MultiOutputAdjustment?
     let scalar: Double?
     let isMuted: Bool
     let deviceName: String?
@@ -106,7 +107,8 @@ extension CoreAudioClient {
         guard
             let deviceID = defaultOutputDevice(),
             deviceID != kAudioObjectUnknown,
-            deviceClass(of: deviceID) == kAudioDeviceClassID,
+            let type = deviceClass(of: deviceID),
+            type == kAudioDeviceClassID || type == kAudioAggregateDeviceClassID,
             isDeviceAlive(deviceID)
         else { return nil }
 
@@ -424,9 +426,11 @@ final class CoreAudioVolumeReader: VolumeReadingProviding {
         var scalar = volumeScalar(for: deviceID).map(Double.init)
         var canSetVolume = volumeCapability(for: deviceID)
         var canMute = muteCapability(for: deviceID)
+        var adjustment: MultiOutputAdjustment?
         var muted = isMuted(for: deviceID)
         if !canSetVolume,
            let multiOutput = CoreAudioMultiOutput.reading(deviceID: deviceID, client: client) {
+            adjustment = multiOutput.adjustment
             scalar = multiOutput.scalar
             canSetVolume = multiOutput.canSetVolume
             canMute = multiOutput.canMute
@@ -434,7 +438,7 @@ final class CoreAudioVolumeReader: VolumeReadingProviding {
         }
         let name = deviceName(for: deviceID)
 
-        return VolumeReading(
+        var reading = VolumeReading(
             scalar: scalar,
             isMuted: muted,
             deviceName: name,
@@ -452,6 +456,8 @@ final class CoreAudioVolumeReader: VolumeReadingProviding {
             canSetVolume: canSetVolume,
             canMute: canMute
         )
+        reading.adjustment = adjustment
+        return reading
     }
 
     func defaultOutputDevice() -> AudioDeviceID? {
@@ -761,7 +767,8 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
             }
         }
 
-        let memberIDs = CoreAudioMultiOutput.memberDeviceIDs(for: deviceID, client: client) ?? []
+        let members = CoreAudioMultiOutput.memberDeviceIDs(for: deviceID, client: client)
+        let memberIDs = members ?? []
         let objectIDs = [deviceID] + memberIDs.filter { $0 != deviceID }
         let selectors = [kAudioDevicePropertyVolumeScalar, kAudioDevicePropertyMute]
         var desiredKeys: Set<DeviceListenerKey> = []
@@ -783,6 +790,22 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
                         )
                     )
                 }
+            }
+        }
+        if members != nil {
+            let topologyBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+                Task { @MainActor [weak self] in self?.deviceListDidChange() }
+            }
+            for selector in [kAudioAggregateDevicePropertyMainSubDevice,
+                             kAudioAggregateDevicePropertyFullSubDeviceList,
+                             kAudioAggregateDevicePropertyActiveSubDeviceList] {
+                desiredKeys.insert(DeviceListenerKey(
+                    objectID: deviceID, selector: selector, element: kAudioObjectPropertyElementMain
+                ))
+                reconcileDeviceListener(
+                    objectID: deviceID, selector: selector, element: kAudioObjectPropertyElementMain,
+                    scope: kAudioObjectPropertyScopeGlobal, block: topologyBlock
+                )
             }
         }
         let staleRegistrations = deviceRegistrations.filter { !desiredKeys.contains($0.key) }
@@ -817,6 +840,7 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
         objectID: AudioObjectID,
         selector: AudioObjectPropertySelector,
         element: AudioObjectPropertyElement,
+        scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeOutput,
         block: @escaping AudioObjectPropertyListenerBlock
     ) {
         let key = DeviceListenerKey(objectID: objectID, selector: selector, element: element)
@@ -826,13 +850,13 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
 
         let address = AudioObjectPropertyAddress(
             mSelector: selector,
-            mScope: kAudioObjectPropertyScopeOutput,
+            mScope: scope,
             mElement: element
         )
         guard client.hasProperty(
             objectID: objectID,
             selector: selector,
-            scope: kAudioObjectPropertyScopeOutput,
+            scope: scope,
             element: element
         ) else { return }
 
@@ -1222,7 +1246,7 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
                 self?.scheduleRefresh(includeOutputDevices: true)
             },
             onVolumeChange: { [weak self] in
-                self?.scheduleRefresh()
+                self?.scheduleRefresh(includeOutputDevices: self?.latestStatus.currentDevice?.transport == .aggregate)
             },
             onDeviceListChange: { [weak self] in
                 self?.scheduleRefresh(includeOutputDevices: true)
@@ -1640,7 +1664,18 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
         return await redmiRead()
     }
 
+    private var lastAdjustment: MultiOutputAdjustment?
+
     private func receive(_ result: AudioStatusReading) {
+        // Suppress a repeated notification from a device that quantizes or rejects the target.
+        let adjustment = result.volume?.adjustment
+        if adjustment != lastAdjustment {
+            lastAdjustment = adjustment
+            if let adjustment, outputController?.followPrimary(adjustment) == true {
+                scheduleRefresh(includeOutputDevices: true)
+            }
+        }
+
         if result.volume?.currentDevice?.uid != RedmiVolumeReader.uid ||
             result.volume?.currentDevice?.id != redmiID {
             resetRedmi()

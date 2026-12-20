@@ -89,6 +89,15 @@ final class CoreAudioOutputController: AudioOutputControlling {
         return target == 0 ? result.fullyZeroed : true
     }
 
+    func followPrimary(_ adjustment: MultiOutputAdjustment) -> Bool {
+        let client = CoreAudioSystemClient()
+        // A delayed snapshot must never change a former output or a newly selected primary.
+        guard client.validDefaultOutputDevice() == adjustment.aggregate,
+              CoreAudioMultiOutput.reading(deviceID: adjustment.aggregate, client: client)?.adjustment == adjustment,
+              defaultOutputDeviceID() == adjustment.aggregate else { return false }
+        return writeVolume(Double(adjustment.target), to: adjustment.follower).didWrite
+    }
+
     @discardableResult
     func toggleMute() -> Bool {
         guard let deviceID = defaultOutputDeviceID() else { return false }
