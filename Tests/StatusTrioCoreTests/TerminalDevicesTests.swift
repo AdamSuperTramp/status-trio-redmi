@@ -135,6 +135,33 @@ extension TerminalDevicesTests {
         #expect(!store.busy)
     }
 
+    @MainActor @Test func checkedWriteSupersedesAnOlderPanelRead() async {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var instant = ContinuousClock.now
+        let fake = FakeStrip()
+        let gate = WriteGate()
+        let store = TerminalStore(directory: dir, now: { instant }) { args in
+            let reply = await fake.run(args)
+            if args.first == "status", await fake.calls.count == 2 { await gate.wait() }
+            return reply
+        }
+        let item = TerminalDevice(did: "42", outlet: .s1, enabled: true)
+        store.save([item])
+        await store.refresh()
+        instant = instant.advanced(by: .seconds(6))
+        let read = Task { await store.refresh(reuseRecent: true) }
+        while await fake.calls.count < 2 { await Task.yield() }
+        #expect(store.canActivate(item))
+        await fake.changeStatus(false)
+        await store.switchPower(item, to: false)
+        #expect(!store.canActivate(item))
+        await gate.release()
+        await read.value
+        #expect(store.states[item.id] == false)
+        #expect(!store.busy)
+    }
+
     @MainActor @Test func recentReadsAreForDisplayOnly() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }

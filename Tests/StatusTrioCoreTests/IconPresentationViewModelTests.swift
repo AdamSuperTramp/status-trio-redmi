@@ -671,7 +671,7 @@ final class IconPresentationViewModelTests: XCTestCase {
     /// reads the store live publishes the previous value one edit late; the
     /// settings snapshot must carry the runtime options instead.
     func testRuntimeOptionChangeRendersImmediatelyWithoutALag() throws {
-        let suite = "StatusTrioCoreTests.VMLive.\\(UUID().uuidString)"
+        let suite = "StatusTrioCoreTests.VMLive.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }

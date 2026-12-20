@@ -269,7 +269,7 @@ struct StatusPopoverView: View {
         }
     }
 
-    @StateObject private var signals = SignalMonitor()
+    @ObservedObject private var signals = SignalMonitor.shared
     @State private var signalPanelVisible = false
     @AppStorage("signal.items") private var signalData = Data()
     @AppStorage("signal.hide") private var hideDisconnected = true

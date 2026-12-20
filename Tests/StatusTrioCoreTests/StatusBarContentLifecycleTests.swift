@@ -48,7 +48,7 @@ final class StatusBarContentLifecycleTests: VisibleUITestCase {
         )
     }
 
-    func testReleaseTaskUsesFiveSecondGateAndCannotClearReopenedContent() async throws {
+    func testReleaseTaskUsesHostRetentionGateAndCannotClearReopenedContent() async throws {
         let harness = try ContentLifecycleHarness()
         defer { harness.cleanUp() }
         let released = expectation(description: "latest close ends content ownership")
@@ -62,7 +62,7 @@ final class StatusBarContentLifecycleTests: VisibleUITestCase {
 
         await closeNativePopover(harness.controller.popoverForTesting)
         await harness.releaseSleeper.waitForCallCount(1)
-        XCTAssertEqual(harness.releaseSleeper.durations, [.seconds(5)])
+        XCTAssertEqual(harness.releaseSleeper.durations, [.seconds(StatusBarController.popoverContentReleaseDelay)])
         XCTAssertTrue(harness.controller.popoverForTesting.contentViewController === firstContent)
         let supersededRelease = try XCTUnwrap(
             harness.controller.popoverContentReleaseTaskForTesting
@@ -72,7 +72,7 @@ final class StatusBarContentLifecycleTests: VisibleUITestCase {
         harness.open()
         XCTAssertTrue(
             harness.controller.popoverForTesting.contentViewController === firstContent,
-            "a reopen inside five seconds reuses the retained hosting"
+            "a reopen inside the retention period reuses the retained hosting"
         )
 
         XCTAssertTrue(harness.releaseSleeper.releaseNext())
@@ -221,7 +221,7 @@ final class StatusBarContentLifecycleTests: VisibleUITestCase {
                     phase: "first close"
                 )
                 waitFor(firstSleeperCall, cycle: cycle, phase: "first release gate")
-                XCTAssertEqual(harness.releaseSleeper.durations.last, .seconds(5))
+                XCTAssertEqual(harness.releaseSleeper.durations.last, .seconds(StatusBarController.popoverContentReleaseDelay))
                 let firstRelease = try XCTUnwrap(
                     harness.controller.popoverContentReleaseTaskForTesting
                 )

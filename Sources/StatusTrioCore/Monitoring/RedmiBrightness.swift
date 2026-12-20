@@ -64,6 +64,12 @@ final class RedmiBrightness {
             do { try await Task.sleep(for: delay) } catch { return }
             guard let self, !Task.isCancelled else { return }
             self.confirmation = nil
+            // A source switch owns the display. Defer only the speculative
+            // on-open verification, never the confirmation of a brightness write.
+            if delay == .milliseconds(1250), SignalMonitor.shared.switching != nil {
+                self.confirmAfterPause(delay: .milliseconds(1500))
+                return
+            }
             self.drain()
         }
     }

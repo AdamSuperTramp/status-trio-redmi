@@ -111,6 +111,12 @@ final class AnchoredStatusPanel: NSPanel {
     }
 
     private var revealGeneration: UInt = 0
+    // Reuse the last settled summary geometry only during the first layouts.
+    // The real measurement always wins after the short reveal window.
+    private var summaryHeight: CGFloat?
+    private var openingHeight: CGFloat?
+    private var pendingOpeningSize: NSSize?
+    var remembersSummaryHeight = false
 
     /// Set by `show` between ordering the window in transparent and revealing it
     /// once the first layout has settled, so a size correction never flashes.
@@ -290,6 +296,8 @@ final class AnchoredStatusPanel: NSPanel {
         revealStyle: RevealStyle = .fade
     ) {
         revealGeneration &+= 1
+        openingHeight = remembersSummaryHeight ? summaryHeight : nil
+        pendingOpeningSize = nil
         anchorView = view
         anchorRectInView = rect
         self.preferredEdge = preferredEdge
@@ -441,6 +449,13 @@ final class AnchoredStatusPanel: NSPanel {
         pendingRevealStyle = .fade
         contentViewController?.view.layoutSubtreeIfNeeded()
         applyInitialContentSize()
+        if openingHeight != nil {
+            let generation = revealGeneration
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(150)) { [weak self] in
+                guard let self, self.revealGeneration == generation, self.isVisible else { return }
+                self.finishOpeningSize()
+            }
+        }
         if style == .none || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             notifyRevealBegin(animated: false)
             alphaValue = 1
@@ -539,10 +554,23 @@ final class AnchoredStatusPanel: NSPanel {
         close()
     }
 
+    private func finishOpeningSize() {
+        openingHeight = nil
+        if let size = pendingOpeningSize {
+            pendingOpeningSize = nil
+            applyContentFrame(size)
+        }
+    }
+
     override func close() {
         // A hidden window has nothing to tear down; callers rely on `isShown`
         // before they act on a close.
         guard isVisible else { return }
+        if remembersSummaryHeight, detailPlacement == nil, frame.height > 0, !pendingReveal {
+            summaryHeight = pendingOpeningSize?.height ?? frame.height
+        }
+        openingHeight = nil
+        pendingOpeningSize = nil
         revealGeneration &+= 1
         layoutMetrics.setPresented(false)
         detailPlacement = nil
@@ -622,7 +650,18 @@ final class AnchoredStatusPanel: NSPanel {
         if detailPlacement == nil, isVisible, !pendingReveal, lockedResizeFrame == nil {
             lockResizePlacement()
         }
-        let capped = cappedContentSize(contentSize)
+        var proposed = contentSize
+        if let openingHeight, detailPlacement == nil {
+            pendingOpeningSize = contentSize
+            // Never conceal a genuine route or large module change.
+            if abs(contentSize.height - openingHeight) <= 48 {
+                proposed.height = openingHeight
+            } else {
+                self.openingHeight = nil
+                pendingOpeningSize = nil
+            }
+        }
+        let capped = cappedContentSize(proposed)
         let scale = max(backingScaleFactor, 1)
         let size = NSSize(width: ceil(capped.width * scale) / scale,
                           height: ceil(capped.height * scale) / scale)

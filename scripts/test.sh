@@ -27,9 +27,43 @@ if [[ "${STATUS_TRIO_TEST_PARALLEL:-0}" == "1" ]]; then
     PARALLEL_ARGS+=(--parallel)
 fi
 
+# cfprefsd can re-create removed suites after test teardown. Include XCTest
+# workers that do not inherit the runner's environment. Never sweep old files.
+FILTER_LOG=""
+suite_snapshot="$(mktemp "${TMPDIR:-/tmp}/StatusTrioSuites.XXXXXX")"
+test_suites() {
+    python3 - "$suite_snapshot" "$1" <<'PYTHON'
+import re, subprocess, sys, time
+from pathlib import Path
+snapshot = Path(sys.argv[1])
+prefs = Path.home() / "Library/Preferences"
+pattern = re.compile(r"StatusTrioCoreTests\.[\w.-]+\.[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?:\.target)?\.plist")
+def suites():
+    return {p.name for p in prefs.glob("StatusTrioCoreTests.*.plist") if pattern.fullmatch(p.name)}
+if sys.argv[2] == "before":
+    snapshot.write_text("\n".join(suites()))
+else:
+    time.sleep(8)
+    previous = set(snapshot.read_text().splitlines())
+    running = subprocess.check_output(["ps", "-axo", "comm="], text=True)
+    if not any(Path(line.strip()).name in {"xctest", "swiftpm-testing-helper", "StatusTrioPackageTests"}
+               for line in running.splitlines()):
+        for name in suites() - previous:
+            path = prefs / name
+            if not path.is_symlink() and path.is_file() and path.stat().st_birthtime >= snapshot.stat().st_birthtime:
+                path.unlink(missing_ok=True)
+PYTHON
+}
+test_suites before
+cleanup_test_suites() {
+    if [[ -n "$FILTER_LOG" ]]; then rm -f "$FILTER_LOG"; fi
+    test_suites after
+    rm -f "$suite_snapshot"
+}
+trap cleanup_test_suites EXIT
+
 if [[ $# -gt 0 ]]; then
     FILTER_LOG="$(mktemp "${TMPDIR:-/tmp}/StatusTrioFilteredTest.XXXXXX")"
-    trap 'rm -f "$FILTER_LOG"' EXIT
     set +e
     swift test ${PARALLEL_ARGS[@]+"${PARALLEL_ARGS[@]}"} --filter "$1" 2>&1 | tee "$FILTER_LOG"
     TEST_STATUS="${PIPESTATUS[0]}"

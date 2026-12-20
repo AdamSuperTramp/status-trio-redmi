@@ -25,18 +25,28 @@ enum RedmiVolumeReader {
         return Reading(scalar: Double(level) / 100, muted: muted)
     }
 
+    private static let volumeQuery = #"dumpsys audio | awk '/^[ -]*STREAM_MUSIC:/{music=1; next} music && /^- STREAM_/{music=0} music && $1=="Muted:"{mute=$2} music && /^[ ]*streamVolume:/{sub(/^[ ]*streamVolume:[ ]*/, ""); print $0, mute; music=0}'"#
+
+    private static let panelQuery = "settings list global | grep -E '^(atmosphere_light_|(xiaomi_)?picture_backlight=)'"
+
+    private static let sourceQuery = "{ dumpsys activity activities | grep 'topResumedActivity='; settings get system current_source_for_tvplayer; }"
+
     static func read(target: Int? = nil, toggleMute: Bool = false) async -> Reading? {
         if let target, !(0...100).contains(target) { return nil }
+        if lanUID != nil, target == nil, !toggleMute {
+            return await LANReads.shared.request(.volume).flatMap(parse)
+        }
         // Transaction 12 is setStreamVolume on the verified firmware. Flag 1 (FLAG_SHOW_UI) requests the TV volume overlay.
         guard let data = await pairedQuery(
                 (target.map { "service call audio 12 i32 3 i32 \($0) i32 1 s16 android >/dev/null && " } ?? "") +
                 (toggleMute ? "input keyevent KEYCODE_VOLUME_MUTE && " : "") +
-                #"dumpsys audio | awk '/^[ -]*STREAM_MUSIC:/{music=1; next} music && /^- STREAM_/{music=0} music && $1=="Muted:"{mute=$2} music && /^[ ]*streamVolume:/{sub(/^[ ]*streamVolume:[ ]*/, ""); print $0, mute; music=0}'"#) else { return nil }
+                volumeQuery) else { return nil }
         return parse(data)
     }
 
     static func panelSettings() async -> String? {
-        await pairedQuery("settings list global | grep -E '^(atmosphere_light_|(xiaomi_)?picture_backlight=)'")
+        if lanUID != nil { return await LANReads.shared.request(.panel) }
+        return await pairedQuery(panelQuery)
     }
 
     private static func pairedUSBSerial() async -> String? {
@@ -55,9 +65,9 @@ enum RedmiVolumeReader {
     }
 
     static func signalReading() async -> SignalReading {
-        let query = "{ dumpsys activity activities | grep 'topResumedActivity='; settings get system current_source_for_tvplayer; }"
+        let query = sourceQuery
         if lanUID != nil {
-            guard let result = await pairedQuery(query, timeout: .seconds(8)) else { return .offline }
+            guard let result = await LANReads.shared.request(.signal) else { return .offline }
             return .connected(SignalSource.parse(result))
         }
         guard let serial = await pairedUSBSerial() else { return .offline }
@@ -68,6 +78,50 @@ enum RedmiVolumeReader {
     static func signalReady() async -> Bool {
         guard lanUID == nil else { return false }
         return await pairedQuery("echo ready")?.trimmingCharacters(in: .whitespacesAndNewlines) == "ready"
+    }
+
+    // Collect only simultaneous reads. Once dispatched, the result cannot be
+    // joined by a later refresh or post-write confirmation.
+    private actor LANReads {
+        static let shared = LANReads()
+        enum Field: String, Sendable { case panel, signal, volume }
+        private var waiting: [Field: [CheckedContinuation<String?, Never>]] = [:]
+
+        func request(_ field: Field) async -> String? {
+            await withCheckedContinuation { continuation in
+                let first = waiting.isEmpty
+                waiting[field, default: []].append(continuation)
+                if first {
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(25))
+                        await flush()
+                    }
+                }
+            }
+        }
+
+        private func flush() async {
+            let batch = waiting
+            waiting.removeAll()
+            let keys = batch.keys.map(\.rawValue).sorted()
+            let result: [String: String]
+            if keys.count == 1, let field = batch.keys.first {
+                let command: String
+                switch field {
+                case .panel: command = panelQuery
+                case .signal: command = sourceQuery
+                case .volume: command = volumeQuery
+                }
+                result = await pairedQuery(command, timeout: field == .signal ? .seconds(8) : .seconds(4))
+                    .map { [field.rawValue: $0] } ?? [:]
+            } else {
+                let text = await pairedQuery("snapshot:" + keys.joined(separator: ","), timeout: .seconds(4))
+                result = text.flatMap { try? JSONDecoder().decode([String: String].self, from: Data($0.utf8)) } ?? [:]
+            }
+            for (key, requests) in batch {
+                for request in requests { request.resume(returning: result[key.rawValue]) }
+            }
+        }
     }
 
     private static func pairedQuery(

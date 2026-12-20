@@ -8,11 +8,6 @@ struct SignalCard: View {
     @AppStorage("signal.height") private var height = QuickActionTileHeight.standard
     @AppStorage("signal.highlight") private var highlight = true
 
-    private var canSwitch: Bool {
-        guard case .connected = monitor.reading else { return false }
-        return monitor.switching == nil && !monitor.readingNow
-    }
-
     private var message: LocalizationKey? {
         if monitor.failed { return .signalFailed }
         if monitor.readingNow || monitor.switching != nil { return nil }
@@ -41,7 +36,7 @@ struct SignalCard: View {
                     ActionTile(presentation: DeviceTile(
                         symbol: item.icon, title: item.name(l),
                         subtitle: switching ? l.string(.quickActionsTileApplying) : detail,
-                        isOn: highlight && active, isEnabled: canSwitch,
+                        isOn: highlight && active, isEnabled: monitor.canSwitch,
                         isApplying: switching, blocked: false
                     ), effectiveTint: item.tint.color, isCompact: columns.usesCompactTile || height.usesCompactMetrics) {
                         monitor.select(item.id)

@@ -24,7 +24,7 @@ final class StatusBarController: NSObject {
     /// so a later opening click is not suppressed. Kept short: a same-click
     /// mouse-up follows its mouse-down within the physical press.
     static let popoverReopenSuppressionInterval: TimeInterval = 0.35
-    static let popoverContentReleaseDelay: TimeInterval = 5
+    static let popoverContentReleaseDelay: TimeInterval = RedmiVolumeReader.lanUID == nil ? 30 : 60
 
     /// Draws the monochrome template base the menu bar hands to the system.
     typealias MenuBarBaseRenderer = @MainActor (
@@ -1693,6 +1693,7 @@ final class StatusBarController: NSObject {
             sideDetailsEnabled: settings.showsPanelDetailsAlongside,
             animation: settings.panelOpenAnimation
         )
+        popover.remembersSummaryHeight = panelViewModel.route == .summary && !instanceDetailOnly
         popover.show(
             relativeTo: rect,
             of: view,
@@ -2297,7 +2298,7 @@ final class StatusBarController: NSObject {
         store.closePopoverDetails()
         // Listening to store publishers is not free and none of their values can
         // be drawn while the popover is closed. Stop here rather than waiting for
-        // the five-second hosting retention window.
+        // the host-specific view retention window.
         panelViewModel.stop()
         if hadOpenDetails {
             invalidatePopoverContentReleaseTask()

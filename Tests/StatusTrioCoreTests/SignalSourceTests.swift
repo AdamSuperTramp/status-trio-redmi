@@ -42,6 +42,34 @@ struct SignalSourceTests {
         #expect(!reopened.enabledPopupSections.contains(.signalSources))
     }
 
+    @Test func onlyRecentLANSelectionCanSupersedeAnOpeningRead() async {
+        for (lan, age, ready) in [(true, 6, true), (true, 60, false), (false, 6, false)] {
+            var instant = ContinuousClock.now
+            var reads = 0
+            var writes = 0
+            var pending: CheckedContinuation<SignalReading, Never>?
+            let monitor = SignalMonitor(allowsLANSelection: lan, now: { instant }, read: {
+                reads += 1
+                if reads == 2 { return await withCheckedContinuation { pending = $0 } }
+                return .connected(reads == 1 ? .usb : .hdmi1)
+            }, write: { _ in writes += 1; return true })
+            monitor.present(true)
+            while monitor.readingNow { await Task.yield() }
+            monitor.present(false)
+            instant = instant.advanced(by: .seconds(age))
+            monitor.present(true)
+            while pending == nil { await Task.yield() }
+            #expect(monitor.canSwitch == ready)
+            monitor.select(.hdmi1)
+            monitor.select(.hdmi2)
+            while monitor.switching != nil { await Task.yield() }
+            pending?.resume(returning: .connected(.usb))
+            await Task.yield()
+            #expect(writes == (ready ? 1 : 0))
+            #expect(monitor.reading.current == (ready ? .hdmi1 : .usb))
+        }
+    }
+
     @Test func delayedHDMIReadbackDoesNotReplaySwitch() async {
         var reads = 0
         var writes = 0

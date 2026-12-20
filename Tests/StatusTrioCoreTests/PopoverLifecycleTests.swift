@@ -35,8 +35,9 @@ struct PopoverToggleGateTests {
 
 @MainActor
 struct PopoverContentRetentionTests {
-    @Test func usesOneDeterministicFiveSecondReleaseContract() {
-        #expect(StatusBarController.popoverContentReleaseDelay == 5)
+    @Test func retainsOnlyTheViewBetweenOpens() {
+        let expected: TimeInterval = RedmiVolumeReader.lanUID == nil ? 30 : 60
+        #expect(StatusBarController.popoverContentReleaseDelay == expected)
     }
 }
 

@@ -41,8 +41,8 @@ struct TerminalCard: View {
 
     private func status(_ item: TerminalDevice) -> LocalizationKey {
         if !item.available { return .terminalOffline }
-        if devices.reading.contains(item.did) { return .reefRead }
         if devices.writing[item.did] == item.id { return .quickActionsTileApplying }
+        if devices.reading.contains(item.did) { return .reefRead }
         guard let on = devices.states[item.id] else {
             return devices.uncertain.contains(item.id) ? .reefUnconfirmed : .reefUnknown
         }
@@ -62,8 +62,8 @@ struct TerminalCard: View {
             ForEach(devices.visible) { item in
                 TerminalButton(item: item, tile: DeviceTile(
                     symbol: item.icon, title: item.name(l), subtitle: l.string(status(item)),
-                    isOn: devices.states[item.id] == true, isEnabled: item.available && !devices.busy(item.did),
-                    isApplying: devices.reading.contains(item.did) || devices.writing[item.did] == item.id, blocked: !item.available || devices.states[item.id] == nil
+                    isOn: devices.states[item.id] == true, isEnabled: devices.canActivate(item),
+                    isApplying: (devices.reading.contains(item.did) && !devices.canActivate(item)) || devices.writing[item.did] == item.id, blocked: !item.available || devices.states[item.id] == nil
                 ), compact: columns.usesCompactTile || height.usesCompactMetrics) {
                     activate(item)
                 }.equatable()

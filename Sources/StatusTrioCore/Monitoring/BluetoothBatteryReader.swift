@@ -299,6 +299,6 @@ final class SystemProfilerBluetoothBatteryWorker: @unchecked Sendable, Bluetooth
     /// The battery and device readers want the same report; share the bounded
     /// read so there is one deadline and one place that reaps the child.
     static func readSystemProfilerOutput() -> Data? {
-        SystemProfilerBluetoothPairedDeviceWorker.readSystemProfilerOutput()
+        SystemProfilerBluetoothPairedDeviceWorker.batteryReport()
     }
 }

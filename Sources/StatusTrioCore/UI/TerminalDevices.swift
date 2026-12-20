@@ -143,6 +143,20 @@ final class TerminalStore: ObservableObject {
         discovering || reading.contains(did) || writing[did] != nil
     }
 
+    // Only panel-initiated background reads can yield to an explicit checked-set.
+    // A late snapshot must never overwrite a newer write (even a failed one).
+    private var refreshing = Set<String>()
+    private var superseded = Set<String>()
+
+    func canActivate(_ item: TerminalDevice) -> Bool {
+        guard item.available, !discovering, writing[item.did] == nil else { return false }
+        if !reading.contains(item.did) { return true }
+        guard refreshing.contains(item.did), !superseded.contains(item.did),
+              states[item.id] != nil, !uncertain.contains(item.id),
+              let stamp = lastRead[item.did] else { return false }
+        return stamp.duration(to: now()) < .seconds(60)
+    }
+
     private func applyNamesWhenIdle() {
         guard !busy, let names = pendingNames else { return }
         pendingNames = nil
@@ -331,6 +345,7 @@ final class TerminalStore: ObservableObject {
             return read.duration(to: instant) >= .seconds(5)
         }.map(\.did))
         guard !ids.isEmpty else { return }
+        if reuseRecent { refreshing.formUnion(ids) }
         reading.formUnion(ids)
         defer { applyNamesWhenIdle() }
         var queue = ids.makeIterator()
@@ -341,6 +356,11 @@ final class TerminalStore: ObservableObject {
             }
             for await (did, data) in tasks {
                 if let id = queue.next() { tasks.addTask { (id, await request(["status", id])) } }
+                refreshing.remove(did)
+                if superseded.remove(did) != nil {
+                    reading.remove(did)
+                    continue
+                }
                 acceptStatus(data, for: did)
                 if lastRead[did] != nil, let data {
                     pendingNames = (try? JSONDecoder().decode(Shared.self, from: data))?.aliases ?? pendingNames
@@ -351,7 +371,9 @@ final class TerminalStore: ObservableObject {
     }
 
     func switchPower(_ item: TerminalDevice, to desired: Bool) async {
-        guard !busy(item.did), visible.contains(item), item.available, states[item.id] == !desired else { return }
+        guard !Task.isCancelled, canActivate(item), visible.contains(item),
+              states[item.id] == !desired else { return }
+        if reading.contains(item.did) { superseded.insert(item.did) }
         writing[item.did] = item.id
         defer {
             writing[item.did] = nil

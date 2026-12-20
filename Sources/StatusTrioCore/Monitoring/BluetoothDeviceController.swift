@@ -109,13 +109,38 @@ final class SystemProfilerBluetoothPairedDeviceWorker: @unchecked Sendable, Blue
     /// profiler wedged in IOBluetooth, or a descendant holding the inherited
     /// pipe, would block this worker's serial queue for the rest of the process
     /// and leave the watchdog to abandon another thread per retry.
+    // Only share a running production process. Do not extend cache freshness
+    // or serialize an event-triggered device refresh behind an old result.
+    private final class Flight: @unchecked Sendable {
+        let done = DispatchGroup()
+        var data: Data?
+        init() { done.enter() }
+    }
+    private static let flightLock = NSLock()
+    private nonisolated(unsafe) static var currentFlight: Flight?
+
+    static func batteryReport() -> Data? {
+        if let flight = flightLock.withLock({ currentFlight }) {
+            guard flight.done.wait(timeout: .now() + 4) == .success else { return nil }
+            return flight.data
+        }
+        return readSystemProfilerOutput()
+    }
+
     static func readSystemProfilerOutput() -> Data? {
+        let flight = Flight()
+        flightLock.withLock { currentFlight = flight }
+        defer {
+            flightLock.withLock { if currentFlight === flight { currentFlight = nil } }
+            flight.done.leave()
+        }
         let outcome = BoundedProcessInvocation.runSync(
             executableURL: URL(fileURLWithPath: "/usr/sbin/system_profiler"),
             arguments: ["-json", "SPBluetoothDataType"],
             timeout: readTimeout
         )
         guard case .exited(let data) = outcome else { return nil }
+        flight.data = data
         return data
     }
 }

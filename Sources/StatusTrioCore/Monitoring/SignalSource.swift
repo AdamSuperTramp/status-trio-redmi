@@ -66,20 +66,34 @@ enum SignalReading: Equatable, Sendable {
 
 @MainActor
 final class SignalMonitor: ObservableObject {
+    static let shared = SignalMonitor(allowsLANSelection: RedmiVolumeReader.lanUID != nil)
     @Published private(set) var reading = SignalReading.offline
     @Published private(set) var switching: SignalSource?
     @Published private(set) var failed = false
     @Published private(set) var readingNow = false
     private var presented = false
+    var canSwitch: Bool {
+        guard case .connected = reading else { return false }
+        guard switching == nil else { return false }
+        // LAN writes recheck the paired endpoint and send an absolute source.
+        // Never grant the USB path or a failed/unknown read this exception.
+        return !readingNow || (allowsLANSelection && !failed && reading.current != nil
+            && lastConfirmed.map { $0.duration(to: now()) < .seconds(60) } == true)
+    }
+    private let allowsLANSelection: Bool
+    private var lastConfirmed: ContinuousClock.Instant?
+    private var readGeneration: UInt = 0
     private var invalidated = false
     private let now: () -> ContinuousClock.Instant
     private var expires: ContinuousClock.Instant
     private let read: () async -> SignalReading
     private let write: (SignalSource) async -> Bool
 
-    init(now: @escaping () -> ContinuousClock.Instant = { .now },
+    init(allowsLANSelection: Bool = false,
+         now: @escaping () -> ContinuousClock.Instant = { .now },
          read: @escaping () async -> SignalReading = { await RedmiVolumeReader.signalReading() },
          write: @escaping (SignalSource) async -> Bool = { await $0.requestSwitch() }) {
+        self.allowsLANSelection = allowsLANSelection
         self.now = now
         self.expires = now()
         self.read = read
@@ -97,15 +111,21 @@ final class SignalMonitor: ObservableObject {
         guard presented, force || now() >= expires else { return }
         guard !readingNow, switching == nil else { invalidated = true; return }
         readingNow = true
+        let generation = readGeneration
         Task {
             let result = await read()
+            guard generation == readGeneration else { return }
             readingNow = false
             finish(result, failed: false)
         }
     }
 
     func select(_ source: SignalSource) {
-        guard presented, switching == nil, !readingNow, case .connected = reading else { return }
+        guard presented, canSwitch else { return }
+        if readingNow {
+            readGeneration &+= 1
+            readingNow = false
+        }
         switching = source
         failed = false
         Task {
@@ -126,7 +146,8 @@ final class SignalMonitor: ObservableObject {
     private func finish(_ result: SignalReading, failed: Bool) {
         reading = result
         self.failed = failed
-        expires = !failed && result.current != nil ? now().advanced(by: .seconds(5)) : now()
+        lastConfirmed = !failed && result.current != nil ? now() : nil
+        expires = lastConfirmed?.advanced(by: .seconds(5)) ?? now()
         if invalidated {
             invalidated = false
             expires = now()
