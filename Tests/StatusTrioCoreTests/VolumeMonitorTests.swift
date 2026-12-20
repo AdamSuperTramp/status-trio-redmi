@@ -357,6 +357,89 @@ final class VolumeMonitorTests: XCTestCase {
         monitor.stop()
     }
 
+    func testSetVolumeOnMultiOutputRefreshesMemberRows() async {
+        let aggregate = AudioOutputDevice(
+            id: 117,
+            name: "多输出设备",
+            uid: "multi",
+            isCurrent: true,
+            volume: 0.55,
+            transport: .aggregate
+        )
+        let adam = AudioOutputDevice(
+            id: 95,
+            name: "Adam FreeClip 2",
+            uid: "adam:output",
+            isCurrent: false,
+            volume: 0.6,
+            transport: .bluetooth
+        )
+        let tammy = AudioOutputDevice(
+            id: 106,
+            name: "Tammy FreeClip 2",
+            uid: "tammy:output",
+            isCurrent: false,
+            volume: 0.5,
+            transport: .bluetooth
+        )
+        let outputs = FakeAudioOutputController(devices: [aggregate, adam, tammy])
+        let reader = FakeVolumeReader(result: VolumeReading(
+            scalar: 0.55,
+            isMuted: false,
+            deviceName: aggregate.name,
+            currentDevice: aggregate,
+            canSetVolume: true,
+            canMute: true
+        ))
+        let monitor = VolumeMonitor(
+            statusReader: InlineAudioStatusReader(reader: reader, outputController: outputs),
+            eventMonitor: FakeVolumeEventMonitor(),
+            outputController: outputs,
+            refreshDebounceSleep: { _ in }
+        )
+        var iterator = monitor.updates.makeAsyncIterator()
+        monitor.start()
+        _ = await iterator.next()
+        XCTAssertEqual(outputs.outputDevicesCallCount, 1)
+
+        let updated = AudioOutputDevice(
+            id: 117,
+            name: "多输出设备",
+            uid: "multi",
+            isCurrent: true,
+            volume: 0.7,
+            transport: .aggregate
+        )
+        outputs.devices = [
+            updated,
+            adam.replacingVolume(0.7),
+            tammy.replacingVolume(0.7)
+        ]
+        reader.result = VolumeReading(
+            scalar: 0.7,
+            isMuted: false,
+            deviceName: updated.name,
+            currentDevice: updated,
+            canSetVolume: true,
+            canMute: true
+        )
+
+        monitor.setVolume(0.7)
+        let status = await iterator.next()
+
+        XCTAssertEqual(status?.scalar, 0.7)
+        XCTAssertEqual(
+            outputs.outputDevicesCallCount,
+            2,
+            "The member rows must refresh after a multi-output level write"
+        )
+        XCTAssertEqual(
+            status?.outputDevices.first(where: { $0.id == 95 })?.volume,
+            0.7
+        )
+        monitor.stop()
+    }
+
     func testHiddenDetailsRefreshPreservesCurrentOutputDevice() async {
         let currentDevice = AudioOutputDevice(
             id: 42,
@@ -817,6 +900,168 @@ final class VolumeMonitorTests: XCTestCase {
 
     func testMissingMuteValueMeansUnmuted() {
         XCTAssertFalse(CoreAudioVolumeReader.isMuted(from: [0, 1, 2, 3, 4]) { _ in nil })
+    }
+
+    func testReaderSynthesizesMultiOutputVolumeFromMembers() {
+        let client = FakeCoreAudioClient()
+        client.configureDevice(
+            95, scalar: 0.6, isMuted: false, name: "Adam FreeClip 2",
+            uid: "adam:output", transport: kAudioDeviceTransportTypeBluetooth
+        )
+        client.configureDevice(
+            106, scalar: 0.5, isMuted: false, name: "Tammy FreeClip 2",
+            uid: "tammy:output", transport: kAudioDeviceTransportTypeBluetooth
+        )
+        client.configureStackedAggregate(
+            117, name: "多输出设备", uid: "~:AMS2_StackedOutput:0",
+            subDeviceUIDs: ["tammy:output", "adam:output"]
+        )
+
+        let reading = CoreAudioVolumeReader(client: client).read()
+
+        XCTAssertEqual(reading?.scalar ?? -1, 0.55, accuracy: 0.0001)
+        XCTAssertTrue(reading?.canSetVolume == true)
+        XCTAssertTrue(reading?.canMute == true)
+        XCTAssertFalse(reading?.isMuted == true)
+        XCTAssertEqual(reading?.currentDevice?.volume ?? -1, 0.55, accuracy: 0.0001)
+        XCTAssertEqual(reading?.currentDevice?.transport, .aggregate)
+    }
+
+    func testMultiOutputIsMutedOnlyWhenEveryMuteCapableMemberIsMuted() {
+        let client = FakeCoreAudioClient()
+        client.configureDevice(
+            95, scalar: 0.6, isMuted: true, name: "Adam FreeClip 2",
+            uid: "adam:output", transport: kAudioDeviceTransportTypeBluetooth
+        )
+        client.configureDevice(
+            106, scalar: 0.5, isMuted: false, name: "Tammy FreeClip 2",
+            uid: "tammy:output", transport: kAudioDeviceTransportTypeBluetooth
+        )
+        client.configureStackedAggregate(
+            117, name: "多输出设备", uid: "multi",
+            subDeviceUIDs: ["tammy:output", "adam:output"]
+        )
+        XCTAssertFalse(CoreAudioVolumeReader(client: client).read()?.isMuted == true)
+
+        client.configureDevice(
+            106, scalar: 0.5, isMuted: true, name: "Tammy FreeClip 2",
+            uid: "tammy:output", transport: kAudioDeviceTransportTypeBluetooth
+        )
+        client.configureStackedAggregate(
+            117, name: "多输出设备", uid: "multi",
+            subDeviceUIDs: ["tammy:output", "adam:output"]
+        )
+        XCTAssertTrue(CoreAudioVolumeReader(client: client).read()?.isMuted == true)
+    }
+
+    func testMultiOutputSkipsMembersWithoutWritableVolume() {
+        let client = FakeCoreAudioClient()
+        client.configureDevice(
+            95, scalar: 0.6, isMuted: false, name: "FreeClip 2", uid: "bt:output",
+            transport: kAudioDeviceTransportTypeBluetooth
+        )
+        client.configureDevice(
+            200, scalar: nil, isMuted: false, name: "Display", uid: "hdmi:output",
+            transport: kAudioDeviceTransportTypeHDMI, supportedElements: []
+        )
+        client.configureStackedAggregate(
+            117, name: "多输出设备", uid: "multi",
+            subDeviceUIDs: ["bt:output", "hdmi:output"]
+        )
+
+        let reading = CoreAudioVolumeReader(client: client).read()
+
+        XCTAssertEqual(reading?.scalar ?? -1, 0.6, accuracy: 0.0001)
+        XCTAssertTrue(reading?.canSetVolume == true)
+        XCTAssertTrue(reading?.canMute == true)
+    }
+
+    func testNonStackedAggregateKeepsVolumeUnavailable() {
+        let client = FakeCoreAudioClient()
+        client.configureDevice(
+            117, scalar: nil, isMuted: false, name: "Aggregate Device", uid: "agg:1",
+            transport: kAudioDeviceTransportTypeAggregate, supportedElements: []
+        )
+
+        let reading = CoreAudioVolumeReader(client: client).read()
+
+        XCTAssertNil(reading?.scalar)
+        XCTAssertFalse(reading?.canSetVolume == true)
+        XCTAssertFalse(reading?.canMute == true)
+    }
+
+    func testMultiOutputWithNoResolvableMembersStaysUnavailable() {
+        let client = FakeCoreAudioClient()
+        client.configureStackedAggregate(
+            117, name: "多输出设备", uid: "multi",
+            subDeviceUIDs: ["missing:output"]
+        )
+
+        let reading = CoreAudioVolumeReader(client: client).read()
+
+        XCTAssertNil(reading?.scalar)
+        XCTAssertFalse(reading?.canSetVolume == true)
+        XCTAssertFalse(reading?.canMute == true)
+    }
+
+    func testEventMonitorListensToMultiOutputMemberVolume() async {
+        let client = FakeCoreAudioClient()
+        client.configureDevice(
+            95, scalar: 0.6, isMuted: false, name: "Adam FreeClip 2",
+            uid: "adam:output", transport: kAudioDeviceTransportTypeBluetooth
+        )
+        client.configureDevice(
+            106, scalar: 0.5, isMuted: false, name: "Tammy FreeClip 2",
+            uid: "tammy:output", transport: kAudioDeviceTransportTypeBluetooth
+        )
+        client.configureStackedAggregate(
+            117, name: "多输出设备", uid: "multi",
+            subDeviceUIDs: ["tammy:output", "adam:output"]
+        )
+        let changed = expectation(description: "member volume callback")
+        let monitor = CoreAudioVolumeEventMonitor(client: client)
+        monitor.start(onDefaultDeviceChange: {}, onVolumeChange: { changed.fulfill() })
+
+        XCTAssertTrue(
+            client.activeDeviceListeners(for: 117).isEmpty,
+            "The aggregate exposes no volume property to listen to"
+        )
+        XCTAssertFalse(client.activeDeviceListeners(for: 95).isEmpty)
+        XCTAssertFalse(client.activeDeviceListeners(for: 106).isEmpty)
+
+        client.triggerDevicePropertyChange(
+            objectID: 95,
+            selector: kAudioDevicePropertyVolumeScalar,
+            element: 1
+        )
+        await fulfillment(of: [changed], timeout: 1)
+        monitor.stop()
+    }
+
+    func testEventMonitorDropsRemovedMultiOutputMemberListeners() {
+        let client = FakeCoreAudioClient()
+        client.configureDevice(
+            95, scalar: 0.6, isMuted: false, name: "Adam FreeClip 2",
+            uid: "adam:output", transport: kAudioDeviceTransportTypeBluetooth
+        )
+        client.configureDevice(
+            106, scalar: 0.5, isMuted: false, name: "Tammy FreeClip 2",
+            uid: "tammy:output", transport: kAudioDeviceTransportTypeBluetooth
+        )
+        client.configureStackedAggregate(
+            117, name: "多输出设备", uid: "multi",
+            subDeviceUIDs: ["tammy:output", "adam:output"]
+        )
+        let monitor = CoreAudioVolumeEventMonitor(client: client)
+        monitor.start(onDefaultDeviceChange: {}, onVolumeChange: {})
+        XCTAssertFalse(client.activeDeviceListeners(for: 106).isEmpty)
+
+        client.stackedAggregateSubDevices[117] = ["adam:output"]
+        monitor.reconcile()
+
+        XCTAssertTrue(client.activeDeviceListeners(for: 106).isEmpty)
+        XCTAssertFalse(client.activeDeviceListeners(for: 95).isEmpty)
+        monitor.stop()
     }
 
     func testEventMonitorReconcileIsNoOpBeforeStart() {
@@ -1447,8 +1692,10 @@ private struct CoreAudioPropertyKey: Hashable {
 
 private final class FakeCoreAudioClient: CoreAudioClient {
     var defaultDeviceID: AudioDeviceID?
+    private(set) var deviceIDs: [AudioDeviceID] = []
     var deviceClasses: [AudioDeviceID: AudioClassID] = [:]
     var aliveDevices: Set<AudioDeviceID> = []
+    var stackedAggregateSubDevices: [AudioDeviceID: [String]] = [:]
     var availableProperties: Set<CoreAudioPropertyKey> = []
     var settableProperties: Set<CoreAudioPropertyKey> = []
     var uint32Values: [CoreAudioPropertyKey: UInt32] = [:]
@@ -1507,6 +1754,7 @@ private final class FakeCoreAudioClient: CoreAudioClient {
         supportedElements: [AudioObjectPropertyElement] = [kAudioObjectPropertyElementMain, 1, 2]
     ) {
         defaultDeviceID = deviceID
+        if !deviceIDs.contains(deviceID) { deviceIDs.append(deviceID) }
         deviceClasses[deviceID] = kAudioDeviceClassID
         aliveDevices.insert(deviceID)
         outputChannelsByDevice[deviceID] = outputChannelElements
@@ -1572,6 +1820,42 @@ private final class FakeCoreAudioClient: CoreAudioClient {
                 element: kAudioObjectPropertyElementMain
             )] = iconURL
         }
+    }
+
+    func configureStackedAggregate(
+        _ deviceID: AudioDeviceID,
+        name: String?,
+        uid: String?,
+        subDeviceUIDs: [String]
+    ) {
+        defaultDeviceID = deviceID
+        if !deviceIDs.contains(deviceID) { deviceIDs.append(deviceID) }
+        deviceClasses[deviceID] = kAudioDeviceClassID
+        aliveDevices.insert(deviceID)
+        outputChannelsByDevice[deviceID] = [1, 2]
+        stackedAggregateSubDevices[deviceID] = subDeviceUIDs
+        if let name {
+            stringValues[propertyKey(
+                objectID: deviceID,
+                selector: kAudioObjectPropertyName,
+                scope: kAudioObjectPropertyScopeGlobal,
+                element: kAudioObjectPropertyElementMain
+            )] = name
+        }
+        if let uid {
+            stringValues[propertyKey(
+                objectID: deviceID,
+                selector: kAudioDevicePropertyDeviceUID,
+                scope: kAudioObjectPropertyScopeGlobal,
+                element: kAudioObjectPropertyElementMain
+            )] = uid
+        }
+        uint32Values[propertyKey(
+            objectID: deviceID,
+            selector: kAudioDevicePropertyTransportType,
+            scope: kAudioObjectPropertyScopeGlobal,
+            element: kAudioObjectPropertyElementMain
+        )] = kAudioDeviceTransportTypeAggregate
     }
 
     func failNextAdd(for key: CoreAudioPropertyKey) {
@@ -1663,6 +1947,14 @@ private final class FakeCoreAudioClient: CoreAudioClient {
 
     func defaultOutputDevice() -> AudioDeviceID? {
         defaultDeviceID
+    }
+
+    func audioDeviceIDs() -> [AudioDeviceID] {
+        deviceIDs
+    }
+
+    func stackedAggregateSubDeviceUIDs(deviceID: AudioDeviceID) -> [String]? {
+        stackedAggregateSubDevices[deviceID]
     }
 
     func outputChannelElements(deviceID: AudioDeviceID) -> [AudioObjectPropertyElement] {

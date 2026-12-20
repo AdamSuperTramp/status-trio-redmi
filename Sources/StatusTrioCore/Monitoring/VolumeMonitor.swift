@@ -93,6 +93,12 @@ protocol CoreAudioClient: AnyObject {
         queue: DispatchQueue?,
         block: @escaping AudioObjectPropertyListenerBlock
     ) -> OSStatus
+
+    func audioDeviceIDs() -> [AudioDeviceID]
+
+    /// The member device UIDs when `deviceID` is a stacked aggregate (a macOS
+    /// Multi-Output Device); `nil` for every other device.
+    func stackedAggregateSubDeviceUIDs(deviceID: AudioDeviceID) -> [String]?
 }
 
 extension CoreAudioClient {
@@ -132,6 +138,79 @@ final class CoreAudioSystemClient: CoreAudioClient {
             deviceID != kAudioObjectUnknown
         else { return nil }
         return deviceID
+    }
+
+    func audioDeviceIDs() -> [AudioDeviceID] {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDevices,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        let systemObject = AudioObjectID(kAudioObjectSystemObject)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(systemObject, &address, 0, nil, &size) == noErr else {
+            return []
+        }
+        let count = Int(size) / MemoryLayout<AudioDeviceID>.size
+        guard count > 0 else { return [] }
+
+        var deviceIDs = Array(repeating: AudioDeviceID(kAudioObjectUnknown), count: count)
+        var mutableSize = size
+        let status = deviceIDs.withUnsafeMutableBytes { buffer in
+            AudioObjectGetPropertyData(
+                systemObject,
+                &address,
+                0,
+                nil,
+                &mutableSize,
+                buffer.baseAddress!
+            )
+        }
+        guard status == noErr else { return [] }
+        return deviceIDs.filter { $0 != kAudioObjectUnknown }
+    }
+
+    func stackedAggregateSubDeviceUIDs(deviceID: AudioDeviceID) -> [String]? {
+        guard readUInt32(
+            objectID: deviceID,
+            selector: kAudioDevicePropertyTransportType,
+            scope: kAudioObjectPropertyScopeGlobal,
+            element: kAudioObjectPropertyElementMain
+        ) == kAudioDeviceTransportTypeAggregate else {
+            return nil
+        }
+        guard isStackedAggregate(deviceID: deviceID) else { return nil }
+
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioAggregateDevicePropertyFullSubDeviceList,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        guard AudioObjectHasProperty(deviceID, &address) else { return [] }
+        var list: Unmanaged<CFArray>?
+        var size = UInt32(MemoryLayout<Unmanaged<CFArray>?>.size)
+        let status = withUnsafeMutablePointer(to: &list) { pointer in
+            AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, pointer)
+        }
+        guard status == noErr, let list else { return [] }
+        return (list.takeRetainedValue() as NSArray).compactMap { $0 as? String }
+    }
+
+    private func isStackedAggregate(deviceID: AudioDeviceID) -> Bool {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioAggregateDevicePropertyComposition,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        guard AudioObjectHasProperty(deviceID, &address) else { return false }
+        var composition: Unmanaged<CFDictionary>?
+        var size = UInt32(MemoryLayout<Unmanaged<CFDictionary>?>.size)
+        let status = withUnsafeMutablePointer(to: &composition) { pointer in
+            AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, pointer)
+        }
+        guard status == noErr, let composition else { return false }
+        let dictionary = composition.takeRetainedValue() as NSDictionary
+        return (dictionary[kAudioAggregateDeviceIsStackedKey] as? NSNumber)?.intValue == 1
     }
 
     func outputChannelElements(deviceID: AudioDeviceID) -> [AudioObjectPropertyElement] {
@@ -342,14 +421,22 @@ final class CoreAudioVolumeReader: VolumeReadingProviding {
 
     func read() -> VolumeReading? {
         guard let deviceID = defaultOutputDevice() else { return nil }
-        let scalar = volumeScalar(for: deviceID).map(Double.init)
-        let canSetVolume = volumeCapability(for: deviceID)
-        let canMute = muteCapability(for: deviceID)
+        var scalar = volumeScalar(for: deviceID).map(Double.init)
+        var canSetVolume = volumeCapability(for: deviceID)
+        var canMute = muteCapability(for: deviceID)
+        var muted = isMuted(for: deviceID)
+        if !canSetVolume,
+           let multiOutput = CoreAudioMultiOutput.reading(deviceID: deviceID, client: client) {
+            scalar = multiOutput.scalar
+            canSetVolume = multiOutput.canSetVolume
+            canMute = multiOutput.canMute
+            muted = multiOutput.isMuted
+        }
         let name = deviceName(for: deviceID)
 
         return VolumeReading(
             scalar: scalar,
-            isMuted: isMuted(for: deviceID),
+            isMuted: muted,
             deviceName: name,
             currentDevice: AudioOutputDevice(
                 id: deviceID,
@@ -395,55 +482,19 @@ final class CoreAudioVolumeReader: VolumeReadingProviding {
     }
 
     private func volumeScalar(for deviceID: AudioDeviceID) -> Float32? {
-        let mainVolume = client.readFloat32(
-            objectID: deviceID,
-            selector: kAudioDevicePropertyVolumeScalar,
-            scope: kAudioObjectPropertyScopeOutput,
-            element: kAudioObjectPropertyElementMain
-        )
-        if let mainVolume, isValidVolumeScalar(mainVolume), client.isPropertySettable(objectID: deviceID, selector: kAudioDevicePropertyVolumeScalar, scope: kAudioObjectPropertyScopeOutput, element: kAudioObjectPropertyElementMain) {
-            return mainVolume
-        }
-
-        let channelVolumes = client.outputChannelElements(deviceID: deviceID).compactMap { element in
-            guard client.isPropertySettable(objectID: deviceID, selector: kAudioDevicePropertyVolumeScalar, scope: kAudioObjectPropertyScopeOutput, element: element) else { return nil }
-            return client.readFloat32(
-                objectID: deviceID,
-                selector: kAudioDevicePropertyVolumeScalar,
-                scope: kAudioObjectPropertyScopeOutput,
-                element: element
-            )
-        }.filter(isValidVolumeScalar)
-
-        guard !channelVolumes.isEmpty else { return nil }
-        return channelVolumes.reduce(Float32(0), +) / Float32(channelVolumes.count)
+        CoreAudioDeviceVolume.scalar(for: deviceID, client: client)
     }
 
     private func volumeCapability(for deviceID: AudioDeviceID) -> Bool {
-        let elements = [kAudioObjectPropertyElementMain] + client.outputChannelElements(deviceID: deviceID)
-        return elements.contains { client.isPropertySettable(objectID: deviceID, selector: kAudioDevicePropertyVolumeScalar, scope: kAudioObjectPropertyScopeOutput, element: $0) }
+        CoreAudioDeviceVolume.canSetVolume(for: deviceID, client: client)
     }
 
     private func muteCapability(for deviceID: AudioDeviceID) -> Bool {
-        let elements = [kAudioObjectPropertyElementMain] + client.outputChannelElements(deviceID: deviceID)
-        return elements.contains { client.isPropertySettable(objectID: deviceID, selector: kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeOutput, element: $0) }
+        CoreAudioDeviceVolume.canMute(for: deviceID, client: client)
     }
 
     private func isMuted(for deviceID: AudioDeviceID) -> Bool {
-        let elements = [kAudioObjectPropertyElementMain]
-            + client.outputChannelElements(deviceID: deviceID)
-        return Self.isMuted(from: elements) { element in
-            client.readUInt32(
-                objectID: deviceID,
-                selector: kAudioDevicePropertyMute,
-                scope: kAudioObjectPropertyScopeOutput,
-                element: element
-            )
-        }
-    }
-
-    private func isValidVolumeScalar(_ value: Float32) -> Bool {
-        value.isFinite && (0...1).contains(value)
+        CoreAudioDeviceVolume.isMuted(for: deviceID, client: client)
     }
 
     private func deviceName(for deviceID: AudioDeviceID) -> String? {
@@ -518,6 +569,7 @@ protocol VolumeEventMonitoring: AnyObject {
 @MainActor
 final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
     private struct DeviceListenerKey: Hashable {
+        let objectID: AudioObjectID
         let selector: AudioObjectPropertySelector
         let element: AudioObjectPropertyElement
     }
@@ -709,23 +761,31 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
             }
         }
 
-        let elements = [kAudioObjectPropertyElementMain]
-            + client.outputChannelElements(deviceID: deviceID)
+        let memberIDs = CoreAudioMultiOutput.memberDeviceIDs(for: deviceID, client: client) ?? []
+        let objectIDs = [deviceID] + memberIDs.filter { $0 != deviceID }
         let selectors = [kAudioDevicePropertyVolumeScalar, kAudioDevicePropertyMute]
-        let desiredKeys = Set(elements.flatMap { element in
-            selectors.compactMap { selector -> DeviceListenerKey? in
-                guard client.hasProperty(
-                    objectID: deviceID,
+        var desiredKeys: Set<DeviceListenerKey> = []
+        for objectID in objectIDs {
+            let elements = [kAudioObjectPropertyElementMain]
+                + client.outputChannelElements(deviceID: objectID)
+            for element in elements {
+                for selector in selectors where client.hasProperty(
+                    objectID: objectID,
                     selector: selector,
                     scope: kAudioObjectPropertyScopeOutput,
                     element: element
-                ) else { return nil }
-                return DeviceListenerKey(selector: selector, element: element)
+                ) {
+                    desiredKeys.insert(
+                        DeviceListenerKey(
+                            objectID: objectID,
+                            selector: selector,
+                            element: element
+                        )
+                    )
+                }
             }
-        })
-        let staleRegistrations = deviceRegistrations.filter {
-            $0.objectID == deviceID && !desiredKeys.contains($0.key)
         }
+        let staleRegistrations = deviceRegistrations.filter { !desiredKeys.contains($0.key) }
         for registration in staleRegistrations {
             removeListener(registration)
         }
@@ -733,19 +793,23 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
             staleRegistrations.contains { $0.key == registration.key && $0.objectID == registration.objectID }
         }
 
-        for element in elements {
-            reconcileDeviceListener(
-                objectID: deviceID,
-                selector: kAudioDevicePropertyVolumeScalar,
-                element: element,
-                block: volumeBlock
-            )
-            reconcileDeviceListener(
-                objectID: deviceID,
-                selector: kAudioDevicePropertyMute,
-                element: element,
-                block: muteBlock
-            )
+        for objectID in objectIDs {
+            let elements = [kAudioObjectPropertyElementMain]
+                + client.outputChannelElements(deviceID: objectID)
+            for element in elements {
+                reconcileDeviceListener(
+                    objectID: objectID,
+                    selector: kAudioDevicePropertyVolumeScalar,
+                    element: element,
+                    block: volumeBlock
+                )
+                reconcileDeviceListener(
+                    objectID: objectID,
+                    selector: kAudioDevicePropertyMute,
+                    element: element,
+                    block: muteBlock
+                )
+            }
         }
     }
 
@@ -755,7 +819,7 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
         element: AudioObjectPropertyElement,
         block: @escaping AudioObjectPropertyListenerBlock
     ) {
-        let key = DeviceListenerKey(selector: selector, element: element)
+        let key = DeviceListenerKey(objectID: objectID, selector: selector, element: element)
         guard !deviceRegistrations.contains(where: { $0.key == key }) else {
             return
         }
@@ -867,7 +931,11 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
         }
 
         return ListenerRegistration(
-            key: DeviceListenerKey(selector: address.mSelector, element: address.mElement),
+            key: DeviceListenerKey(
+                objectID: objectID,
+                selector: address.mSelector,
+                element: address.mElement
+            ),
             objectID: objectID,
             address: address,
             queue: callbackQueue,
@@ -1285,7 +1353,12 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
         case .native:
             guard latestStatus.canSetVolume else { return }
             _ = outputController?.setVolume(scalar)
-            scheduleRefresh()
+            // A multi-output device's level lives on its member devices, which
+            // are separate rows in the list; refresh the cached rows once after
+            // the debounce so they do not keep showing the pre-write values.
+            scheduleRefresh(
+                includeOutputDevices: latestStatus.currentDevice?.transport == .aggregate
+            )
         case .unresolved:
             _ = outputController?.setVolume(scalar)
             scheduleRefresh()

@@ -157,4 +157,43 @@ final class VolumeMutePolicyTests: XCTestCase {
         XCTAssertFalse(ZeroVolumeVerification.allZero([0, 0.4, nil]))
         XCTAssertFalse(ZeroVolumeVerification.allZero([nil, 0.01]))
     }
+
+    func testMultiOutputPolicyTracksOwnedMembersAndReleasesThem() {
+        var policy = MultiOutputMutePolicy()
+
+        policy.claimAutoMute(
+            aggregateUID: "multi",
+            memberUIDs: ["adam", "tammy"]
+        )
+
+        XCTAssertTrue(policy.ownsAutoMute(aggregateUID: "multi"))
+        XCTAssertFalse(policy.ownsAutoMute(aggregateUID: "other"))
+
+        let released = policy.releaseAutoMutedMembers(aggregateUID: "multi")
+
+        XCTAssertEqual(released, ["adam", "tammy"])
+        XCTAssertFalse(policy.ownsAutoMute(aggregateUID: "multi"))
+        XCTAssertTrue(policy.releaseAutoMutedMembers(aggregateUID: "multi").isEmpty)
+    }
+
+    func testMultiOutputPolicyDropsOwnershipWhenAggregateChanges() {
+        var policy = MultiOutputMutePolicy()
+        policy.claimAutoMute(aggregateUID: "multi", memberUIDs: ["adam"])
+
+        policy.reconcileAggregate("another-multi")
+
+        XCTAssertFalse(policy.ownsAutoMute(aggregateUID: "multi"))
+        XCTAssertFalse(policy.ownsAutoMute(aggregateUID: "another-multi"))
+        XCTAssertTrue(policy.releaseAutoMutedMembers(aggregateUID: "another-multi").isEmpty)
+    }
+
+    func testMultiOutputPolicyInvalidateClearsOwnership() {
+        var policy = MultiOutputMutePolicy()
+        policy.claimAutoMute(aggregateUID: "multi", memberUIDs: ["adam"])
+
+        policy.invalidate()
+
+        XCTAssertFalse(policy.ownsAutoMute(aggregateUID: "multi"))
+        XCTAssertTrue(policy.releaseAutoMutedMembers(aggregateUID: "multi").isEmpty)
+    }
 }

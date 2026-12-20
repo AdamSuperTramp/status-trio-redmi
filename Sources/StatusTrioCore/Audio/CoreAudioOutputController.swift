@@ -13,6 +13,7 @@ final class CoreAudioOutputController: AudioOutputControlling {
     /// the output volume to exactly zero. Never persisted; bound to the current
     /// output device and dropped on a device change.
     private var mutePolicy = VolumeMutePolicy()
+    private var multiOutputMutePolicy = MultiOutputMutePolicy()
 
     // Read-only helpers use local storage and immutable device identifiers, so
     // the background snapshot reader never accesses command-side actor state.
@@ -58,10 +59,69 @@ final class CoreAudioOutputController: AudioOutputControlling {
         guard let deviceID = defaultOutputDeviceID() else { return false }
 
         let target = min(1, max(0, scalar))
-        let volume = Float32(target)
+        if let memberIDs = CoreAudioMultiOutput.memberDeviceIDs(
+            for: deviceID,
+            client: CoreAudioSystemClient()
+        ) {
+            return setMultiOutputVolume(target, aggregateID: deviceID, memberIDs: memberIDs)
+        }
+
         let deviceUID = deviceUID(for: deviceID)
         mutePolicy.reconcileDevice(deviceUID)
+        multiOutputMutePolicy.reconcileAggregate(nil)
 
+        let result = writeVolume(target, to: deviceID)
+        guard result.didWrite else { return false }
+
+        // Precise-zero handling: mute the device itself so a 0% slider is truly
+        // silent, while leaving a user's manual mute alone and only undoing the
+        // mute this app applied automatically.
+        let muteWrite = mutePolicy.muteActionAfterWritingVolume(
+            target: target,
+            deviceUID: deviceUID,
+            currentlyMuted: isMuted(for: deviceID),
+            canMute: canMute(for: deviceID)
+        )
+        if let muteWrite {
+            _ = setMuted(muteWrite, for: deviceID)
+        }
+
+        return target == 0 ? result.fullyZeroed : true
+    }
+
+    @discardableResult
+    func toggleMute() -> Bool {
+        guard let deviceID = defaultOutputDeviceID() else { return false }
+        if let memberIDs = CoreAudioMultiOutput.memberDeviceIDs(
+            for: deviceID,
+            client: CoreAudioSystemClient()
+        ) {
+            return toggleMultiOutputMute(memberIDs: memberIDs)
+        }
+        // A manual mute takes over from the app's automatic mute.
+        mutePolicy.invalidate()
+        multiOutputMutePolicy.invalidate()
+        return setMuted(!isMuted(for: deviceID), for: deviceID)
+    }
+
+    /// Whether this app currently owns an automatic mute on the given device.
+    func isAutoMuted(for deviceID: AudioDeviceID) -> Bool {
+        let uid = deviceUID(for: deviceID)
+        return mutePolicy.ownsAutoMute(deviceUID: uid)
+            || multiOutputMutePolicy.ownsAutoMute(aggregateUID: uid)
+    }
+
+    /// Drops any automatic-mute ownership, e.g. after a topology change.
+    func invalidateAutoMuteState() {
+        mutePolicy.invalidate()
+        multiOutputMutePolicy.invalidate()
+    }
+
+    private func writeVolume(
+        _ target: Double,
+        to deviceID: AudioDeviceID
+    ) -> (didWrite: Bool, fullyZeroed: Bool) {
+        let volume = Float32(target)
         var didSetVolume = setScalarProperty(
             volume,
             objectID: deviceID,
@@ -87,7 +147,7 @@ final class CoreAudioOutputController: AudioOutputControlling {
             }
         }
 
-        guard didSetVolume else { return false }
+        guard didSetVolume else { return (false, false) }
 
         // A single successful channel write is not proof the whole device reached
         // exactly zero. For an exact 0, confirm the elements we touched read back
@@ -102,39 +162,80 @@ final class CoreAudioOutputController: AudioOutputControlling {
         } else {
             fullyZeroed = true
         }
+        return (true, fullyZeroed)
+    }
 
-        // Precise-zero handling: mute the device itself so a 0% slider is truly
-        // silent, while leaving a user's manual mute alone and only undoing the
-        // mute this app applied automatically.
-        let muteWrite = mutePolicy.muteActionAfterWritingVolume(
-            target: target,
-            deviceUID: deviceUID,
-            currentlyMuted: isMuted(for: deviceID),
-            canMute: canMute(for: deviceID)
-        )
-        if let muteWrite {
-            _ = setMuted(muteWrite, for: deviceID)
+    /// A multi-output device has no level of its own, so one slider write sets
+    /// every controllable member device to the same level.
+    private func setMultiOutputVolume(
+        _ target: Double,
+        aggregateID: AudioDeviceID,
+        memberIDs: [AudioDeviceID]
+    ) -> Bool {
+        let aggregateUID = deviceUID(for: aggregateID)
+        mutePolicy.reconcileDevice(nil)
+        multiOutputMutePolicy.reconcileAggregate(aggregateUID)
+
+        var didWriteAny = false
+        var fullyZeroed = true
+        var newlyMutedMemberUIDs: Set<String> = []
+
+        for memberID in memberIDs {
+            let result = writeVolume(target, to: memberID)
+            guard result.didWrite else { continue }
+            didWriteAny = true
+            guard target == 0 else { continue }
+            fullyZeroed = fullyZeroed && result.fullyZeroed
+            guard canMute(for: memberID),
+                  !isMuted(for: memberID),
+                  let memberUID = deviceUID(for: memberID),
+                  setMuted(true, for: memberID) else { continue }
+            newlyMutedMemberUIDs.insert(memberUID)
         }
 
-        return target == 0 ? fullyZeroed : true
+        guard didWriteAny else { return false }
+
+        if target > 0 {
+            guard let aggregateUID,
+                  multiOutputMutePolicy.ownsAutoMute(aggregateUID: aggregateUID) else {
+                return true
+            }
+            let ownedUIDs = multiOutputMutePolicy.releaseAutoMutedMembers(
+                aggregateUID: aggregateUID
+            )
+            var memberIDByUID: [String: AudioDeviceID] = [:]
+            for memberID in memberIDs {
+                if let uid = deviceUID(for: memberID) { memberIDByUID[uid] = memberID }
+            }
+            for uid in ownedUIDs {
+                guard let memberID = memberIDByUID[uid], isMuted(for: memberID) else { continue }
+                _ = setMuted(false, for: memberID)
+            }
+            return true
+        }
+
+        if let aggregateUID, !newlyMutedMemberUIDs.isEmpty {
+            multiOutputMutePolicy.claimAutoMute(
+                aggregateUID: aggregateUID,
+                memberUIDs: newlyMutedMemberUIDs
+            )
+        }
+        return fullyZeroed
     }
 
-    @discardableResult
-    func toggleMute() -> Bool {
-        guard let deviceID = defaultOutputDeviceID() else { return false }
-        // A manual mute takes over from the app's automatic mute.
-        mutePolicy.invalidate()
-        return setMuted(!isMuted(for: deviceID), for: deviceID)
-    }
-
-    /// Whether this app currently owns an automatic mute on the given device.
-    func isAutoMuted(for deviceID: AudioDeviceID) -> Bool {
-        mutePolicy.ownsAutoMute(deviceUID: deviceUID(for: deviceID))
-    }
-
-    /// Drops any automatic-mute ownership, e.g. after a topology change.
-    func invalidateAutoMuteState() {
-        mutePolicy.invalidate()
+    private func toggleMultiOutputMute(memberIDs: [AudioDeviceID]) -> Bool {
+        mutePolicy.reconcileDevice(nil)
+        multiOutputMutePolicy.invalidate()
+        let muteCapableMembers = memberIDs.filter { canMute(for: $0) }
+        guard !muteCapableMembers.isEmpty else { return false }
+        let targetMuted = !muteCapableMembers.allSatisfy { isMuted(for: $0) }
+        var didWriteAny = false
+        for memberID in muteCapableMembers {
+            if setMuted(targetMuted, for: memberID) {
+                didWriteAny = true
+            }
+        }
+        return didWriteAny
     }
 
     @discardableResult
@@ -153,12 +254,14 @@ final class CoreAudioOutputController: AudioOutputControlling {
                 try AudioHardwareSystem.shared.setDefaultSoundEffectsDevice(device)
                 if deviceID != previousDeviceID {
                     mutePolicy.invalidate()
+                    multiOutputMutePolicy.invalidate()
                 }
                 return true
             } catch {
                 let didSelect = setLegacyDefaultOutputDevice(deviceID)
                 if didSelect, deviceID != previousDeviceID {
                     mutePolicy.invalidate()
+                    multiOutputMutePolicy.invalidate()
                 }
                 return didSelect
             }
@@ -167,6 +270,7 @@ final class CoreAudioOutputController: AudioOutputControlling {
         let didSelect = setLegacyDefaultOutputDevice(deviceID)
         if didSelect, deviceID != previousDeviceID {
             mutePolicy.invalidate()
+            multiOutputMutePolicy.invalidate()
         }
         return didSelect
     }
@@ -441,6 +545,14 @@ final class CoreAudioOutputController: AudioOutputControlling {
     }
 
     nonisolated private func volume(for deviceID: AudioDeviceID) -> Double? {
+        if let direct = directVolume(for: deviceID) { return direct }
+        return CoreAudioMultiOutput.reading(
+            deviceID: deviceID,
+            client: CoreAudioSystemClient()
+        )?.scalar
+    }
+
+    nonisolated private func directVolume(for deviceID: AudioDeviceID) -> Double? {
         if let masterVolume = readFloat32Property(
             objectID: deviceID,
             selector: kAudioDevicePropertyVolumeScalar,

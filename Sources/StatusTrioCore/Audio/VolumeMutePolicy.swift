@@ -69,6 +69,48 @@ struct VolumeMutePolicy: Equatable, Sendable {
     }
 }
 
+/// Runtime-only automatic-mute ownership for a multi-output device.
+///
+/// A multi-output device has no mute property of its own, so driving it to
+/// zero mutes its mute-capable member devices individually. Ownership is kept
+/// per member UID so raising the level restores only the mutes this app
+/// applied and leaves a member's manual mute untouched.
+struct MultiOutputMutePolicy: Equatable, Sendable {
+    private(set) var aggregateUID: String?
+    private(set) var autoMutedMemberUIDs: Set<String> = []
+
+    /// Drops ownership that belongs to a different aggregate device.
+    mutating func reconcileAggregate(_ uid: String?) {
+        guard aggregateUID != uid else { return }
+        aggregateUID = uid
+        autoMutedMemberUIDs.removeAll()
+    }
+
+    mutating func invalidate() {
+        aggregateUID = nil
+        autoMutedMemberUIDs.removeAll()
+    }
+
+    func ownsAutoMute(aggregateUID uid: String?) -> Bool {
+        guard let uid, aggregateUID == uid else { return false }
+        return !autoMutedMemberUIDs.isEmpty
+    }
+
+    mutating func claimAutoMute(aggregateUID uid: String, memberUIDs: Set<String>) {
+        reconcileAggregate(uid)
+        autoMutedMemberUIDs.formUnion(memberUIDs)
+    }
+
+    /// Releases ownership and returns the members that should be unmuted when
+    /// the aggregate's level rises above zero.
+    mutating func releaseAutoMutedMembers(aggregateUID uid: String) -> Set<String> {
+        reconcileAggregate(uid)
+        let members = autoMutedMemberUIDs
+        autoMutedMemberUIDs.removeAll()
+        return members
+    }
+}
+
 /// Pure read-back check for a precise-zero write. A readable element still above
 /// a small epsilon means the device did not fully reach zero, so a partial
 /// multichannel write is not reported as full success.
