@@ -29,3 +29,4 @@
 
 - 用户于 2026-12-18 确认，Air 上 Mac 看板的日用构建、原位安装和重启一起执行，无需另问。构建或更新时直接运行 `python3 scripts/update-local.py`，由脚本完成全量测试、构建、签名核验、备份、原位更新、重启与检查。验证失败不安装。仅测试、明确要求暂缓或只构建不安装时按当次要求执行。其他主机另行授权。
 - 签名身份由本机钥匙串和忽略的 `.local/signing-id` 固定。不能静默更换证书、回退临时签名或重置隐私授权。仅首次从临时签名迁移时加 `--migrate-adhoc`。退出码 2 若伴随 Installed 表示已安装但有待核对项，先检查报告，勿重复安装。
+- Air 与 Mac mini 分别维护各自版本与独立本地签名证书（不可直接用 Air 产物覆盖 Mini 或盲目重置 Mini 本地改动）。Mini 仅装 Command Line Tools（无 `XCTest`，生产构建走 `bash build.sh`），且 macOS 的 SSH 会话与 GUI 钥匙串解锁隔离，SSH 下无密码无法调用锁定钥匙串的 `codesign`。
