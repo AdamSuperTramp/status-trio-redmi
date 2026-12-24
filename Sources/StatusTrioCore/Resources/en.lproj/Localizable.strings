@@ -1858,6 +1858,14 @@
 "signal.screenUnknown" = "Display state unknown";
 "signal.refresh" = "Refresh sources";
 "signal.offline" = "Display disconnected";
+"signal.launcher" = "TV Launcher";
+"signal.launcherClean" = "Clean Launcher";
+"signal.launcherStock" = "Xiaomi Launcher";
+"signal.launcherToClean" = "Switch to Clean";
+"signal.launcherToStock" = "Switch to Xiaomi";
+"signal.launcherHint" = "Switching disables the other launcher so Home never shows a chooser.";
+"signal.launcherUnknown" = "Launcher state unknown";
+"signal.launcherRefresh" = "Refresh launcher state";
 "signal.unknown" = "Current source unconfirmed";
 "signal.failed" = "Switch unconfirmed. Refresh to check.";
 "signal.active" = "Current source";

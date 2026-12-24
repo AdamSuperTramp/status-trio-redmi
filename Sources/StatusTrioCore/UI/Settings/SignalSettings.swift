@@ -36,8 +36,24 @@ struct SignalSettings: View {
     @AppStorage("signal.hide") private var hide = true
     @AppStorage("signal.highlight") private var highlight = true
     @ObservedObject private var monitor = SignalMonitor.shared
+    @ObservedObject private var launcherMonitor = TVLauncherMonitor.shared
     @AppStorage("signal.showScreen") private var showScreen = true
     @State private var editing: SignalItem?
+
+    private var launcherStatus: LocalizationKey {
+        if launcherMonitor.busy { return .quickActionsTileApplying }
+        if launcherMonitor.failed { return .signalFailed }
+        switch launcherMonitor.mode {
+        case .clean: return .signalLauncherClean
+        case .stock: return .signalLauncherStock
+        case .unknown: return .signalLauncherUnknown
+        case .offline: return .signalOffline
+        }
+    }
+
+    private var launcherActionTitle: LocalizationKey {
+        launcherMonitor.mode == .stock ? .signalLauncherToClean : .signalLauncherToStock
+    }
 
     private var screenStatus: LocalizationKey {
         if monitor.busy { return .quickActionsTileApplying }
@@ -77,8 +93,20 @@ struct SignalSettings: View {
                 SettingsToggleRow(symbol: PopupSection.signalSources.systemImage,
                     title: l.string(.signalShowScreen), isOn: $showScreen)
             }
-            .onAppear { monitor.presentSettings(true) }
+            .onAppear {
+                monitor.presentSettings(true)
+                launcherMonitor.refresh()
+            }
             .onDisappear { monitor.presentSettings(false) }
+            SettingsGroup(l.string(.signalLauncher)) {
+                SettingsRow("tv", tint: .orange,
+                            title: l.string(launcherStatus), subtitle: l.string(.signalLauncherHint)) {
+                    Button(l.string(launcherActionTitle)) { launcherMonitor.toggle() }
+                        .disabled(launcherMonitor.busy || (launcherMonitor.mode != .clean && launcherMonitor.mode != .stock))
+                    Button { launcherMonitor.refresh() } label: { Image(systemName: "arrow.clockwise") }
+                        .help(l.string(.signalLauncherRefresh)).disabled(launcherMonitor.busy)
+                }
+            }
             SettingsGroup(l.string(.signalList), titleHint: l.string(.settingsReorderHint)) {
                 SettingsCustomRow {
                     List {

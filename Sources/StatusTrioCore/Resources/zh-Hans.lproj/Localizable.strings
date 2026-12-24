@@ -1859,6 +1859,14 @@
 "signal.screenUnknown" = "屏幕状态未知";
 "signal.refresh" = "刷新信号源";
 "signal.offline" = "未连接显示器";
+"signal.launcher" = "电视桌面";
+"signal.launcherClean" = "简洁桌面";
+"signal.launcherStock" = "小米桌面";
+"signal.launcherToClean" = "切到简洁桌面";
+"signal.launcherToStock" = "切到小米桌面";
+"signal.launcherHint" = "切换会停用另一方，避免按 Home 键弹出选择器。";
+"signal.launcherUnknown" = "桌面状态未知";
+"signal.launcherRefresh" = "刷新桌面状态";
 "signal.unknown" = "无法确认当前信号源";
 "signal.failed" = "切换未确认，请刷新查看";
 "signal.active" = "当前信号源";

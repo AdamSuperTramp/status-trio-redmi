@@ -4,10 +4,47 @@ import Testing
 
 @MainActor
 struct SignalSourceTests {
+    @Test func sleepRejectsLateSnapshotAndWakeReadsOnce() async {
+        var pending: CheckedContinuation<SignalReading, Never>?
+        var reads = 0
+        let monitor = SignalMonitor(read: {
+            reads += 1
+            if reads == 1 { return await withCheckedContinuation { pending = $0 } }
+            return .connected(.hdmi1)
+        })
+        monitor.present(true)
+        monitor.present(false)
+        monitor.present(true)
+        while pending == nil { await Task.yield() }
+        monitor.invalidateConnection(sleeping: true)
+        #expect(!monitor.canSwitch)
+        monitor.resumeIfNeeded()
+        monitor.resumeIfNeeded()
+        while monitor.readingNow { await Task.yield() }
+        pending?.resume(returning: .connected(.usb))
+        await Task.yield()
+        #expect(reads == 2)
+        #expect(monitor.reading.current == .hdmi1)
+    }
+
+    @Test func detachedBeforeDispatchDropsWrite() async {
+        var writes = 0
+        let monitor = SignalMonitor(read: { .connected(.usb) }, write: { _ in writes += 1; return true })
+        monitor.present(true)
+        while monitor.readingNow { await Task.yield() }
+        monitor.select(.hdmi1)
+        monitor.invalidateConnection(sleeping: true)
+        while monitor.switching != nil { await Task.yield() }
+        #expect(writes == 0)
+        #expect(monitor.reading == .offline)
+    }
+
     @Test func foregroundTakesPriorityOverLastInput() {
         let player = "topResumedActivity=ActivityRecord{a u0 com.xiaomi.mitv.tvplayer/.ExternalSourceActivity t3}"
         let home = "topResumedActivity=ActivityRecord{b u0 com.thunderstone.idun.dev/com.gathin.tvhome.MainActivity t2}"
+        let stockHome = "topResumedActivity=ActivityRecord{c u0 com.mitv.tvhome/.MainActivityUserMode t4}"
         #expect(SignalSource.parse(home + "\n23") == .home)
+        #expect(SignalSource.parse(stockHome + "\n23") == .home)
         #expect(SignalSource.parse(player + "\n30") == .usb)
         #expect(SignalSource.parse(player + "\n23") == .hdmi1)
         #expect(SignalSource.parse(player + "\n24") == .hdmi2)
@@ -158,5 +195,30 @@ struct SignalSourceTests {
         monitor.refresh()
         while monitor.busy { await Task.yield() }
         #expect(writes == 1)
+    }
+
+    @Test func tvLauncherParseAndToggle() async {
+        #expect(TVLauncherMode.parse("launcher=clean\n") == .clean)
+        #expect(TVLauncherMode.parse("launcher=stock") == .stock)
+        #expect(TVLauncherMode.parse("launcher=unknown") == .unknown)
+        #expect(TVLauncherMode.parse("error") == .offline)
+
+        var calls: [String] = []
+        let monitor = TVLauncherMonitor { cmd in
+            calls.append(cmd)
+            if cmd == "launcher-get" { return "launcher=clean" }
+            if cmd == "launcher-stock" { return "launcher=stock" }
+            return "launcher=clean"
+        }
+        monitor.refresh()
+        while monitor.busy { await Task.yield() }
+        #expect(monitor.mode == .clean)
+        monitor.toggle()
+        while monitor.busy { await Task.yield() }
+        #expect(monitor.mode == .stock && !monitor.failed)
+        monitor.toggle()
+        while monitor.busy { await Task.yield() }
+        #expect(monitor.mode == .clean && !monitor.failed)
+        #expect(calls == ["launcher-get", "launcher-stock", "launcher-clean"])
     }
 }
