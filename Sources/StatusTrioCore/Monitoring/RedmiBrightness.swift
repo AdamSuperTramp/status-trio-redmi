@@ -5,6 +5,7 @@ final class RedmiBrightness {
     static let changed = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.brightnessChanged")
     private let publish: (Double?) -> Void
     private var pending: Int?
+    private var pendingSilentOSD = false
     private var refreshAfterKey = false
     private var active: Task<Void, Never>?
     private var observer: NSObjectProtocol?
@@ -39,6 +40,7 @@ final class RedmiBrightness {
         active?.cancel()
         active = nil
         pending = nil
+        pendingSilentOSD = false
         refreshAfterKey = false
     }
 
@@ -46,13 +48,19 @@ final class RedmiBrightness {
         if confirmation == nil, ContinuousClock.now >= nextRead { drain(preview: true) }
     }
 
-    func setBrightness(_ value: Double) {
+    func setBrightness(_ value: Double, silentOSD: Bool = false) {
         guard value.isFinite, observer != nil else { return }
         let level = max(1, Int((min(1, max(0, value)) * 100).rounded()))
         confirmation?.cancel()
         confirmation = nil
         refreshAfterKey = false
-        pending = level == writing ? nil : level
+        if level == writing {
+            pending = nil
+            pendingSilentOSD = false
+        } else {
+            pending = level
+            pendingSilentOSD = silentOSD
+        }
         drain()
     }
 
@@ -77,8 +85,10 @@ final class RedmiBrightness {
     private func drain(preview: Bool = false) {
         guard observer != nil, active == nil else { return }
         let target = pending
+        let silentOSD = pendingSilentOSD
         writing = target
         pending = nil
+        pendingSilentOSD = false
         refreshAfterKey = false
         active = Task { [weak self] in
             // Keep the one-second MediaTek read off the initial interaction path.
@@ -96,7 +106,7 @@ final class RedmiBrightness {
                 return
             }
             guard !Task.isCancelled else { return }
-            let result = await Self.perform(target, fast: target != nil)
+            let result = await Self.perform(target, fast: target != nil, silentOSD: silentOSD)
             guard let self, !Task.isCancelled else { return }
             self.active = nil
             self.writing = nil
@@ -112,11 +122,11 @@ final class RedmiBrightness {
         }
     }
 
-    nonisolated static func perform(_ target: Int?, fast: Bool = false) async -> Double? {
+    nonisolated static func perform(_ target: Int?, fast: Bool = false, silentOSD: Bool = false) async -> Double? {
         let helper = NSHomeDirectory() + "/Projects/mac-control/devices/redmi-g-pro-32u/usb_brightness.py"
         guard !Task.isCancelled, case .exited(let output) = await BoundedProcessInvocation.run(
             executableURL: URL(fileURLWithPath: "/opt/homebrew/bin/python3"),
-            arguments: [helper] + RedmiVolumeReader.transportArguments + (fast ? ["--write"] : []) + (target.map { [String($0)] } ?? []),
+            arguments: [helper] + RedmiVolumeReader.transportArguments + (silentOSD ? ["--silent-osd"] : []) + (fast ? ["--write"] : []) + (target.map { [String($0)] } ?? []),
             timeout: .seconds(6), outputLimit: 4096
         ), let level = Int(String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)),
            (0...100).contains(level) else { return nil }

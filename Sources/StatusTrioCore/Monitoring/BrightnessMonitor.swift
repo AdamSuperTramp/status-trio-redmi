@@ -357,10 +357,10 @@ final class BrightnessMonitor: BrightnessMonitoring {
 
     // MARK: - Writes
 
-    func setBrightness(_ scalar: Double, forDisplayID displayID: String) {
+    func setBrightness(_ scalar: Double, forDisplayID displayID: String, silentOSD: Bool = false) {
         guard started, detailsVisible, !displayAsleep, let entry = entries[displayID], entry.state.canAdjust else { return }
         switch entry.backend {
-        case .redmi(let coordinator): coordinator.setBrightness(scalar)
+        case .redmi(let coordinator): coordinator.setBrightness(scalar, silentOSD: silentOSD)
         case .ddc(let coordinator):
             coordinator.setBrightness(scalar)
         case .displayServices(let coordinator):

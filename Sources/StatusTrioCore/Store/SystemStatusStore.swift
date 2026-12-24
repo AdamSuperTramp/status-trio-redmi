@@ -2314,7 +2314,7 @@ final class SystemStatusStore: ObservableObject {
             guard settings.hasAppearanceBrightnessPreset(for: displayID) else { continue }
             let target = settings.appearanceBrightnessPreset(for: displayID).value(isDark: isDark)
             suppressAppearancePresetSaveUntil[displayID] = suppressUntil
-            applyBrightnessScalar(Double(target) / 100, forDisplayID: displayID, savePreset: false)
+            applyBrightnessScalar(Double(target) / 100, forDisplayID: displayID, savePreset: false, silentOSD: true)
         }
     }
 
@@ -2385,7 +2385,7 @@ final class SystemStatusStore: ObservableObject {
         applyBrightnessScalar(scalar, forDisplayID: displayID, savePreset: true)
     }
 
-    private func applyBrightnessScalar(_ scalar: Double, forDisplayID displayID: String, savePreset: Bool) {
+    private func applyBrightnessScalar(_ scalar: Double, forDisplayID displayID: String, savePreset: Bool, silentOSD: Bool = false) {
         guard !hasStopped, scalar.isFinite, !displayID.isEmpty else { return }
         var clamped = min(1, max(0, scalar))
         if displayID == RedmiVolumeReader.uid {
@@ -2423,7 +2423,7 @@ final class SystemStatusStore: ObservableObject {
            let previousTarget, abs(previousTarget - clamped) <= 1e-6 {
             return
         }
-        brightnessMonitor.setBrightness(clamped, forDisplayID: displayID)
+        brightnessMonitor.setBrightness(clamped, forDisplayID: displayID, silentOSD: silentOSD)
     }
 
     func beginBrightnessAdjustment(displayID: String) {

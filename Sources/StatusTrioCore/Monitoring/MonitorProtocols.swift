@@ -82,6 +82,7 @@ protocol BrightnessMonitoring: AnyObject {
     /// BetterDisplay's combined-brightness scale (issue #344).
     func setUseBetterDisplayCombinedBrightness(_ enabled: Bool)
     func setBrightness(_ scalar: Double, forDisplayID displayID: String)
+    func setBrightness(_ scalar: Double, forDisplayID displayID: String, silentOSD: Bool)
     func finishBrightnessAdjustment(displayID: String)
 }
 
@@ -97,6 +98,9 @@ extension BrightnessMonitoring {
     ) {}
     func setUseBetterDisplayCombinedBrightness(_ enabled: Bool) {}
     func setBrightness(_ scalar: Double, forDisplayID displayID: String) {}
+    func setBrightness(_ scalar: Double, forDisplayID displayID: String, silentOSD: Bool) {
+        setBrightness(scalar, forDisplayID: displayID)
+    }
     func finishBrightnessAdjustment(displayID: String) {}
 }
 
