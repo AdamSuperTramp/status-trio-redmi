@@ -1201,10 +1201,8 @@
 "settings.tab.brightness" = "亮度";
 "settings.brightness.group.title" = "已连接的显示器";
 "settings.brightness.appearance.group" = "深色模式联动亮度";
-"settings.brightness.appearance.toggle" = "切换深色模式时自动调节亮度";
-"settings.brightness.appearance.light" = "浅色模式";
-"settings.brightness.appearance.dark" = "深色模式";
-"settings.brightness.appearance.hint" = "在对应模式下手动调整亮度时，会自动更新该模式的保存值。两台屏幕与本机分别保存。";
+"settings.brightness.appearance.toggle" = "按深色 / 浅色模式分别记忆亮度";
+"settings.brightness.appearance.hint" = "切换模式时自动恢复对应亮度，在任一模式下调整都会自动记住。两台屏幕与本机分别保存。";
 "settings.brightness.group.betterDisplay" = "BetterDisplay";
 "settings.brightness.empty" = "没有已连接的显示器。";
 "settings.brightness.builtIn" = "内建";

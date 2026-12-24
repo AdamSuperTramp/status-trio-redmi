@@ -766,8 +766,6 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsBrightnessBetterDisplayManualHint = "settings.brightness.betterDisplay.manualHint"
     case settingsBrightnessAppearanceGroup = "settings.brightness.appearance.group"
     case settingsBrightnessAppearanceToggle = "settings.brightness.appearance.toggle"
-    case settingsBrightnessAppearanceLight = "settings.brightness.appearance.light"
-    case settingsBrightnessAppearanceDark = "settings.brightness.appearance.dark"
     case settingsBrightnessAppearanceHint = "settings.brightness.appearance.hint"
     case settingsPopupVolumeScrollGroup = "settings.popup.volumeScroll.group"
     case settingsAudioVolumeScrollGroup = "settings.audio.volumeScroll.group"
