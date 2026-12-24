@@ -49,8 +49,10 @@ final class PersonalActions: NSObject, ObservableObject {
         }
     }
 
+    static let localSendBundleID = "org.localsend.localsendApp"
     private let keyboardCleaning = KeyboardCleaning()
     private let screen = CleaningScreen()
+    private var localSendPendingTask: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -58,6 +60,59 @@ final class PersonalActions: NSObject, ObservableObject {
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(stopAll),
             name: NSApplication.willTerminateNotification, object: nil)
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        wsCenter.addObserver(self, selector: #selector(workspaceAppLaunched(_:)),
+            name: NSWorkspace.didLaunchApplicationNotification, object: nil)
+        wsCenter.addObserver(self, selector: #selector(workspaceAppTerminated(_:)),
+            name: NSWorkspace.didTerminateApplicationNotification, object: nil)
+    }
+
+    @objc private func workspaceAppLaunched(_ notification: Notification) {
+        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+              app.bundleIdentifier == Self.localSendBundleID else { return }
+        finishLocalSendPending()
+        unavailable.remove(.localSend)
+        active.insert(.localSend)
+    }
+
+    @objc private func workspaceAppTerminated(_ notification: Notification) {
+        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+              app.bundleIdentifier == Self.localSendBundleID else { return }
+        finishLocalSendPending()
+        let stillRunning = NSRunningApplication.runningApplications(withBundleIdentifier: Self.localSendBundleID)
+            .contains { $0 != app && !$0.isTerminated }
+        if stillRunning {
+            active.insert(.localSend)
+        } else {
+            active.remove(.localSend)
+        }
+    }
+
+    private func finishLocalSendPending() {
+        localSendPendingTask?.cancel()
+        localSendPendingTask = nil
+        pending.remove(.localSend)
+    }
+
+    private func scheduleLocalSendPendingReset() {
+        localSendPendingTask?.cancel()
+        localSendPendingTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, let self else { return }
+            self.localSendPendingTask = nil
+            self.pending.remove(.localSend)
+            self.updateStates([.localSend])
+        }
+    }
+
+    private static func readLocalSendState() -> Bool? {
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: localSendBundleID)
+            .contains { !$0.isTerminated }
+        if running { return true }
+        guard NSWorkspace.shared.urlForApplication(withBundleIdentifier: localSendBundleID) != nil else {
+            return nil
+        }
+        return false
     }
 
     @objc private func screenChanged() {
@@ -95,6 +150,7 @@ final class PersonalActions: NSObject, ObservableObject {
             switch action {
             case .demoMode: value = presentation.isActive
             case .showHiddenFiles, .keyboardLight: value = NativeSwitches.read(action)
+            case .localSend: value = Self.readLocalSendState()
             default: continue
             }
             if let value {
@@ -149,6 +205,44 @@ final class PersonalActions: NSObject, ObservableObject {
                 if factor != 1 { message = .personalAccessRequired; return }
             }
             changePresentation(restoreOnly: false)
+            return
+        }
+        if action == .localSend {
+            guard !pending.contains(action) else { return }
+            let running = NSRunningApplication.runningApplications(withBundleIdentifier: Self.localSendBundleID)
+                .filter { !$0.isTerminated }
+            if !running.isEmpty {
+                pending.insert(action)
+                let accepted = running.allSatisfy { $0.terminate() }
+                if !accepted {
+                    pending.remove(action)
+                    message = .personalSwitchFailed
+                    updateStates([action])
+                    return
+                }
+                scheduleLocalSendPendingReset()
+                return
+            }
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.localSendBundleID) else {
+                unavailable.insert(action)
+                active.remove(action)
+                message = .personalUnavailable
+                return
+            }
+            pending.insert(action)
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = true
+            NSWorkspace.shared.openApplication(at: url, configuration: config) { [weak self] _, error in
+                Task { @MainActor in
+                    guard let self else { return }
+                    if error != nil {
+                        self.finishLocalSendPending()
+                        self.message = .personalSwitchFailed
+                    }
+                    self.updateStates([action])
+                }
+            }
+            scheduleLocalSendPendingReset()
             return
         }
         if action != .cleanScreen {

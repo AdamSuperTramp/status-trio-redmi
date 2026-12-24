@@ -228,7 +228,7 @@ final class QuickActionsConfigurationTests: XCTestCase {
     }
 
     func testPresentationSwitchesAreOptionalAndHaveNoMenu() {
-        for action in [QuickActionID.showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard] {
+        for action in [QuickActionID.showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard, .localSend] {
             XCTAssertTrue(QuickActionID.optionalOrder.contains(action))
             XCTAssertFalse(QuickActionID.defaultEnabledOrder.contains(action))
             XCTAssertEqual(action.interaction, .instantToggle)
@@ -372,7 +372,7 @@ final class QuickActionsConfigurationTests: XCTestCase {
             [
                 .keepSystemAwake, .lidSleepOff, .keepScreenAwake, .lowPowerMode,
                 .highPowerMode, .appearanceMode, .nightShift, .lockScreen, .screenSaver,
-                .cleanScreen, .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard
+                .cleanScreen, .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard, .localSend
             ]
         )
         XCTAssertEqual(

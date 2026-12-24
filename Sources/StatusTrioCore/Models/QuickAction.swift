@@ -23,6 +23,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
     case demoMode
     case keyboardLight
     case cleanKeyboard
+    case localSend
 
     var id: Self { self }
 
@@ -45,7 +46,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
     /// the user asks for them.
     static let optionalOrder: [QuickActionID] = [
         .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen,
-        .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard
+        .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard, .localSend
     ]
 
     /// Every registered action in list order: defaults first, then optionals.
@@ -68,6 +69,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .demoMode: .personalDemoMode
         case .keyboardLight: .personalKeyboardLight
         case .cleanKeyboard: .personalCleanKeyboard
+        case .localSend: .personalLocalSend
         }
     }
 
@@ -88,6 +90,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .demoMode: .personalDemoMode
         case .keyboardLight: .personalKeyboardLight
         case .cleanKeyboard: .personalCleanKeyboard
+        case .localSend: .personalLocalSend
         }
     }
 
@@ -107,6 +110,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .demoMode: .personalDemoModeHelp
         case .keyboardLight: .personalKeyboardLightHelp
         case .cleanKeyboard: .personalCleanKeyboardHelp
+        case .localSend: .personalLocalSendHelp
         }
     }
 
@@ -127,6 +131,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .demoMode: "rectangle.on.rectangle"
         case .keyboardLight: "light.max"
         case .cleanKeyboard: "keyboard"
+        case .localSend: "paperplane.fill"
         }
     }
 
@@ -134,7 +139,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .keepScreenAwake, .keepSystemAwake, .lidSleepOff: .keepAwake
         case .lowPowerMode, .highPowerMode: .powerMode
-        case .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen, .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard: .system
+        case .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen, .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard, .localSend: .system
         }
     }
 
@@ -145,7 +150,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .appearanceMode: .appearanceToggle
         case .nightShift: .instantToggle
         case .lockScreen, .screenSaver: .momentaryCommand
-        case .cleanScreen, .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard: .instantToggle
+        case .cleanScreen, .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard, .localSend: .instantToggle
         }
     }
 

@@ -166,7 +166,7 @@ struct QuickActionsCardView: View {
             sessionActions.lockScreen()
         case .screenSaver:
             sessionActions.startScreenSaver()
-        case .cleanScreen, .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard:
+        case .cleanScreen, .showHiddenFiles, .demoMode, .keyboardLight, .cleanKeyboard, .localSend:
             personal.toggle(action, localization: localization)
         }
     }
@@ -329,6 +329,7 @@ extension QuickActionID {
         case .demoMode: .indigo
         case .keyboardLight: .yellow
         case .cleanKeyboard: .teal
+        case .localSend: .teal
         }
     }
 }

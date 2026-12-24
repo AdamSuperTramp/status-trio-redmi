@@ -668,6 +668,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case personalKeyboardLockFailed = "quickActions.personal.keyboardLockFailed"
     case personalCleanKeyboard = "quickActions.personal.cleanKeyboard"
     case personalCleanKeyboardHelp = "quickActions.personal.cleanKeyboardHelp"
+    case personalLocalSend = "quickActions.personal.localSend"
+    case personalLocalSendHelp = "quickActions.personal.localSendHelp"
     case personalPointerFactor = "quickActions.personal.pointerFactor"
     case personalPointerFactorHelp = "quickActions.personal.pointerFactorHelp"
     case personalCleanScreen = "quickActions.personal.cleanScreen"

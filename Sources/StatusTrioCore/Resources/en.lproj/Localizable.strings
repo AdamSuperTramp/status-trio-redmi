@@ -1934,6 +1934,8 @@
 "quickActions.personal.keyboardLightHelp" = "Restore the previous keyboard brightness when switched on.";
 "quickActions.personal.cleanKeyboard" = "Clean Keyboard";
 "quickActions.personal.cleanKeyboardHelp" = "Block keystrokes for 60 seconds. Click again to exit early. Some system keys may still work.";
+"quickActions.personal.localSend" = "LocalSend";
+"quickActions.personal.localSendHelp" = "Launch LocalSend or quit it to stop receiving.";
 "quickActions.personal.keyboardFiltered" = "Typing is blocked. Caps Lock and volume keys may still work.";
 "quickActions.personal.keyboardLockFailed" = "Could not filter keystrokes. Check Accessibility access and try again.";
 "quickActions.personal.pointerFactor" = "Presentation Pointer";

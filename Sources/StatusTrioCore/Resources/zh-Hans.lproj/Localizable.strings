@@ -1935,6 +1935,8 @@
 "quickActions.personal.keyboardLightHelp" = "关闭后再开启时恢复上次的键盘亮度。";
 "quickActions.personal.cleanKeyboard" = "键盘清洁";
 "quickActions.personal.cleanKeyboardHelp" = "拦截按键 60 秒，再次点击可提前退出。部分系统按键仍可能生效。";
+"quickActions.personal.localSend" = "LocalSend";
+"quickActions.personal.localSendHelp" = "启动 LocalSend，或退出以停止接收。";
 "quickActions.personal.keyboardFiltered" = "已拦截普通按键，大小写锁定和音量键仍可能生效。";
 "quickActions.personal.keyboardLockFailed" = "无法拦截按键，请检查辅助功能权限后重试。";
 "quickActions.personal.pointerFactor" = "演示指针倍数";
