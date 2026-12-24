@@ -247,6 +247,11 @@ final class AnchoredStatusPanel: NSPanel {
             self.requestContentSize(NSSize(width: PanelLayout.width, height: height))
         }
         contentHost = hostingController
+        hostingController.hasSummaryMeasurement = { [weak self] in
+            guard let self else { return false }
+            return self.remembersSummaryHeight && self.layoutMetrics.contentHeight != nil
+                && self.detailPlacement == nil
+        }
         hostingController.onLayout = { [weak self, weak hostingController] size in
             guard let self, let hostingController else { return }
             // A replaced host can still finish a delayed layout pass. Only the
@@ -314,9 +319,17 @@ final class AnchoredStatusPanel: NSPanel {
 
         if let content = contentViewController as? StatusPanelContentViewController {
             // Touching `view` loads it; macOS 13 has no `loadViewIfNeeded`.
-            _ = content.view
-            content.view.layoutSubtreeIfNeeded()
-            applyInitialContentSize()
+            if content.isViewLoaded, let openingHeight, layoutMetrics.contentHeight != nil,
+               frame.width == PanelLayout.width, openingHeight > 0 {
+                // Retained summary: use its settled geometry for transparent
+                // placement. revealAfterSettling still lays out and corrects
+                // the current content before it becomes visible.
+                applyContentFrame(cappedContentSize(NSSize(width: frame.width, height: openingHeight)))
+            } else {
+                _ = content.view
+                content.view.layoutSubtreeIfNeeded()
+                applyInitialContentSize()
+            }
         }
         // Order the window in already sized but fully transparent. The first
         // layout pass after this can still correct the content size; doing it
@@ -449,6 +462,12 @@ final class AnchoredStatusPanel: NSPanel {
         pendingRevealStyle = .fade
         contentViewController?.view.layoutSubtreeIfNeeded()
         applyInitialContentSize()
+        // On a cold host use the first measured summary as the short-lived
+        // baseline too. No saved geometry or change to the animation.
+        if openingHeight == nil, remembersSummaryHeight, detailPlacement == nil,
+           layoutMetrics.contentHeight != nil, frame.height > 0 {
+            openingHeight = frame.height
+        }
         if openingHeight != nil {
             let generation = revealGeneration
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(150)) { [weak self] in
@@ -624,8 +643,15 @@ final class AnchoredStatusPanel: NSPanel {
         guard let content = contentViewController as? StatusPanelContentViewController else {
             return
         }
-        var size = content.intrinsicContentSize
-        size.height = layoutMetrics.contentHeight ?? size.height
+        // A measured summary already supplies both dimensions. Avoid a second
+        // hosting layout and fittingSize pass just to discard its height.
+        var size: NSSize
+        if remembersSummaryHeight, let height = layoutMetrics.contentHeight, height > 0 {
+            size = NSSize(width: PanelLayout.width, height: height)
+        } else {
+            size = content.intrinsicContentSize
+            size.height = layoutMetrics.contentHeight ?? size.height
+        }
         if let floor = detailHeightFloor { size.height = max(size.height, floor) }
         guard size.width > 0, size.height > 0 else { return }
         applyContentFrame(cappedContentSize(size))
@@ -1094,6 +1120,7 @@ final class StatusPanelLayoutCoordinator {
 @MainActor
 final class StatusPanelHostingController<Content: View>: NSHostingController<Content> {
     var onLayout: ((NSSize) -> Void)?
+    var hasSummaryMeasurement: (() -> Bool)?
     private var lastReportedSize: NSSize = .zero
 
     /// Drops the remembered measurement so the next layout pass reports again,
@@ -1105,6 +1132,12 @@ final class StatusPanelHostingController<Content: View>: NSHostingController<Con
 
     override func viewDidLayout() {
         super.viewDidLayout()
+        // Geometry from the scroll area already drives the window. It reports
+        // natural height changes independently of this fallback measurement.
+        if hasSummaryMeasurement?() == true, view.bounds.width == PanelLayout.width {
+            lastReportedSize = .zero
+            return
+        }
         // Ask for the ideal size at the panel width with an unbounded height.
         // `view.fittingSize` can echo the hosting view's current (possibly
         // stale) bounds while a route transition is still settling; a stale

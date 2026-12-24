@@ -94,7 +94,7 @@ enum RedmiVolumeReader {
                 waiting[field, default: []].append(continuation)
                 if first {
                     Task {
-                        try? await Task.sleep(for: .milliseconds(25))
+                        try? await Task.sleep(for: .milliseconds(field == .signal ? 8 : 25))
                         await flush()
                     }
                 }
@@ -116,7 +116,7 @@ enum RedmiVolumeReader {
                 result = await pairedQuery(command, timeout: field == .signal ? .seconds(8) : .seconds(4))
                     .map { [field.rawValue: $0] } ?? [:]
             } else {
-                let text = await pairedQuery("snapshot:" + keys.joined(separator: ","), timeout: .seconds(4))
+                let text = await pairedQuery("snapshot:" + keys.joined(separator: ","), timeout: batch[.signal] == nil ? .seconds(4) : .seconds(8))
                 result = text.flatMap { try? JSONDecoder().decode([String: String].self, from: Data($0.utf8)) } ?? [:]
             }
             for (key, requests) in batch {

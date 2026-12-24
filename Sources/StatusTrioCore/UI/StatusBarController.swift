@@ -1630,7 +1630,7 @@ final class StatusBarController: NSObject {
         }
         // A fresh presentation is not the tail of a mouse-down dismissal.
         reopenSuppression.reset()
-        store.setPopoverVisible(true)
+        store.setPopoverVisible(true, deferSummaryRefresh: true)
         // A new group presentation: the attached detail may choose its starting
         // alpha again, once, when it is placed below.
         detailPanel.beginDetailPresentation()
@@ -1638,6 +1638,16 @@ final class StatusBarController: NSObject {
         // installing or laying out content so the first frame uses fresh data.
         panelViewModel.start()
         panelViewModel.prepareForPresentation()
+        // Start the paired read before the first SwiftUI layout. The later
+        // visibility callback joins this presentation without a second read.
+        if !instanceDetailOnly, panelViewModel.route == .summary,
+           panelViewModel.displayedSummarySections.contains(.signalSources) {
+            let defaults = UserDefaults.standard
+            if (defaults.object(forKey: "signal.showScreen") as? Bool ?? true)
+                || SignalItem.decode(defaults.data(forKey: "signal.items") ?? Data()).contains(where: { $0.enabled }) {
+                SignalMonitor.shared.present(true)
+            }
+        }
         installPopoverContentIfNeeded()
         // One bounded refresh per open covers a lost distributed notification
         // without any polling while the popover is closed.
@@ -2294,6 +2304,7 @@ final class StatusBarController: NSObject {
         // not. Sample both owners before closing deactivates the collectors.
         let hadOpenDetails = panelViewModel.isShowingDetailPage
             || store.hasOpenPopoverPanel
+        SignalMonitor.shared.present(false)
         store.setPopoverVisible(false)
         store.closePopoverDetails()
         // Listening to store publishers is not free and none of their values can

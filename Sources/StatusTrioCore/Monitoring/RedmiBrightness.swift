@@ -4,6 +4,16 @@ import Foundation
 final class RedmiBrightness {
     static let changed = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.brightnessChanged")
     private let publish: (Double?) -> Void
+    // Owned by the monitor across short-lived coordinators. The displayed
+    // value stays in cachedStates; this never confirms or authorizes a write.
+    final class PreviewWindow {
+        var expiry: ContinuousClock.Instant?
+        func isFresh(at instant: ContinuousClock.Instant = .now) -> Bool {
+            guard let expiry else { return false }
+            return instant < expiry
+        }
+    }
+    private let previewWindow: PreviewWindow
     private var pending: Int?
     private var pendingSilentOSD = false
     private var refreshAfterKey = false
@@ -13,7 +23,10 @@ final class RedmiBrightness {
     private var writing: Int?
     private var nextRead = ContinuousClock.now
 
-    init(publish: @escaping (Double?) -> Void) { self.publish = publish }
+    init(previewWindow: PreviewWindow = PreviewWindow(), publish: @escaping (Double?) -> Void) {
+        self.previewWindow = previewWindow
+        self.publish = publish
+    }
 
     func start() {
         guard observer == nil else { return }
@@ -22,13 +35,18 @@ final class RedmiBrightness {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, self.observer != nil else { return }
+                self.previewWindow.expiry = nil
                 self.pending = nil
                 self.refreshAfterKey = true
                 if self.active == nil { self.confirmAfterPause() }
             }
         }
         nextRead = .now
-        refresh()
+        if RedmiVolumeReader.lanUID != nil, previewWindow.isFresh() {
+            confirmAfterPause(delay: .milliseconds(1250))
+        } else {
+            refresh()
+        }
     }
 
     func stop() {
@@ -50,6 +68,7 @@ final class RedmiBrightness {
 
     func setBrightness(_ value: Double, silentOSD: Bool = false) {
         guard value.isFinite, observer != nil else { return }
+        previewWindow.expiry = nil
         let level = max(1, Int((min(1, max(0, value)) * 100).rounded()))
         confirmation?.cancel()
         confirmation = nil
@@ -101,6 +120,7 @@ final class RedmiBrightness {
                 else if self.refreshAfterKey { self.confirmAfterPause() }
                 else {
                     self.confirmAfterPause(delay: .milliseconds(1250))
+                    self.previewWindow.expiry = ContinuousClock.now.advanced(by: .seconds(5))
                     self.publish(value)
                 }
                 return
@@ -117,6 +137,7 @@ final class RedmiBrightness {
             } else if self.refreshAfterKey || (target != nil && result != nil) {
                 self.confirmAfterPause()
             } else {
+                self.previewWindow.expiry = result == nil ? nil : ContinuousClock.now.advanced(by: .seconds(5))
                 self.publish(result)
             }
         }

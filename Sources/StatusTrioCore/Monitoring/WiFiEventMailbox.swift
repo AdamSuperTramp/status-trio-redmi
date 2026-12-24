@@ -15,6 +15,7 @@ struct WiFiEventBatch: Equatable, Sendable {
     var connectionInterrupted = false
     var connectionInvalidated = false
     var associationChanged = false
+    var modeChanged = false
     var needsRefresh = false
     var latestRSSI: Int?
 }
@@ -132,6 +133,7 @@ private extension WiFiEventBatch {
             latestRSSI = rssi
             needsRefresh = true
         case .modeChanged:
+            modeChanged = true
             needsRefresh = true
         }
     }

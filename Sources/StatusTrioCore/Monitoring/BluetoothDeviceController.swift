@@ -1,4 +1,5 @@
 import AppKit
+import os
 @preconcurrency import CoreBluetooth
 import Foundation
 
@@ -506,6 +507,9 @@ final class BluetoothDeviceController: ObservableObject {
     /// accepted the registration rather than that it was merely attempted.
     private var isMonitoringConnectionEventNotifications = false
     private var connectionEventRegistrationAttempted = false
+    private var registrationConnections: Set<String>?
+    private var lastPanelConnections: Set<String>?
+    private var registrationGeneration: UInt64 = 0
     /// The accessory battery debounce latch and gate, shaped exactly like the
     /// connect-event pair above: one read per burst, and a late completion from a
     /// superseded debounce cannot start a read the next registration did not ask
@@ -536,6 +540,22 @@ final class BluetoothDeviceController: ObservableObject {
     /// discarded, so it can neither publish devices nor release the latch of the
     /// read that replaced it.
     private var readToken: UInt64 = 0
+    private var lastDeviceReport: ContinuousClock.Instant?
+    private static let readLog = Logger(subsystem: "com.lingsmbp.StatusTrio", category: "BluetoothDemand")
+
+    // Only a passive reopen can reuse the parsed list. Explicit refreshes,
+    // device events and permission transitions still drive the normal reader.
+    func refreshForPopover() {
+        Self.readLog.debug("open report=\(self.lastDeviceReport != nil) ready=\(self.hasLoadedDevices) current=\(self.deviceSnapshotGeneration == self.connectionGeneration) pending=\(self.isDeviceReadInFlight)")
+        if hasVisibleSurface, hasLoadedDevices, availability == .available,
+           deviceSnapshotGeneration == connectionGeneration,
+           registrationConnections == lastPanelConnections,
+           let lastDeviceReport, lastDeviceReport.duration(to: .now) < .seconds(5) {
+            refreshBatteryLevels()
+            return
+        }
+        refresh()
+    }
     /// Declares a read stuck once it has been outstanding for too long, so a
     /// hung `/usr/sbin/system_profiler` — a subprocess, so it can hang — cannot
     /// freeze the device row for the rest of the session. The worker moves the
@@ -863,7 +883,10 @@ final class BluetoothDeviceController: ObservableObject {
                 Task { @MainActor in self?.refreshAfterSystemEvent() }
             },
             didWake: { [weak self] in
-                Task { @MainActor in self?.refreshAfterSystemEvent() }
+                Task { @MainActor in
+                    self?.lastDeviceReport = nil
+                    self?.refreshAfterSystemEvent()
+                }
             }
         )
         stateMonitor.start()
@@ -949,6 +972,8 @@ final class BluetoothDeviceController: ObservableObject {
             isRefreshPending = true
             return
         }
+        Self.readLog.debug("read panel=\(self.hasVisibleSurface) forced=\(self.forcesNextBatteryRead) current=\(self.deviceSnapshotGeneration == self.connectionGeneration)")
+        lastDeviceReport = nil
         isDeviceReadInFlight = true
         readToken &+= 1
         let token = readToken
@@ -957,6 +982,7 @@ final class BluetoothDeviceController: ObservableObject {
         // the generation on, so this completion publishes devices but cannot
         // release battery reads.
         let snapshotGeneration = connectionGeneration
+        let requestedByPanel = hasVisibleSurface
         readWatchdog.arm { [weak self] in
             self?.abandonTimedOutRead(token: token)
         }
@@ -995,6 +1021,11 @@ final class BluetoothDeviceController: ObservableObject {
                         self.batteryLevels = connected
                     }
                     self.deviceSnapshotGeneration = snapshotGeneration
+                    // A background or Settings-only read does not replace the
+                    // first foreground refresh when the panel acquires demand.
+                    self.lastDeviceReport = requestedByPanel && self.hasVisibleSurface ? .now : nil
+                    self.lastPanelConnections = self.registrationConnections
+                    Self.readLog.debug("result retained=\(self.lastDeviceReport != nil) current=\(snapshotGeneration == self.connectionGeneration)")
                     let cached = Array(ordered.prefix(Self.cachedDeviceLimit))
                     if self.cachedDevices != cached {
                         self.cachedDevices = cached
@@ -1206,6 +1237,7 @@ final class BluetoothDeviceController: ObservableObject {
 
     func setSystemSleeping(_ sleeping: Bool) {
         guard nearbyBLESystemSleeping != sleeping else { return }
+        if sleeping { lastDeviceReport = nil }
         nearbyBLESystemSleeping = sleeping
         if sleeping {
             nearbyBatteryScanner?.stop()
@@ -1222,6 +1254,10 @@ final class BluetoothDeviceController: ObservableObject {
     /// repairs a missed screensDidWake.
     func setDisplaySleeping(_ sleeping: Bool) {
         guard nearbyBLEDisplaySleeping != sleeping else { return }
+        if sleeping {
+            lastDeviceReport = nil
+            lastPanelConnections = nil
+        }
         nearbyBLEDisplaySleeping = sleeping
         if sleeping {
             nearbyBatteryScanner?.stop()
@@ -1367,7 +1403,9 @@ final class BluetoothDeviceController: ObservableObject {
             authorization: authorization,
             managerState: managerState
         )
-        availability = mappedAvailability
+        let repeatedReady = availability == .available && mappedAvailability == .available
+            && authorizationStatus == authorization && hasVisibleSurface
+        if availability != mappedAvailability { availability = mappedAvailability }
         if authorizationStatus != authorization {
             authorizationStatus = authorization
         }
@@ -1382,7 +1420,19 @@ final class BluetoothDeviceController: ObservableObject {
             schedulePeriodicRefresh()
             updateConnectionEventMonitoring()
             updateAccessoryBatteryEvents()
-            refresh()
+            // App activation can synchronously repeat poweredOn after the
+            // panel has already started or reused the same device report.
+            if repeatedReady && isDeviceReadInFlight {
+                updateNearbyBatteryScanner()
+                return
+            }
+            // A retained panel can be reactivated before CoreBluetooth has
+            // resolved its initial state. Decide at delivery, not at start().
+            if hasVisibleSurface {
+                refreshForPopover()
+            } else {
+                refresh()
+            }
             updateNearbyBatteryScanner()
         case .initializing:
             // The radio is still resolving after an activation. A read is
@@ -1394,6 +1444,7 @@ final class BluetoothDeviceController: ObservableObject {
              .authorizationNotDetermined, .authorizationDenied, .authorizationRestricted:
             invalidateDeviceRead()
             devices = []
+            lastDeviceReport = nil
             hasLoadedDevices = false
             clearDeviceActions()
             clearBatteryLevels()
@@ -1663,8 +1714,13 @@ final class BluetoothDeviceController: ObservableObject {
     /// site that responds to a system change or an explicit refresh sets
     /// `forcesNextBatteryRead` first.
     private var isBatteryReadThrottled: Bool {
+        // A successful report can legitimately have no battery fields. Only
+        // suppress duplicate demand while the same foreground report is fresh.
+        let freshEmpty = hasVisibleSurface && hasCompletedBatteryRead
+            && batteryLevelsUpdatedAt.map { now().timeIntervalSince($0) < 5 } == true && !batteryLevelsReadFailed
+            && lastDeviceReport.map { $0.duration(to: .now) < .seconds(5) } == true
         guard !forcesNextBatteryRead,
-              !batteryLevels.isEmpty,
+              !batteryLevels.isEmpty || freshEmpty,
               let readAt = lastBatteryReadCompletedAt,
               now().timeIntervalSince(readAt) < batteryReadThrottle else { return false }
         // A summary surface that just appeared needs the second source's charging
@@ -2060,14 +2116,22 @@ final class BluetoothDeviceController: ObservableObject {
         connectionEventRegistrationAttempted = true
         // The handler arrives on IOBluetooth's own thread, so it hops to the
         // main actor before touching controller state.
+        registrationGeneration &+= 1
+        let registration = registrationGeneration
         isMonitoringConnectionEventNotifications = connectionEvents.start { [weak self] event in
-            Task { @MainActor in self?.receiveConnectionEvent(event) }
+            Task { @MainActor in
+                guard let self, self.registrationGeneration == registration else { return }
+                self.receiveConnectionEvent(event)
+            }
         }
+        registrationConnections = isMonitoringConnectionEventNotifications ? connectionEvents.initialConnections : nil
     }
 
     private func stopConnectionEvents() {
         guard connectionEventRegistrationAttempted else { return }
         connectionEventRegistrationAttempted = false
+        registrationGeneration &+= 1
+        registrationConnections = nil
         _ = connectionEventGate.advance()
         isConnectionEventReadScheduled = false
         // Unconditional: a refused registration (`start` returned `false`) can
@@ -2162,6 +2226,7 @@ final class BluetoothDeviceController: ObservableObject {
     /// report does, never because this call returned: the request only starts a
     /// wait that ends in the report changing or in a visible failure.
     func performDeviceAction(for device: BluetoothDevice) {
+        lastDeviceReport = nil
         guard isActive, availability == .available else { return }
         let address = BluetoothBatteryReader.normalizedAddress(device.id)
         switch deviceActionStates[address] {
@@ -2322,6 +2387,21 @@ final class BluetoothDeviceController: ObservableObject {
     /// notification would otherwise start its own profiler run.
     private func receiveConnectionEvent(_ event: BluetoothConnectionEvent?) {
         guard isActive, isMonitoringConnectionEventNotifications else { return }
+        // IOBluetooth may replay every existing connection at registration.
+        // Only suppress a positive edge corroborated by that snapshot. A
+        // disconnect removes the address before a subsequent real reconnect.
+        if let event {
+            let key = BluetoothBatteryReader.normalizedAddress(event.address)
+            if event.isConnected, registrationConnections?.contains(key) == true {
+                Self.readLog.debug("already connected at registration")
+                return
+            }
+            if event.isConnected { registrationConnections?.insert(key) }
+            else { registrationConnections?.remove(key) }
+        } else {
+            registrationConnections = nil
+        }
+        Self.readLog.debug("event addressed=\(event != nil) joined=\(event?.isConnected == true)")
         connectionGeneration &+= 1
         if let event {
             updateDeviceConnection(event)

@@ -261,7 +261,8 @@ struct StatusPopoverView: View {
         }
         .onChange(of: wantsSignals) { enabled in signals.present(enabled && signalPanelVisible) }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
-            signals.refresh()
+            if RedmiVolumeReader.lanUID == nil { signals.invalidateConnection() }
+            else { signals.refresh() }
         }
         .onReceive(DistributedNotificationCenter.default().publisher(
             for: Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.signalChanged"),
@@ -280,7 +281,19 @@ struct StatusPopoverView: View {
     @State private var signalPanelVisible = false
     @AppStorage("signal.items") private var signalData = Data()
     @AppStorage("signal.hide") private var hideDisconnected = true
-    private var signalItems: [SignalItem] { SignalItem.decode(signalData).filter(\.enabled) }
+    private final class SignalRows {
+        private var source: Data?
+        private var rows: [SignalItem] = []
+        func read(_ data: Data) -> [SignalItem] {
+            if source != data {
+                source = data
+                rows = SignalItem.decode(data).filter(\.enabled)
+            }
+            return rows
+        }
+    }
+    @State private var signalRows = SignalRows()
+    private var signalItems: [SignalItem] { signalRows.read(signalData) }
     private var wantsSignals: Bool {
         panel.displayedSummarySections.contains(.signalSources) && (!signalItems.isEmpty || showScreen)
     }

@@ -17,6 +17,8 @@ struct BluetoothConnectionEvent: Sendable {
 }
 
 protocol BluetoothConnectionEventMonitoring: AnyObject {
+    /// Paired connections adopted by this registration, before queued callbacks.
+    var initialConnections: Set<String>? { get }
     /// Registers for connect notifications and hands back whether the system
     /// accepted the registration. A `false` result leaves the safety-net poll
     /// as the only source of device state.
@@ -35,7 +37,13 @@ protocol BluetoothNotificationToken: AnyObject {
 
 extension IOBluetoothUserNotification: BluetoothNotificationToken {}
 
+extension BluetoothConnectionEventMonitoring {
+    var initialConnections: Set<String>? { nil }
+}
+
 final class IOBluetoothConnectionEventMonitor: NSObject, BluetoothConnectionEventMonitoring, @unchecked Sendable {
+    private var adopted: Set<String>?
+    var initialConnections: Set<String>? { lock.withLock { adopted } }
     private let lock = NSLock()
     private var handler: (@Sendable (BluetoothConnectionEvent?) -> Void)?
     private var connectNotification: (any BluetoothNotificationToken)?
@@ -60,7 +68,12 @@ final class IOBluetoothConnectionEventMonitor: NSObject, BluetoothConnectionEven
         // a whole poll interval after it was put away. Adopting the connections
         // that already exist turns that departure into a notification like any
         // other.
-        adoptConnectedDevices(currentlyConnectedDevices())
+        let connected = currentlyConnectedDevices()
+        let identities = connected?.compactMap { BluetoothDeviceIdentity.normalizedAddress(from: $0.identity) }
+        lock.withLock {
+            adopted = identities?.count == connected?.count ? identities.map { Set($0) } : nil
+        }
+        adoptConnectedDevices(connected ?? [])
         return accepted
     }
 
@@ -70,6 +83,7 @@ final class IOBluetoothConnectionEventMonitor: NSObject, BluetoothConnectionEven
             let connect = connectNotification
             let disconnects = Array(disconnectNotifications.values)
             connectNotification = nil
+            adopted = nil
             disconnectNotifications.removeAll()
             handler = nil
             return (connect, disconnects)
@@ -186,8 +200,8 @@ final class IOBluetoothConnectionEventMonitor: NSObject, BluetoothConnectionEven
     /// registration that observes its disconnect. A device with no address and
     /// no name cannot be keyed, so it is left out and behaves as before (poll
     /// only).
-    private func currentlyConnectedDevices() -> [ConnectedDevice] {
-        let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []
+    private func currentlyConnectedDevices() -> [ConnectedDevice]? {
+        guard let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] else { return nil }
         return paired.compactMap { device in
             guard device.isConnected() else { return nil }
             let identity = Self.deviceIdentity(addressString: device.addressString, name: device.name)

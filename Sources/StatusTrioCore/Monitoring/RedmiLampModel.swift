@@ -150,6 +150,7 @@ final class RedmiLampModel: ObservableObject {
     private var lastScroll = 0.0
     private let now: () -> ContinuousClock.Instant
     private var lastConfirmed: ContinuousClock.Instant?
+    private var reuseCheck: Task<Void, Never>?
     private let request: @Sendable (LampState?) async -> LampState?
 
     init(now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
@@ -161,10 +162,22 @@ final class RedmiLampModel: ObservableObject {
     func openPanel() {
         guard !visible else { return }
         visible = true
-        if let lastConfirmed, lastConfirmed.duration(to: now()) < .seconds(5) { return }
+        if let stamp = lastConfirmed {
+            let remaining = now().duration(to: stamp.advanced(by: .seconds(5)))
+            if remaining > .zero {
+                reuseCheck = Task { [weak self] in
+                    do { try await Task.sleep(for: remaining) } catch { return }
+                    guard let self, self.visible, self.lastConfirmed == stamp else { return }
+                    self.refresh()
+                }
+                return
+            }
+        }
         refresh()
     }
     func closePanel() {
+        reuseCheck?.cancel()
+        reuseCheck = nil
         visible = false
         if expanded { expanded = false }
         flush()
@@ -220,6 +233,8 @@ final class RedmiLampModel: ObservableObject {
 
     // One in-flight operation. A late reply must never replace a newer drag.
     private func send(_ target: LampState?) {
+        reuseCheck?.cancel()
+        reuseCheck = nil
         busy = true
         if target != nil { LampPreview.shared.beginWrite() }
         Task { [weak self, request] in

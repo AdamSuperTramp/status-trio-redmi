@@ -449,6 +449,12 @@ final class BluetoothDemandLifecycleTests: XCTestCase {
             "and the rows themselves stay on screen instead of being dropped and redrawn"
         )
         XCTAssertTrue(fixture.store.bluetoothDevices.hasLoadedDevices)
+        fixture.store.setPopoverVisible(true)
+        await waitUntil { fixture.store.bluetoothDevices.availability == .available }
+        fixture.stateMonitor.onStateChange?(.allowed, .poweredOn)
+        XCTAssertEqual(fixture.reader.readCount, 1)
+        fixture.store.bluetoothDevices.refresh()
+        XCTAssertEqual(fixture.reader.readCount, 2)
         fixture.store.stop()
     }
 

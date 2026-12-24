@@ -1028,6 +1028,10 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
             queue: registration.queue,
             block: registration.block
         )
+        // Core Audio already disposed the device and its listeners. Retrying
+        // against a recycled object ID could affect an unrelated device.
+        if status == kAudioHardwareBadObjectError,
+           registration.objectID != AudioObjectID(kAudioObjectSystemObject) { return }
         if status != noErr {
             volumeMonitorLogger.error(
                 "Failed to remove CoreAudio listener for selector \(registration.address.mSelector, privacy: .public), element \(registration.address.mElement, privacy: .public): OSStatus \(status, privacy: .public)"
@@ -1638,7 +1642,7 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
                 self.redmiTarget = nil
             }
             if self.redmiTarget == nil { self.redmiValue = value?.scalar }
-            self.redmiMuted = value?.muted
+            if !self.redmiMutePending { self.redmiMuted = value?.muted }
             self.redmiNextRead = ContinuousClock.now.advanced(by: .milliseconds(value == nil ? 2000 : 350))
             self.publishRedmi()
             self.redmiRequested = false

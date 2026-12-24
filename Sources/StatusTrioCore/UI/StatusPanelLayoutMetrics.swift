@@ -14,7 +14,9 @@ import Foundation
 @MainActor
 final class StatusPanelLayoutMetrics: ObservableObject {
     private let visibilityChanges = CurrentValueSubject<Bool, Never>(false)
-    var visibilityPublisher: AnyPublisher<Bool, Never> { visibilityChanges.eraseToAnyPublisher() }
+    // Keep one publisher identity across body evaluations. A new subscription
+    // would synchronously replay the current demand into every retained row.
+    private(set) lazy var visibilityPublisher = visibilityChanges.eraseToAnyPublisher()
 
     /// The retained hosting tree does not disappear when NSPanel closes.
     /// Deliver demand changes synchronously, independently of SwiftUI layout.

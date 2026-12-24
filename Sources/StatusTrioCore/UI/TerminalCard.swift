@@ -38,11 +38,12 @@ struct TerminalCard: View {
     @AppStorage("reefHeight") private var height = QuickActionTileHeight.standard
     @Environment(\.statusPanelVisibility) private var visibility
     @State private var presented = false
+    @State private var refreshTask: Task<Void, Never>?
 
     private func status(_ item: TerminalDevice) -> LocalizationKey {
         if !item.available { return .terminalOffline }
         if devices.writing[item.did] == item.id { return .quickActionsTileApplying }
-        if devices.reading.contains(item.did) { return .reefRead }
+        if devices.reading.contains(item.did) && !devices.canActivate(item) { return .reefRead }
         guard let on = devices.states[item.id] else {
             return devices.uncertain.contains(item.id) ? .reefUnconfirmed : .reefUnknown
         }
@@ -72,8 +73,16 @@ struct TerminalCard: View {
         .onReceive(visibility) { visible in
             guard presented != visible else { return }
             presented = visible
-            if visible { Task { await devices.refresh(reuseRecent: true) } }
+            refreshTask?.cancel()
+            refreshTask = nil
+            if visible {
+                refreshTask = Task { await devices.refreshPanel(whilePresented: { presented }) }
+            }
         }
-        .onDisappear { presented = false }
+        .onDisappear {
+            presented = false
+            refreshTask?.cancel()
+            refreshTask = nil
+        }
     }
 }

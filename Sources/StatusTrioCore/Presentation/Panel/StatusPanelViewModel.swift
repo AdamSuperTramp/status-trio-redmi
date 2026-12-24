@@ -439,7 +439,7 @@ final class StatusPanelViewModel: ObservableObject {
         subscribeToPopupPresentationSources()
         subscribeToEffectivePanelBackgroundStyle()
         subscribeToChargeToFullNow()
-        reconcileSourceSubscriptions()
+        // refreshAll reconciles demand after applying the current sections.
         refreshAll()
         updatePowerSamplingDemand()
         updateHardwareMetricsDemand()
@@ -452,6 +452,7 @@ final class StatusPanelViewModel: ObservableObject {
             store.powerSampling.$inputPower,
             store.powerSampling.$batteryPower
         )
+            .dropFirst() // refreshAll already mapped the current power sample.
             .sink { [weak self] systemPower, inputPower, batteryPower in
                 guard let self else { return }
                 if self.isVisible(.battery) {

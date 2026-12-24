@@ -6,6 +6,34 @@ import XCTest
 /// arrives once per device: several at a time must collapse into one read.
 @MainActor
 final class BluetoothConnectionEventTests: XCTestCase {
+    func testAdoptedJoinDoesNotInvalidateOpeningReportButReconnectDoes() async {
+        let rig = ConnectionBatteryRig()
+        let address = "11:22:33:44:55:66"
+        rig.events.initialConnections = ["112233445566"]
+        let panel = BluetoothDeviceController.popoverSurfaceToken
+        let controller = rig.controller
+        controller.holdVisibleSurface(panel)
+        controller.activate()
+        defer { controller.deactivate(); rig.sleeper.releaseAll() }
+        await waitUntil { rig.worker.readCount == 1 }
+        rig.events.emit(BluetoothConnectionEvent(address: address, isConnected: true))
+        await settle()
+        rig.worker.completeNext(name: "Connected")
+        await waitUntil { controller.hasLoadedDevices }
+        controller.deactivate()
+        controller.activate()
+        await settle()
+        XCTAssertEqual(rig.worker.readCount, 1)
+        rig.events.emit(BluetoothConnectionEvent(address: address, isConnected: false))
+        await waitUntil { controller.devices.first?.isConnected == false }
+        rig.events.emit(BluetoothConnectionEvent(address: address, isConnected: true))
+        await waitUntil { controller.devices.first?.isConnected == true }
+        controller.deactivate()
+        rig.events.initialConnections = []
+        controller.activate()
+        await waitUntil { rig.worker.readCount == 2 }
+    }
+
     func testConnectEventsCoalesceIntoOneDebouncedRefresh() async {
         let reader = CountingBluetoothDeviceReader()
         let events = FakeBluetoothConnectionEventMonitor(isAvailable: true)
@@ -443,6 +471,7 @@ private final class ConnectionEventStateMonitor: BluetoothStateMonitoring {
 }
 
 private final class FakeBluetoothConnectionEventMonitor: BluetoothConnectionEventMonitoring, @unchecked Sendable {
+    var initialConnections: Set<String>?
     private let lock = NSLock()
     private let isAvailable: Bool
     private var handler: (@Sendable (BluetoothConnectionEvent?) -> Void)?

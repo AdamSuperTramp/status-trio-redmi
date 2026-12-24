@@ -76,6 +76,7 @@ final class BrightnessMonitor: BrightnessMonitoring {
     private var entries: [String: Entry] = [:]
     /// Last known per-display state, kept across hide/show so the panel can draw
     /// the display list immediately instead of waiting for a fresh DDC read.
+    private let redmiPreview = RedmiBrightness.PreviewWindow()
     private var cachedStates: [String: DisplayBrightness] = [:]
     private var configurations: [String: ExternalBrightnessConfiguration] = [:]
     /// See SettingsStore.useBetterDisplayCombinedBrightness.
@@ -301,6 +302,7 @@ final class BrightnessMonitor: BrightnessMonitoring {
 
     func setDisplayAsleep(_ asleep: Bool) {
         guard displayAsleep != asleep else { return }
+        if asleep { redmiPreview.expiry = nil }
         displayAsleep = asleep
         for entry in entries.values {
             switch entry.backend {
@@ -549,7 +551,8 @@ final class BrightnessMonitor: BrightnessMonitoring {
 
         switch kind {
         case .redmi:
-            let coordinator = RedmiBrightness { [weak self] value in
+            if !initialState.canAdjust || initialState.scalar == nil { redmiPreview.expiry = nil }
+            let coordinator = RedmiBrightness(previewWindow: redmiPreview) { [weak self] value in
                 guard let self, var entry = self.entries[displayID], entry.backendKind == .redmi else { return }
                 entry.state = DisplayBrightness(id: displayID, name: descriptor.name, isBuiltin: false,
                     scalar: value, canAdjust: value != nil, backend: .automatic,

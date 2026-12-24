@@ -116,7 +116,7 @@ enum StripClient {
 
 @MainActor
 final class TerminalStore: ObservableObject {
-    static let shared = TerminalStore()
+    static let shared = TerminalStore(panelStatus: true)
     private let defaults: UserDefaults
     @Published private(set) var ignored: Set<String>
     func ignore(_ did: String, hidden: Bool) {
@@ -127,6 +127,7 @@ final class TerminalStore: ObservableObject {
     private let file: URL
     private let now: () -> ContinuousClock.Instant
     private var lastRead: [String: ContinuousClock.Instant] = [:]
+    private let panelStatus: Bool
     private let run: @Sendable ([String]) async -> Data?
     @Published private(set) var items: [TerminalDevice] = []
     @Published private(set) var inventory: [DiscoveredDevice]?
@@ -170,11 +171,13 @@ final class TerminalStore: ObservableObject {
     }
 
     init(directory: URL = TerminalStore.directory, defaults: UserDefaults = .standard,
+         panelStatus: Bool = false,
          now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
          run: @escaping @Sendable ([String]) async -> Data? = { await StripClient.run($0) }) {
         self.defaults = defaults
         ignored = Set(defaults.stringArray(forKey: "ignoredTerminalIDs") ?? [])
         self.now = now
+        self.panelStatus = panelStatus
         self.run = run
         file = directory.appendingPathComponent("terminal-devices.json")
         if FileManager.default.fileExists(atPath: file.path) {
@@ -336,11 +339,40 @@ final class TerminalStore: ObservableObject {
         if updated != states { states = updated }
     }
 
-    func refresh(reuseRecent: Bool = false, only did: String? = nil) async {
+    func expirePanelReads() {
+        lastRead.removeAll()
+        superseded.formUnion(refreshing)
+    }
+
+    // A quick reopen can show a snapshot immediately. Revalidate once if
+    // the panel stays open past the remaining reuse window. Never poll.
+    func refreshPanel(whilePresented: @escaping @MainActor () -> Bool) async {
+        let instant = now()
+        let reused = Set(visible.compactMap { device -> String? in
+            guard device.available, states[device.id] != nil, !busy(device.did),
+                  let stamp = lastRead[device.did], stamp.duration(to: instant) < .seconds(5)
+            else { return nil }
+            return device.did
+        })
+        let deadline = reused.compactMap { lastRead[$0] }.max()?.advanced(by: .seconds(5))
+        // Closing cancels the expiry timer, never a read already sent to mini.
+        await Task { await self.refresh(reuseRecent: true, whilePresented: whilePresented) }.value
+        guard let deadline, whilePresented(), !Task.isCancelled else { return }
+        do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+        guard whilePresented(), !Task.isCancelled else { return }
+        await Task {
+            await self.refresh(reuseRecent: true, restrictingTo: reused, whilePresented: whilePresented)
+        }.value
+    }
+
+    func refresh(reuseRecent: Bool = false, only did: String? = nil,
+                 restrictingTo idsToCheck: Set<String>? = nil,
+                 whilePresented: () -> Bool = { true }) async {
+        guard whilePresented() else { return }
         guard !discovering else { return }
         let instant = now()
         let ids = Set(visible.filter { device in
-            guard device.available, did == nil || device.did == did, !busy(device.did) else { return false }
+            guard device.available, idsToCheck?.contains(device.did) != false, did == nil || device.did == did, !busy(device.did) else { return false }
             guard reuseRecent, states[device.id] != nil, let read = lastRead[device.did] else { return true }
             return read.duration(to: instant) >= .seconds(5)
         }.map(\.did))
@@ -348,14 +380,28 @@ final class TerminalStore: ObservableObject {
         if reuseRecent { refreshing.formUnion(ids) }
         reading.formUnion(ids)
         defer { applyNamesWhenIdle() }
-        var queue = ids.makeIterator()
+        let requests = Dictionary(uniqueKeysWithValues: ids.map { id in
+            let model = visible.first { $0.did == id }?.model ?? StripClient.model
+            return (id, panelStatus ? ["panel-status", id, model] : ["status", id])
+        })
+        var queue = requests.makeIterator()
         let request = run
         await withTaskGroup(of: (String, Data?).self) { tasks in
             for _ in 0..<2 {
-                if let id = queue.next() { tasks.addTask { (id, await request(["status", id])) } }
+                if let (id, args) = queue.next() { tasks.addTask { (id, await request(args)) } }
             }
             for await (did, data) in tasks {
-                if let id = queue.next() { tasks.addTask { (id, await request(["status", id])) } }
+                // Finish in-flight checks, but release unsent reads when hidden.
+                // Explicit operations and their confirmations do not use this gate.
+                if !whilePresented() {
+                    while let (id, _) = queue.next() {
+                        refreshing.remove(id)
+                        superseded.remove(id)
+                        reading.remove(id)
+                    }
+                } else if let (id, args) = queue.next() {
+                    tasks.addTask { (id, await request(args)) }
+                }
                 refreshing.remove(did)
                 if superseded.remove(did) != nil {
                     reading.remove(did)

@@ -67,7 +67,7 @@ struct SignalCard: View {
         }
         .task(id: monitor.readingNow) {
             slowRead = false
-            guard monitor.readingNow else { return }
+            guard monitor.readingNow, !monitor.hasRecentReading else { return }
             do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
             if !Task.isCancelled && monitor.readingNow { slowRead = true }
         }

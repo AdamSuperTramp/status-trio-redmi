@@ -45,6 +45,48 @@ private actor WriteGate {
 }
 
 struct TerminalDevicesTests {
+    @MainActor @Test func closingStopsQueuedReadsAndAllowsReopening() async {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fake = FakeStrip()
+        let store = TerminalStore(directory: dir, run: { await fake.run($0) })
+        store.save((41...44).map { TerminalDevice(did: String($0), outlet: .s1, enabled: true) })
+        var checks = 0
+        await store.refresh(reuseRecent: true, whilePresented: {
+            checks += 1
+            return checks == 1
+        })
+        #expect(await fake.calls.count == 2)
+        #expect(!store.busy)
+        await store.refresh(reuseRecent: true)
+        #expect(await fake.calls.count == 4)
+        #expect(!store.busy)
+    }
+
+    @MainActor @Test func panelRequestsOnlySwitchesAndExpiresOnSleep() async {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fake = FakeStrip()
+        let store = TerminalStore(directory: dir, panelStatus: true, run: { args in
+            #expect(args == ["panel-status", "42", "iot.plug.pw6u1"])
+            return await fake.run(["status", "42"])
+        })
+        store.save([TerminalDevice(did: "42", outlet: .s1, enabled: true)])
+        await store.refresh(reuseRecent: true)
+        store.expirePanelReads()
+        await store.refresh(reuseRecent: true)
+        #expect(await fake.calls.count == 2)
+    }
+
+    @Test func brightnessPreviewDoesNotExtendItsOwnLifetime() {
+        let window = RedmiBrightness.PreviewWindow()
+        let start = ContinuousClock.now
+        #expect(!window.isFresh(at: start))
+        window.expiry = start.advanced(by: .seconds(5))
+        #expect(window.isFresh(at: start.advanced(by: .seconds(4))))
+        #expect(!window.isFresh(at: start.advanced(by: .seconds(5))))
+    }
+
     @Test func validatesChannelAndIdentity() {
         #expect(!StripClient.valid(""))
         #expect(!StripClient.valid("1 2"))

@@ -729,7 +729,21 @@ final class WiFiMonitor: NSObject, WiFiMonitoring, WiFiEventReceiving {
             return
         }
 
-        if batch.needsRefresh {
+        // A pure quality callback already contains the radio measurement.
+        // Do not open CoreWLAN again for a hidden, associated interface. Never
+        // let signal-only events extend the lifetime of a failed full reading.
+        if !detailsVisible, !readInFlight, scheduledRefreshTask == nil,
+           !batch.connectionInterrupted, !batch.associationChanged, !batch.modeChanged,
+           let rssi = batch.latestRSSI, (-127 ... -1).contains(rssi),
+           let status = lastValidStatus, status.state.isNetworkAssociated,
+           status.ssid == nil, status.band == nil, let lastValidDate,
+           now().timeIntervalSince(lastValidDate) <= staleInterval {
+            if status.rssi != rssi {
+                let updated = WiFiStatus(state: status.state, rssi: rssi, nameAccess: status.nameAccess)
+                lastValidStatus = updated
+                continuation.yield(updated)
+            }
+        } else if batch.needsRefresh {
             scheduleRefresh()
         }
         logWiFiDiagnosticsIfNeeded()

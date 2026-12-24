@@ -222,6 +222,27 @@ final class WiFiClassifierTests: XCTestCase {
         XCTAssertEqual(sharingDetector.callCount, 1)
     }
 
+    func testHiddenSignalUsesEventButModeChangeStillReadsInterface() async {
+        let reader = FakeWiFiSystemReader(result: makeReading(rssi: -50))
+        let events = FakeWiFiEventMonitor()
+        let monitor = makeMonitor(reader: reader, eventMonitor: events)
+        monitor.setDetailsVisible(false)
+        monitor.start()
+        defer { monitor.stop() }
+        var iterator = monitor.updates.makeAsyncIterator()
+        _ = await iterator.next()
+        events.deliver(.linkQuality(rssi: -61))
+        let signal = await iterator.next()
+        XCTAssertEqual(signal?.rssi, -61)
+        XCTAssertEqual(reader.readCount, 1)
+        reader.result = makeReading(rssi: -52)
+        events.deliver(.modeChanged)
+        events.deliver(.linkQuality(rssi: -63))
+        let changed = await iterator.next()
+        XCTAssertEqual(changed?.rssi, -52)
+        XCTAssertEqual(reader.readCount, 2)
+    }
+
     func testSSIDReadsOnlyWhenDetailsAreVisible() async {
         let reader = FakeWiFiSystemReader(result: makeReading(ssid: "Office"))
         let authorizer = FakeWiFiNameAuthorizer(access: .authorized)
