@@ -10,7 +10,7 @@ struct SignalItem: Identifiable, Codable, Equatable {
     static let defaults = [
         SignalItem(id: .usb, alias: "Air", icon: "laptopcomputer", tint: .blue),
         SignalItem(id: .hdmi1, alias: "mini", icon: "macmini", tint: .teal),
-        SignalItem(id: .hdmi2, alias: "AdamPC", icon: "desktopcomputer", tint: .purple),
+        SignalItem(id: .hdmi2, alias: "PC", icon: "desktopcomputer", tint: .purple),
         SignalItem(id: .home, alias: "", icon: "tv", tint: .orange)
     ]
 
