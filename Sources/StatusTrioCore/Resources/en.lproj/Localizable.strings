@@ -1196,6 +1196,11 @@
 
 "settings.tab.brightness" = "Brightness";
 "settings.brightness.group.title" = "Connected Displays";
+"settings.brightness.appearance.group" = "Appearance Brightness";
+"settings.brightness.appearance.toggle" = "Switch brightness with Dark Mode";
+"settings.brightness.appearance.light" = "Light Mode";
+"settings.brightness.appearance.dark" = "Dark Mode";
+"settings.brightness.appearance.hint" = "Adjusting brightness in either mode automatically updates its saved value. Stored per display and per Mac.";
 "settings.brightness.group.betterDisplay" = "BetterDisplay";
 "settings.brightness.empty" = "No displays are connected.";
 "settings.brightness.builtIn" = "Built-in";

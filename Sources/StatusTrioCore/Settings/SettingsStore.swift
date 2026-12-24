@@ -650,6 +650,69 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(batteryLayout.encoded, forKey: "batteryDetailLayout") }
     }
 
+    struct AppearanceBrightnessPreset: Codable, Equatable, Sendable {
+        static let defaultLight = 60
+        static let defaultDark = 20
+
+        var light: Int
+        var dark: Int
+
+        init(light: Int = defaultLight, dark: Int = defaultDark) {
+            self.light = min(100, max(1, light))
+            self.dark = min(100, max(1, dark))
+        }
+
+        func value(isDark: Bool) -> Int {
+            isDark ? dark : light
+        }
+    }
+
+    static let appearanceBrightnessEnabledDefaultsKey = "appearanceBrightnessEnabled"
+    static let appearanceBrightnessPresetsDefaultsKey = "appearanceBrightnessPresets"
+
+    @Published var appearanceBrightnessEnabled = true {
+        didSet {
+            defaults.set(appearanceBrightnessEnabled, forKey: Self.appearanceBrightnessEnabledDefaultsKey)
+        }
+    }
+
+    @Published private(set) var appearanceBrightnessPresets: [String: AppearanceBrightnessPreset] = [:] {
+        didSet {
+            guard let data = try? JSONEncoder().encode(appearanceBrightnessPresets) else { return }
+            defaults.set(data, forKey: Self.appearanceBrightnessPresetsDefaultsKey)
+        }
+    }
+
+    func appearanceBrightnessPreset(for displayID: String) -> AppearanceBrightnessPreset {
+        appearanceBrightnessPresets[displayID] ?? AppearanceBrightnessPreset()
+    }
+
+    func hasAppearanceBrightnessPreset(for displayID: String) -> Bool {
+        appearanceBrightnessPresets[displayID] != nil
+    }
+
+    func setAppearanceBrightness(_ percent: Int, isDark: Bool, for displayID: String) {
+        guard !displayID.isEmpty else { return }
+        let clamped = min(100, max(1, percent))
+        var preset = appearanceBrightnessPreset(for: displayID)
+        if isDark {
+            preset.dark = clamped
+        } else {
+            preset.light = clamped
+        }
+        guard appearanceBrightnessPresets[displayID] != preset else { return }
+        appearanceBrightnessPresets[displayID] = preset
+    }
+
+    func seedAppearanceBrightnessIfMissing(for displayID: String, currentPercent: Int, isDark: Bool) {
+        guard !displayID.isEmpty, appearanceBrightnessPresets[displayID] == nil else { return }
+        let clamped = min(100, max(1, currentPercent))
+        let preset = isDark
+            ? AppearanceBrightnessPreset(light: AppearanceBrightnessPreset.defaultLight, dark: clamped)
+            : AppearanceBrightnessPreset(light: clamped, dark: AppearanceBrightnessPreset.defaultDark)
+        appearanceBrightnessPresets[displayID] = preset
+    }
+
     @Published var showsRedmiLamp = true {
         didSet { defaults.set(showsRedmiLamp, forKey: "showsRedmiLamp") }
     }
@@ -4007,6 +4070,15 @@ final class SettingsStore: ObservableObject {
             storageValues: storedAudioRoleColorValues
         )
         self.batteryLayout = BatteryDetailLayout(defaults.string(forKey: "batteryDetailLayout") ?? "") ?? BatteryDetailLayout()
+        self.appearanceBrightnessEnabled = defaults.object(
+            forKey: Self.appearanceBrightnessEnabledDefaultsKey
+        ) as? Bool ?? true
+        if let data = defaults.data(forKey: Self.appearanceBrightnessPresetsDefaultsKey),
+           let decoded = try? JSONDecoder().decode([String: AppearanceBrightnessPreset].self, from: data) {
+            self.appearanceBrightnessPresets = decoded.mapValues {
+                AppearanceBrightnessPreset(light: $0.light, dark: $0.dark)
+            }
+        }
         self.showsRedmiLamp = defaults.object(forKey: "showsRedmiLamp") as? Bool ?? true
         self.redmiLampWheelStep = min(5, max(1, defaults.integer(forKey: "redmiLampWheelStep")))
         self.panelLevelSliderMatchesBrightnessThickness = defaults.object(

@@ -288,6 +288,9 @@ final class SystemStatusStore: ObservableObject {
     private var lastPublishedSnapshot: StatusSnapshot?
     /// Optimistic display brightness while the backend confirms the write.
     private var pendingBrightnessScalars: [String: Double] = [:]
+    private var suppressAppearancePresetSaveUntil: [String: ContinuousClock.Instant] = [:]
+    private var lastObservedIsDark: Bool?
+    private nonisolated(unsafe) var themeChangeObserver: NSObjectProtocol?
     /// The monitor's publication sequence when each optimistic target began.
     /// Any later publication supersedes the target, even if a confirmation was
     /// coalesced away by the update stream.
@@ -472,6 +475,9 @@ final class SystemStatusStore: ObservableObject {
         if let powerStateObserver {
             NotificationCenter.default.removeObserver(powerStateObserver)
         }
+        if let themeChangeObserver {
+            DistributedNotificationCenter.default().removeObserver(themeChangeObserver)
+        }
         powerModeNotifications.stop()
         monitorTasks.forEach { $0.cancel() }
         inputUpdateTask?.cancel()
@@ -486,6 +492,18 @@ final class SystemStatusStore: ObservableObject {
         wifiMonitor.setDetailsVisible(false)
         volumeMonitor.setDetailsVisible(false)
         brightnessMonitor.setDetailsVisible(false)
+
+        appearance.refresh()
+        lastObservedIsDark = appearance.isDark
+        themeChangeObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleSystemThemeChanged()
+            }
+        }
 
         wakeObserver = wakeNotificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification,
@@ -506,6 +524,7 @@ final class SystemStatusStore: ObservableObject {
                 // a card consumer exists again.
                 self.hardwareMetrics.wake()
                 self.topApps.wake()
+                if !self.isApplicationEnergyDisplayAsleep { SignalMonitor.shared.resumeIfNeeded() }
                 // Unlike the icon fallback poll, an energy scan must stay
                 // paused through a dark wake while the display is still off.
                 self.isApplicationEnergySystemAsleep = false
@@ -533,6 +552,10 @@ final class SystemStatusStore: ObservableObject {
                 // gate is a real display signal: only `screensDidSleep` sets
                 // it, so a wake cycle that never sends `screensDidWake` does
                 // not strand the scanner behind a stale display flag.
+                if self != nil {
+                    SignalMonitor.shared.invalidateConnection(sleeping: true)
+                    TerminalStore.shared.expirePanelReads()
+                }
                 self?.bluetoothDevices.setSystemSleeping(true)
                 self?.reconcileBluetoothDemand()
                 // Stop hardware sampling and discard any in-flight read while
@@ -551,6 +574,10 @@ final class SystemStatusStore: ObservableObject {
                 self?.isDisplayAsleep = true
                 self?.isApplicationEnergyDisplayAsleep = true
                 self?.updateApplicationEnergyDemand()
+                if self != nil {
+                    SignalMonitor.shared.invalidateConnection(sleeping: true)
+                    TerminalStore.shared.expirePanelReads()
+                }
                 self?.bluetoothDevices.setDisplaySleeping(true)
                 self?.volumeMonitor.setDisplayAsleep(true)
                 self?.brightnessMonitor.setDisplayAsleep(true)
@@ -570,6 +597,7 @@ final class SystemStatusStore: ObservableObject {
                 // when its separate system-wake notification was missed.
                 self.isApplicationEnergySystemAsleep = false
                 self.updateApplicationEnergyDemand()
+                SignalMonitor.shared.resumeIfNeeded()
                 self.bluetoothDevices.setDisplaySleeping(false)
                 // The display wake proves the system is awake, so clear both
                 // gates even when the separate system wake was missed.
@@ -781,6 +809,10 @@ final class SystemStatusStore: ObservableObject {
         if let powerStateObserver {
             NotificationCenter.default.removeObserver(powerStateObserver)
             self.powerStateObserver = nil
+        }
+        if let themeChangeObserver {
+            DistributedNotificationCenter.default().removeObserver(themeChangeObserver)
+            self.themeChangeObserver = nil
         }
         powerModeNotifications.stop()
         lowPowerMode.onSuccessfulWrite = nil
@@ -1053,10 +1085,12 @@ final class SystemStatusStore: ObservableObject {
     /// value during a same-turn toggle.
     func bindBluetoothSettings(_ settings: SettingsStore) {
         guard !hasStopped else { return }
+        let neededWiFi = needsWiFiDetails
         let previouslyNeededVolumeDetails = needsVolumeDetails
         boundBluetoothSettings = settings
         hasBluetoothSettingsBinding = true
         bluetoothSettingsSnapshot = Self.bluetoothDemandSettingsSnapshot(settings)
+        if neededWiFi != needsWiFiDetails { updateWiFiDetailsDemand() }
         bluetoothSettingsCancellables.removeAll()
 
         bluetoothDevices.$hasLoadedDevices
@@ -1083,6 +1117,7 @@ final class SystemStatusStore: ObservableObject {
         Publishers.CombineLatest(panelAndDisplay, backgroundAndRows)
             .sink { [weak self] panelAndDisplay, backgroundAndRows in
                 guard let self else { return }
+                let neededWiFi = self.needsWiFiDetails
                 let previouslyNeededVolumeDetails = self.needsVolumeDetails
                 self.bluetoothSettingsSnapshot = BluetoothDemandSettingsSnapshot(
                     enabledPopupSections: panelAndDisplay.0,
@@ -1093,6 +1128,7 @@ final class SystemStatusStore: ObservableObject {
                     showsBluetoothBatteryLevels: backgroundAndRows.1,
                     showsBluetoothDeviceList: backgroundAndRows.2
                 )
+                if neededWiFi != self.needsWiFiDetails { self.updateWiFiDetailsDemand() }
                 self.updateVolumeDetailsAfterSettingsChange(
                     previouslyNeeded: previouslyNeededVolumeDetails
                 )
@@ -1231,7 +1267,7 @@ final class SystemStatusStore: ObservableObject {
                 // The state monitor reports its value only when it starts. A
                 // panel opened while a background or Settings demand is already
                 // active needs an explicit fresh read.
-                bluetoothDevices.refresh()
+                bluetoothDevices.refreshForPopover()
             }
             if explicitAuthorizationRequest,
                bluetoothDevices.authorization != .notDetermined {
@@ -1361,7 +1397,7 @@ final class SystemStatusStore: ObservableObject {
         }
     }
 
-    func setPopoverVisible(_ visible: Bool) {
+    func setPopoverVisible(_ visible: Bool, deferSummaryRefresh: Bool = false) {
         guard !hasStopped else { return }
         // Preserve reopen events even when presentation updates coalesce a close
         // and an open into a single visible snapshot.
@@ -1382,6 +1418,12 @@ final class SystemStatusStore: ObservableObject {
             // The popover being visible proves the display is on, so a missed
             // screensDidWake must not leave nearby BLE paused either; it also
             // proves the system is awake, so clear both gates.
+            if isDisplayAsleep {
+                isDisplayAsleep = false
+                volumeMonitor.setDisplayAsleep(false)
+                brightnessMonitor.setDisplayAsleep(false)
+            }
+            SignalMonitor.shared.resumeIfNeeded()
             bluetoothDevices.setDisplaySleeping(false)
             bluetoothDevices.setSystemSleeping(false)
             lowPowerMode.refresh()
@@ -1390,7 +1432,7 @@ final class SystemStatusStore: ObservableObject {
         mobileBattery.setSurfaceVisible(visible)
         updateAppleRefreshDemand()
         inputMonitor?.setVisible(visible)
-        if !visible { batteryDetails.deactivate() }
+        if !visible { batteryDetails.deactivate(); wifiDetailRequested = false }
         updateDetailsVisibility()
         updatePrimaryLinkActivation()
         updateLocalIPActivation()
@@ -1410,11 +1452,33 @@ final class SystemStatusStore: ObservableObject {
         popupPublishTask?.cancel()
         popupPublishTask = nil
         startVPNMonitoringForPopover()
-        popupSnapshot = snapshot
+        if popupSnapshot != snapshot { popupSnapshot = snapshot }
         startWiFiNameResolutionIfNeeded()
         reconcileBluetoothDemand()
-        refreshAll()
-        wifiNetworks.refresh(nameAccess: popupSnapshot.wifi.nameAccess)
+        if deferSummaryRefresh {
+            // A plain Task may run ahead of the queued reveal. Let the window
+            // settle before republishing summary data. Keep interactive audio
+            // routing current immediately and reject stale callbacks on reopen.
+            let generation = popoverOpenGeneration
+            volumeMonitor.refresh()
+            Task { @MainActor [weak self] in
+                do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+                guard let self, self.isPopoverVisible, !self.hasStopped,
+                      self.popoverOpenGeneration == generation else { return }
+                self.refreshVisibleSummary()
+            }
+        } else {
+            volumeMonitor.refresh()
+            refreshVisibleSummary()
+        }
+    }
+
+    private func refreshVisibleSummary() {
+        batteryMonitor.refresh()
+        wifiMonitor.refresh()
+        if needsWiFiDetails {
+            wifiNetworks.refresh(nameAccess: popupSnapshot.wifi.nameAccess)
+        }
     }
 
     func setSettingsVisible(_ visible: Bool) {
@@ -1440,8 +1504,25 @@ final class SystemStatusStore: ObservableObject {
         updateBrightnessDetailsVisibility()
     }
 
+    // A menu-bar deep link can show details even with the summary row hidden.
+    private var wifiDetailRequested = false
+    private var needsWiFiDetails: Bool {
+        isPopoverVisible && (wifiDetailRequested || !hasBluetoothSettingsBinding
+            || bluetoothSettingsSnapshot.enabledPopupSections.contains(.network))
+    }
+
+    private func updateWiFiDetailsDemand() {
+        guard isPopoverVisible else { return }
+        wifiMonitor.setDetailsVisible(needsWiFiDetails)
+        if needsWiFiDetails { wifiMonitor.refresh() }
+        else { clearWiFiNameResolution() }
+    }
+
     func activateWiFiPanel() {
         guard !hasStopped else { return }
+        let wasNeeded = needsWiFiDetails
+        wifiDetailRequested = true
+        if !wasNeeded { updateWiFiDetailsDemand() }
         wifiNetworks.activate(nameAccess: popupSnapshot.wifi.nameAccess)
     }
 
@@ -1449,6 +1530,8 @@ final class SystemStatusStore: ObservableObject {
     /// 30-second periodic scan and a `networksetup` subprocess per scan, and the
     /// popover can stay open on another page for a long time.
     func closeWiFiDetails() {
+        wifiDetailRequested = false
+        if !needsWiFiDetails { updateWiFiDetailsDemand() }
         wifiNetworks.deactivate()
     }
 
@@ -1574,7 +1657,7 @@ final class SystemStatusStore: ObservableObject {
     }
 
     private func updateDetailsVisibility() {
-        wifiMonitor.setDetailsVisible(isPopoverVisible)
+        wifiMonitor.setDetailsVisible(needsWiFiDetails)
         volumeMonitor.setDetailsVisible(needsVolumeDetails)
         updateBrightnessDetailsVisibility()
     }
@@ -2203,7 +2286,36 @@ final class SystemStatusStore: ObservableObject {
         if reconciled != liveBrightness {
             liveBrightness = reconciled
         }
+        if let settings = boundExternalBrightnessSettings {
+            let isDark = appearance.isDark
+            for display in reconciled.displays where display.canAdjust {
+                if let scalar = display.scalar {
+                    let percent = max(1, Int((min(1, max(0, scalar)) * 100).rounded()))
+                    settings.seedAppearanceBrightnessIfMissing(
+                        for: display.id, currentPercent: percent, isDark: isDark
+                    )
+                }
+            }
+        }
         publish(snapshot.replacingBrightness(reconciled))
+    }
+
+    private func handleSystemThemeChanged() {
+        guard !hasStopped else { return }
+        appearance.refresh()
+        let isDark = appearance.isDark
+        guard lastObservedIsDark != isDark else { return }
+        lastObservedIsDark = isDark
+        guard let settings = boundExternalBrightnessSettings,
+              settings.appearanceBrightnessEnabled else { return }
+        let suppressUntil = ContinuousClock.now.advanced(by: .seconds(3))
+        for display in liveBrightness.displays where display.canAdjust {
+            let displayID = display.id
+            guard settings.hasAppearanceBrightnessPreset(for: displayID) else { continue }
+            let target = settings.appearanceBrightnessPreset(for: displayID).value(isDark: isDark)
+            suppressAppearancePresetSaveUntil[displayID] = suppressUntil
+            applyBrightnessScalar(Double(target) / 100, forDisplayID: displayID, savePreset: false)
+        }
     }
 
     /// Applies the optimistic scalar the user just produced until the monitor
@@ -2270,6 +2382,10 @@ final class SystemStatusStore: ObservableObject {
     }
 
     func setBrightness(_ scalar: Double, forDisplayID displayID: String) {
+        applyBrightnessScalar(scalar, forDisplayID: displayID, savePreset: true)
+    }
+
+    private func applyBrightnessScalar(_ scalar: Double, forDisplayID displayID: String, savePreset: Bool) {
         guard !hasStopped, scalar.isFinite, !displayID.isEmpty else { return }
         var clamped = min(1, max(0, scalar))
         if displayID == RedmiVolumeReader.uid {
@@ -2277,6 +2393,12 @@ final class SystemStatusStore: ObservableObject {
             // whole snapshot for pointer samples within the same level.
             clamped = max(1, (clamped * 100).rounded()) / 100
             if pendingBrightnessScalars[displayID] == clamped { return }
+        }
+        if savePreset,
+           let settings = boundExternalBrightnessSettings,
+           ContinuousClock.now >= (suppressAppearancePresetSaveUntil[displayID] ?? .now) {
+            let percent = max(1, Int((clamped * 100).rounded()))
+            settings.setAppearanceBrightness(percent, isDark: appearance.isDark, for: displayID)
         }
         let previousTarget = pendingBrightnessScalars[displayID]
         pendingBrightnessScalars[displayID] = clamped
@@ -2407,7 +2529,7 @@ final class SystemStatusStore: ObservableObject {
 
     /// Leaves the Wi-Fi row blank right after the popover opens until the name arrives.
     private func startWiFiNameResolutionIfNeeded() {
-        guard isPopoverVisible, popupSnapshot.wifi.isAwaitingName else {
+        guard needsWiFiDetails, popupSnapshot.wifi.isAwaitingName else {
             clearWiFiNameResolution()
             return
         }

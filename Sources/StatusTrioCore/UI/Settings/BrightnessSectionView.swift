@@ -15,6 +15,9 @@ struct BrightnessSectionView: View {
         SettingsPage {
             panelVisibilityGroup
             displaysGroup
+            if !displays.isEmpty {
+                appearanceBrightnessGroup
+            }
             if displays.contains(where: { $0.isPairedRedmi }) {
                 lampGroup
                 if store.showsRedmiLamp {
@@ -83,6 +86,49 @@ struct BrightnessSectionView: View {
                     .frame(width: 130)
                     .accessibilityLabel(Text(display.panelName(localization) + " " + localization.string(.lampStep)))
                 Text("\(step.wrappedValue.formatted())%")
+                    .font(PanelText.value.font()).foregroundStyle(.secondary)
+                    .frame(width: 52, alignment: .trailing)
+            }
+        }
+    }
+
+    private var appearanceBrightnessGroup: some View {
+        SettingsGroup(localization.string(.settingsBrightnessAppearanceGroup)) {
+            SettingsToggleRow(
+                symbol: "circle.lefthalf.filled",
+                tint: .indigo,
+                title: localization.string(.settingsBrightnessAppearanceToggle),
+                isOn: $store.appearanceBrightnessEnabled
+            )
+            if store.appearanceBrightnessEnabled {
+                ForEach(displays) { display in
+                    SettingsDivider()
+                    SettingsHintRow(text: display.panelName(localization))
+                    appearancePresetSlider(for: display, isDark: false)
+                    appearancePresetSlider(for: display, isDark: true)
+                }
+                SettingsDivider()
+                SettingsHintRow(text: localization.string(.settingsBrightnessAppearanceHint))
+            }
+        }
+    }
+
+    private func appearancePresetSlider(for display: DisplayBrightness, isDark: Bool) -> some View {
+        let value = Binding<Double>(
+            get: { Double(store.appearanceBrightnessPreset(for: display.id).value(isDark: isDark)) },
+            set: { store.setAppearanceBrightness(Int($0.rounded()), isDark: isDark, for: display.id) }
+        )
+        let title = localization.string(isDark ? .settingsBrightnessAppearanceDark : .settingsBrightnessAppearanceLight)
+        return SettingsRow(
+            isDark ? "moon.fill" : "sun.max.fill",
+            tint: isDark ? .indigo : .orange,
+            title: title
+        ) {
+            HStack {
+                Slider(value: value, in: 1...100, step: 1)
+                    .frame(width: 130)
+                    .accessibilityLabel(Text(display.panelName(localization) + " " + title))
+                Text("\(Int(value.wrappedValue.rounded()))%")
                     .font(PanelText.value.font()).foregroundStyle(.secondary)
                     .frame(width: 52, alignment: .trailing)
             }
