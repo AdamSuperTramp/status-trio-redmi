@@ -225,7 +225,7 @@ private final class DisplayServicesBrightnessObservation {
 
 /// Lazily resolves the DisplayServices symbols. Immutable after init, so
 /// `@unchecked Sendable` is safe.
-private final class DisplayServicesAPI: DisplayServicesBrightnessAPI, @unchecked Sendable {
+final class DisplayServicesAPI: DisplayServicesBrightnessAPI, @unchecked Sendable {
     typealias GetBrightnessFn = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
     typealias SetBrightnessFn = @convention(c) (CGDirectDisplayID, Float) -> Int32
     typealias BrightnessChangeHandler = CFNotificationCallback

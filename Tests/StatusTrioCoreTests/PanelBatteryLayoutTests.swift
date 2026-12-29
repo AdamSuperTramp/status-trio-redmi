@@ -59,4 +59,91 @@ final class PanelBatteryLayoutTests: XCTestCase {
         XCTAssertNil(PanelLowPowerClient.mode(in: "powermode 2"))
         XCTAssertNil(PanelLowPowerClient.mode(in: "highpowermode 1"))
     }
+
+    func testLowPowerRestoresBuiltInBrightnessCappedOnExit() async throws {
+        final class FakeBrightness: BuiltInBrightnessAccessing, @unchecked Sendable {
+            private let lock = NSLock()
+            var value: Double?
+            var writes: [Double] = []
+            init(_ initial: Double) { self.value = initial }
+            func read() -> Double? { lock.withLock { value } }
+            func write(_ scalar: Double) {
+                lock.withLock {
+                    writes.append(scalar)
+                    value = scalar
+                }
+            }
+        }
+        final class FakeMode: @unchecked Sendable {
+            private let lock = NSLock()
+            var enabled = false
+            func read() -> (key: String, enabled: Bool) {
+                lock.withLock { ("lowpowermode", enabled) }
+            }
+            func set(_ next: Bool) -> Bool {
+                lock.withLock { enabled = next }
+                return true
+            }
+        }
+
+        let brightness = FakeBrightness(0.85)
+        let mode = FakeMode()
+        let memory = LowPowerBrightnessMemory(brightness: brightness, settleDelaysNanoseconds: [0])
+        let client = PanelLowPowerClient(
+            brightnessMemory: memory,
+            requestPower: { mode.set($0) },
+            readMode: { mode.read() }
+        )
+
+        let enabled = try await client.setLowPowerMode(true)
+        XCTAssertTrue(enabled)
+        // Simulate macOS dimming in Low Power Mode and capping restore at 64%.
+        brightness.value = 0.64
+
+        let disabled = try await client.setLowPowerMode(false)
+        XCTAssertFalse(disabled)
+        XCTAssertEqual(brightness.writes, [0.85])
+        XCTAssertEqual(brightness.read(), 0.85)
+    }
+
+    func testLowPowerSkipsBrightnessWriteWhenAlreadyRestored() async throws {
+        final class FakeBrightness: BuiltInBrightnessAccessing, @unchecked Sendable {
+            private let lock = NSLock()
+            var value: Double?
+            var writes: [Double] = []
+            init(_ initial: Double) { self.value = initial }
+            func read() -> Double? { lock.withLock { value } }
+            func write(_ scalar: Double) {
+                lock.withLock {
+                    writes.append(scalar)
+                    value = scalar
+                }
+            }
+        }
+        final class FakeMode: @unchecked Sendable {
+            private let lock = NSLock()
+            var enabled = false
+            func read() -> (key: String, enabled: Bool) {
+                lock.withLock { ("lowpowermode", enabled) }
+            }
+            func set(_ next: Bool) -> Bool {
+                lock.withLock { enabled = next }
+                return true
+            }
+        }
+
+        let brightness = FakeBrightness(0.85)
+        let mode = FakeMode()
+        let memory = LowPowerBrightnessMemory(brightness: brightness, settleDelaysNanoseconds: [0])
+        let client = PanelLowPowerClient(
+            brightnessMemory: memory,
+            requestPower: { mode.set($0) },
+            readMode: { mode.read() }
+        )
+
+        _ = try await client.setLowPowerMode(true)
+        brightness.value = 0.84
+        _ = try await client.setLowPowerMode(false)
+        XCTAssertTrue(brightness.writes.isEmpty)
+    }
 }
