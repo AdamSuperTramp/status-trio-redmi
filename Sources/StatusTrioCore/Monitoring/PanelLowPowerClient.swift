@@ -7,7 +7,7 @@ protocol BuiltInBrightnessAccessing: Sendable {
 }
 
 struct DisplayServicesBuiltInBrightness: BuiltInBrightnessAccessing {
-    private static func builtInDisplayID() -> CGDirectDisplayID? {
+    static func builtInDisplayID() -> CGDirectDisplayID? {
         var count: UInt32 = 0
         guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return nil }
         var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
@@ -33,14 +33,24 @@ struct DisplayServicesBuiltInBrightness: BuiltInBrightnessAccessing {
 }
 
 /// Remembers the built-in brightness before entering Low Power Mode so exiting
-/// can bypass macOS capping the restored brightness (e.g. around 64%).
+/// can bypass macOS capping the restored brightness (e.g. around 64%) whether
+/// Low Power Mode was toggled by the panel or natively by macOS.
 final class LowPowerBrightnessMemory: @unchecked Sendable {
+    static let shared = LowPowerBrightnessMemory()
     static let tolerance = 0.02
+    static let recentDropWindow: TimeInterval = 1.5
+
+    private struct Sample {
+        let date: Date
+        let scalar: Double
+    }
 
     private let lock = NSLock()
     private let brightness: any BuiltInBrightnessAccessing
     private let settleDelaysNanoseconds: [UInt64]
+    private var samples: [Sample] = []
     private var savedScalar: Double?
+    private var lastKnownLowPower: Bool?
 
     init(
         brightness: any BuiltInBrightnessAccessing = DisplayServicesBuiltInBrightness(),
@@ -50,13 +60,90 @@ final class LowPowerBrightnessMemory: @unchecked Sendable {
         self.settleDelaysNanoseconds = settleDelaysNanoseconds
     }
 
+    func seedPowerState(_ isLowPowerMode: Bool, at now: Date = Date()) {
+        let shouldSample = lock.withLock { () -> Bool in
+            lastKnownLowPower = isLowPowerMode
+            return !isLowPowerMode
+        }
+        if shouldSample {
+            recordNonLowPowerSample(at: now)
+        }
+    }
+
+    func recordNonLowPowerSample(at now: Date = Date()) {
+        guard let current = brightness.read() else { return }
+        lock.withLock {
+            if let last = samples.last, abs(last.scalar - current) <= 0.001 {
+                samples[samples.count - 1] = Sample(date: now, scalar: current)
+            } else {
+                samples.append(Sample(date: now, scalar: current))
+                if samples.count > 2 {
+                    samples.removeFirst(samples.count - 2)
+                }
+            }
+        }
+    }
+
     func captureBeforeEnable() {
         guard let current = brightness.read() else { return }
-        lock.withLock { savedScalar = current }
+        lock.withLock {
+            savedScalar = current
+            lastKnownLowPower = false
+        }
     }
 
     func clear() {
         lock.withLock { savedScalar = nil }
+    }
+
+    /// Updates tracked power state and returns true when the caller should
+    /// run `restoreAfterDisable()` for a `true -> false` transition.
+    func handlePowerStateChanged(isLowPowerMode: Bool, at now: Date = Date()) -> Bool {
+        enum Action {
+            case none
+            case captureFromHistoryOrRead
+            case restore
+        }
+
+        let action = lock.withLock { () -> Action in
+            guard let previous = lastKnownLowPower else {
+                lastKnownLowPower = isLowPowerMode
+                return .none
+            }
+            guard previous != isLowPowerMode else { return .none }
+            lastKnownLowPower = isLowPowerMode
+            if isLowPowerMode {
+                return savedScalar == nil ? .captureFromHistoryOrRead : .none
+            }
+            return savedScalar != nil ? .restore : .none
+        }
+
+        switch action {
+        case .none:
+            return false
+        case .captureFromHistoryOrRead:
+            let picked = lock.withLock { () -> Double? in
+                if samples.count == 2 {
+                    let older = samples[0]
+                    let latest = samples[1]
+                    if now.timeIntervalSince(latest.date) <= Self.recentDropWindow,
+                       latest.scalar + Self.tolerance < older.scalar {
+                        return older.scalar
+                    }
+                }
+                return samples.last?.scalar
+            } ?? brightness.read()
+            if let picked {
+                lock.withLock {
+                    if savedScalar == nil {
+                        savedScalar = picked
+                    }
+                }
+            }
+            return false
+        case .restore:
+            return true
+        }
     }
 
     func restoreAfterDisable() async {
@@ -77,6 +164,83 @@ final class LowPowerBrightnessMemory: @unchecked Sendable {
     }
 }
 
+/// Event-driven observer that tracks built-in display brightness outside Low
+/// Power Mode and restores it when macOS exits Low Power Mode from any entry
+/// point (Control Center, System Settings, `pmset`, or the panel).
+@MainActor
+final class LowPowerBrightnessObserver {
+    private let memory: LowPowerBrightnessMemory
+    private var displayID: CGDirectDisplayID = 0
+    private var observerID: UInt32 = 0
+    private var notificationObserver: NSObjectProtocol?
+    private var isStarted = false
+    private static var nextObserverID: UInt32 = 0x8000_0000
+
+    init(memory: LowPowerBrightnessMemory = .shared) {
+        self.memory = memory
+    }
+
+    func start() {
+        guard !isStarted else { return }
+        isStarted = true
+        memory.seedPowerState(ProcessInfo.processInfo.isLowPowerModeEnabled)
+        guard DisplayServicesAPI.shared.isAvailable,
+              let builtIn = DisplayServicesBuiltInBrightness.builtInDisplayID() else { return }
+        Self.nextObserverID &+= 1
+        if Self.nextObserverID < 0x8000_0000 { Self.nextObserverID = 0x8000_0001 }
+        let id = Self.nextObserverID
+        let observer = NotificationCenter.default.addObserver(
+            forName: .displayServicesBrightnessDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard (notification.object as? NSNumber)?.uint32Value == id else { return }
+            Task { @MainActor [weak self] in
+                guard let self, self.isStarted,
+                      !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+                self.memory.recordNonLowPowerSample()
+            }
+        }
+        guard DisplayServicesAPI.shared.startBrightnessChangeNotifications(
+            for: builtIn, observerID: id
+        ) else {
+            NotificationCenter.default.removeObserver(observer)
+            return
+        }
+        displayID = builtIn
+        observerID = id
+        notificationObserver = observer
+    }
+
+    func stop() {
+        guard isStarted else { return }
+        isStarted = false
+        if let notificationObserver {
+            NotificationCenter.default.removeObserver(notificationObserver)
+            self.notificationObserver = nil
+        }
+        if displayID != 0, observerID != 0 {
+            DisplayServicesAPI.shared.stopBrightnessChangeNotifications(
+                for: displayID, observerID: observerID
+            )
+            displayID = 0
+            observerID = 0
+        }
+    }
+
+    func handlePowerStateChanged(_ isLowPowerMode: Bool) {
+        guard isStarted else { return }
+        if memory.handlePowerStateChanged(isLowPowerMode: isLowPowerMode) {
+            let memory = self.memory
+            Task {
+                await memory.restoreAfterDisable()
+            }
+        } else if !isLowPowerMode {
+            memory.recordNonLowPowerSample()
+        }
+    }
+}
+
 /// Read without privileges. Writes use the approved, signed service only.
 struct PanelLowPowerClient: LowPowerModeClienting {
     // Both panel windows must observe the same in-flight write.
@@ -87,7 +251,7 @@ struct PanelLowPowerClient: LowPowerModeClienting {
     private let readMode: @Sendable () async throws -> (key: String, enabled: Bool)
 
     init(
-        brightnessMemory: LowPowerBrightnessMemory = LowPowerBrightnessMemory(),
+        brightnessMemory: LowPowerBrightnessMemory = .shared,
         requestPower: @escaping @Sendable (Bool) async -> Bool = { await PanelPowerService.request($0) },
         readMode: (@Sendable () async throws -> (key: String, enabled: Bool))? = nil
     ) {

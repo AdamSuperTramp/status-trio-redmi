@@ -279,6 +279,7 @@ final class SystemStatusStore: ObservableObject {
     /// refreshes them directly; High Power Mode, which Foundation does not
     /// report, is covered by `powerModeNotifications`.
     nonisolated(unsafe) private var powerStateObserver: NSObjectProtocol?
+    private let lowPowerBrightnessObserver = LowPowerBrightnessObserver()
     /// High Power Mode has no public Foundation notification; `powerd`'s notify
     /// key is the only event the app can observe for a system-side change.
     private let powerModeNotifications: any PowerModeNotificationMonitoring
@@ -620,9 +621,14 @@ final class SystemStatusStore: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.refreshPowerModeControllers()
+                guard let self else { return }
+                self.lowPowerBrightnessObserver.handlePowerStateChanged(
+                    ProcessInfo.processInfo.isLowPowerModeEnabled
+                )
+                self.refreshPowerModeControllers()
             }
         }
+        lowPowerBrightnessObserver.start()
         powerModeNotifications.start { [weak self] in
             self?.refreshPowerModeControllers()
         }
@@ -812,6 +818,7 @@ final class SystemStatusStore: ObservableObject {
             NotificationCenter.default.removeObserver(powerStateObserver)
             self.powerStateObserver = nil
         }
+        lowPowerBrightnessObserver.stop()
         if let themeChangeObserver {
             DistributedNotificationCenter.default().removeObserver(themeChangeObserver)
             self.themeChangeObserver = nil

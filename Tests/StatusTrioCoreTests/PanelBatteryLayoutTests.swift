@@ -146,4 +146,68 @@ final class PanelBatteryLayoutTests: XCTestCase {
         _ = try await client.setLowPowerMode(false)
         XCTAssertTrue(brightness.writes.isEmpty)
     }
+
+    func testLowPowerNativeTransitionRestoresPreDropSample() async {
+        final class FakeBrightness: BuiltInBrightnessAccessing, @unchecked Sendable {
+            private let lock = NSLock()
+            var value: Double?
+            var writes: [Double] = []
+            init(_ initial: Double) { self.value = initial }
+            func read() -> Double? { lock.withLock { value } }
+            func write(_ scalar: Double) {
+                lock.withLock {
+                    writes.append(scalar)
+                    value = scalar
+                }
+            }
+        }
+
+        let brightness = FakeBrightness(0.85)
+        let memory = LowPowerBrightnessMemory(brightness: brightness, settleDelaysNanoseconds: [0])
+        let base = Date(timeIntervalSince1970: 1_000)
+        memory.seedPowerState(false, at: base)
+
+        // Simulate macOS dropping brightness to 0.64 shortly before posting power state change.
+        brightness.value = 0.64
+        memory.recordNonLowPowerSample(at: base.addingTimeInterval(0.3))
+        XCTAssertFalse(memory.handlePowerStateChanged(isLowPowerMode: true, at: base.addingTimeInterval(0.6)))
+
+        // Exiting Low Power Mode leaves brightness capped at 0.64.
+        XCTAssertTrue(memory.handlePowerStateChanged(isLowPowerMode: false, at: base.addingTimeInterval(10)))
+        await memory.restoreAfterDisable()
+        XCTAssertEqual(brightness.writes, [0.85])
+        XCTAssertEqual(brightness.read(), 0.85)
+    }
+
+    func testLowPowerNativeTransitionUsesLatestSampleWhenNoSuddenDrop() async {
+        final class FakeBrightness: BuiltInBrightnessAccessing, @unchecked Sendable {
+            private let lock = NSLock()
+            var value: Double?
+            var writes: [Double] = []
+            init(_ initial: Double) { self.value = initial }
+            func read() -> Double? { lock.withLock { value } }
+            func write(_ scalar: Double) {
+                lock.withLock {
+                    writes.append(scalar)
+                    value = scalar
+                }
+            }
+        }
+
+        let brightness = FakeBrightness(0.85)
+        let memory = LowPowerBrightnessMemory(brightness: brightness, settleDelaysNanoseconds: [0])
+        let base = Date(timeIntervalSince1970: 1_000)
+        memory.seedPowerState(false, at: base)
+
+        // User intentionally lowered brightness well before entering Low Power Mode.
+        brightness.value = 0.72
+        memory.recordNonLowPowerSample(at: base.addingTimeInterval(20))
+        XCTAssertFalse(memory.handlePowerStateChanged(isLowPowerMode: true, at: base.addingTimeInterval(25)))
+
+        brightness.value = 0.64
+        XCTAssertTrue(memory.handlePowerStateChanged(isLowPowerMode: false, at: base.addingTimeInterval(35)))
+        await memory.restoreAfterDisable()
+        XCTAssertEqual(brightness.writes, [0.72])
+        XCTAssertEqual(brightness.read(), 0.72)
+    }
 }
