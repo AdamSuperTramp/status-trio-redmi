@@ -510,9 +510,7 @@ struct PocketCard: View {
                     HStack(spacing: 4) {
                         if hasCleanable {
                             Button {
-                                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.14)) {
-                                    confirmingClean.toggle()
-                                }
+                                confirmingClean.toggle()
                             } label: {
                                 PanelActionGlyph(
                                     systemName: "trash",
@@ -521,13 +519,13 @@ struct PocketCard: View {
                                 )
                             }
                             .panelGlyphFeedback()
-                            .foregroundStyle(confirmingClean ? Color.red : Color.secondary)
+                            .foregroundStyle(confirmingClean ? Color.red : Color.primary)
                             .help(String(
                                 format: l.string(.pocketCleanTooltip),
                                 monitor.reading.cleanableCount,
                                 PocketMonitor.formatBytes(monitor.reading.cleanableBytes)
                             ))
-                            .disabled(monitor.busy)
+                            .disabled(isWorking)
                         }
 
                         Button {
@@ -542,7 +540,7 @@ struct PocketCard: View {
                         }
                         .panelGlyphFeedback()
                         .help(l.string(.pocketEjectTooltip))
-                        .disabled(monitor.busy)
+                        .disabled(isWorking)
                     }
 
                     // Primary action pinned to the trailing edge so its position never shifts.
@@ -552,7 +550,7 @@ struct PocketCard: View {
                             monitor.sync()
                         }
                         .buttonStyle(PocketActionButtonStyle(tone: .accent))
-                        .disabled(monitor.busy)
+                        .disabled(isWorking)
                     } else {
                         Button(l.string(.pocketOpenFolder)) {
                             confirmingClean = false
@@ -577,9 +575,7 @@ struct PocketCard: View {
                     Spacer(minLength: 4)
 
                     Button(l.string(.pocketCleanCancel)) {
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.14)) {
-                            confirmingClean = false
-                        }
+                        confirmingClean = false
                     }
                     .buttonStyle(PocketActionButtonStyle(tone: .neutral))
 
