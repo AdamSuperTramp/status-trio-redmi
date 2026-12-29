@@ -1962,6 +1962,6 @@
 "pocket.syncNow" = "立即同步";
 "pocket.openFolder" = "打开目录";
 "pocket.syncing" = "正在同步…";
-"pocket.upToDate" = "已是最新";
+"pocket.upToDate" = "暂无新素材";
 "pocket.pendingFormat" = "待同步 %d 个 · %@";
 "pocket.refresh" = "刷新 Pocket 4 状态";

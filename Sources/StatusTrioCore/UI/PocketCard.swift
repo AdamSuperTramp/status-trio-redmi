@@ -99,17 +99,32 @@ final class PocketMonitor: ObservableObject {
         }
     }
 
+    private static let syncStartedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketSyncStarted")
+    private static let syncFinishedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketSyncFinished")
+    private static let pocketChangedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketChanged")
+
+    private func postDistributed(_ name: Notification.Name) {
+        DistributedNotificationCenter.default().postNotificationName(
+            name,
+            object: "com.lingsmbp.StatusTrio.dev.redmiair",
+            userInfo: nil,
+            deliverImmediately: true
+        )
+    }
+
     func sync() {
         guard !syncing, dcimMounted, scriptAvailable else { return }
         activeTask?.cancel()
         readingNow = false
         syncing = true
         errorMessage = nil
+        postDistributed(Self.syncStartedNotification)
         let args = ["-B", scriptPath, "sync", "--volume", volumePath, "--dest", "auto", "--state", statePath]
         let py = pythonPath
         activeTask = Task {
             let output = await Self.runProcess(executable: py, arguments: args)
             syncing = false
+            postDistributed(Self.syncFinishedNotification)
             if let parsed = Self.parseJSON(output) {
                 reading = parsed
                 errorMessage = parsed.error
@@ -208,6 +223,111 @@ final class PocketMonitor: ObservableObject {
     }
 }
 
+struct Pocket4Glyph: View {
+    let active: Bool
+    let syncing: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
+
+    var body: some View {
+        Canvas { ctx, size in
+            let color: Color = active || syncing ? .accentColor : .secondary
+            let midX = size.width / 2
+
+            // Top gimbal camera head
+            let headRect = CGRect(x: midX - 5.5, y: 1.0, width: 11.0, height: 7.4)
+            let headPath = Path(roundedRect: headRect, cornerRadius: 2.2, style: .continuous)
+            ctx.fill(headPath, with: .color(color))
+
+            // Lens cutout
+            let lensRect = CGRect(x: midX - 2.1, y: 2.6, width: 4.2, height: 4.2)
+            ctx.blendMode = .destinationOut
+            ctx.fill(Path(ellipseIn: lensRect), with: .color(.black))
+            ctx.blendMode = .normal
+            let pupilRect = CGRect(x: midX - 0.9, y: 3.8, width: 1.8, height: 1.8)
+            ctx.fill(Path(ellipseIn: pupilRect), with: .color(color))
+
+            // Gimbal neck
+            let neckRect = CGRect(x: midX - 1.6, y: 8.2, width: 3.2, height: 1.9)
+            ctx.fill(Path(neckRect), with: .color(color))
+
+            // Handheld grip body
+            let gripRect = CGRect(x: midX - 3.8, y: 9.8, width: 7.6, height: 9.2)
+            let gripPath = Path(roundedRect: gripRect, cornerRadius: 2.0, style: .continuous)
+            ctx.fill(gripPath, with: .color(color))
+
+            // Small screen / joystick detail cutout
+            ctx.blendMode = .destinationOut
+            let screenRect = CGRect(x: midX - 2.2, y: 11.3, width: 4.4, height: 2.6)
+            ctx.fill(Path(roundedRect: screenRect, cornerRadius: 0.7, style: .continuous), with: .color(.black))
+            let btnRect = CGRect(x: midX - 0.85, y: 15.1, width: 1.7, height: 1.7)
+            ctx.fill(Path(ellipseIn: btnRect), with: .color(.black))
+        }
+        .compositingGroup()
+        .frame(width: 18, height: 20)
+        .opacity(syncing && pulse ? 0.52 : 1.0)
+        .onChange(of: syncing) { isSyncing in
+            guard isSyncing, !reduceMotion else {
+                pulse = false
+                return
+            }
+            withAnimation(.easeInOut(duration: 0.75).repeatForever(autoreverses: true)) {
+                pulse = true
+            }
+        }
+        .onAppear {
+            guard syncing, !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 0.75).repeatForever(autoreverses: true)) {
+                pulse = true
+            }
+        }
+    }
+}
+
+private struct PocketActionButtonStyle: ButtonStyle {
+    let prominent: Bool
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let phase = PanelSurfaceButtonStyle.Phase.resolve(
+            enabled: enabled,
+            hovered: hovered,
+            pressed: configuration.isPressed
+        )
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        let baseFill: Color = prominent
+            ? Color.accentColor.opacity(phase == .pressed ? 0.34 : (phase == .hovered ? 0.26 : 0.18))
+            : Color.primary.opacity(
+                colorScheme == .dark
+                    ? (phase == .pressed ? 0.22 : (phase == .hovered ? 0.16 : 0.10))
+                    : (phase == .pressed ? 0.16 : (phase == .hovered ? 0.11 : 0.06))
+            )
+        let borderColor: Color = prominent
+            ? Color.accentColor.opacity(phase == .pressed ? 0.85 : (phase == .hovered ? 0.65 : 0.42))
+            : Color.primary.opacity(
+                colorScheme == .dark
+                    ? (phase == .pressed ? 0.34 : (phase == .hovered ? 0.26 : 0.16))
+                    : (phase == .pressed ? 0.26 : (phase == .hovered ? 0.20 : 0.12))
+            )
+
+        configuration.label
+            .font(.system(size: 11.5, weight: .medium))
+            .foregroundStyle(prominent ? Color.primary : Color.primary.opacity(0.92))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(shape.fill(baseFill))
+            .overlay(shape.strokeBorder(borderColor, lineWidth: 1))
+            .contentShape(shape)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .opacity(enabled ? 1 : 0.55)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: phase)
+            .onHover { hovered = $0 }
+    }
+}
+
 struct PocketCard: View {
     @ObservedObject var monitor: PocketMonitor
     @EnvironmentObject private var l: Localization
@@ -229,10 +349,9 @@ struct PocketCard: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "video.fill")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(hasPending ? Color.accentColor : Color.secondary)
-                .frame(width: 24)
+            Pocket4Glyph(active: hasPending, syncing: monitor.syncing)
+                .frame(width: 24, height: 24)
+                .help("\(l.string(.pocketTitle)) · \(monitor.reading.dest)")
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
@@ -256,13 +375,13 @@ struct PocketCard: View {
                 Button(l.string(.pocketSyncNow)) {
                     monitor.sync()
                 }
-                .buttonStyle(PanelRowStyle(compact: true))
+                .buttonStyle(PocketActionButtonStyle(prominent: true))
                 .disabled(monitor.busy)
             } else {
                 Button(l.string(.pocketOpenFolder)) {
                     monitor.openDest()
                 }
-                .buttonStyle(PanelRowStyle(compact: true))
+                .buttonStyle(PocketActionButtonStyle(prominent: false))
             }
 
             Button { monitor.refresh() } label: {

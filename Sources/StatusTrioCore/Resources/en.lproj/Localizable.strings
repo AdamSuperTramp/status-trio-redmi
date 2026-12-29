@@ -1961,6 +1961,6 @@
 "pocket.syncNow" = "Sync Now";
 "pocket.openFolder" = "Open Folder";
 "pocket.syncing" = "Syncing…";
-"pocket.upToDate" = "Up to date";
+"pocket.upToDate" = "No new files";
 "pocket.pendingFormat" = "%d new · %@";
 "pocket.refresh" = "Refresh Pocket 4 status";

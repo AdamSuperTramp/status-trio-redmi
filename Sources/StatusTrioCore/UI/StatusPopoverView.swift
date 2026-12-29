@@ -277,6 +277,12 @@ struct StatusPopoverView: View {
         ).debounce(for: .milliseconds(350), scheduler: RunLoop.main)) { _ in
             signals.refresh()
         }
+        .onReceive(DistributedNotificationCenter.default().publisher(
+            for: Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketChanged"),
+            object: "org.hammerspoon.Hammerspoon" as NSString
+        ).debounce(for: .milliseconds(250), scheduler: RunLoop.main)) { _ in
+            pocket.refresh()
+        }
         .onDisappear {
             signals.present(false)
             pocket.present(false)
