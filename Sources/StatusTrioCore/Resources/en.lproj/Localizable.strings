@@ -1964,3 +1964,13 @@
 "pocket.upToDate" = "No new files";
 "pocket.pendingFormat" = "%d new · %@";
 "pocket.refresh" = "Refresh Pocket 4 status";
+"pocket.cleaning" = "Cleaning card…";
+"pocket.clean.tooltip" = "Remove %d synced files from Pocket 4 (%@)";
+"pocket.clean.menu" = "Clean Synced Files on Card…";
+"pocket.clean.confirmTitle" = "Clean synced files on Pocket 4?";
+"pocket.clean.confirmBody" = "Permanently deletes %d verified synced files and their low-res sidecars from the Pocket 4 card (freeing %@), bypassing Trash. Files on your Mac are never touched.";
+"pocket.clean.confirmAction" = "Clean Card";
+"pocket.clean.cancel" = "Cancel";
+"pocket.eject.tooltip" = "Eject Pocket 4";
+"pocket.eject.ejecting" = "Ejecting…";
+"pocket.eject.failed" = "Could not eject; disk may be in use";

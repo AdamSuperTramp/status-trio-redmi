@@ -7,12 +7,57 @@ struct PocketSyncReading: Equatable, Decodable, Sendable {
     var dest: String = "~/Movies/Pocket"
     var pendingCount: Int = 0
     var pendingBytes: Int64 = 0
+    var cleanableCount: Int = 0
+    var cleanableBytes: Int64 = 0
     var copied: Int? = nil
     var copiedBytes: Int64? = nil
     var canceled: Bool? = nil
     var error: String? = nil
 
     static let unmounted = PocketSyncReading()
+
+    enum CodingKeys: String, CodingKey {
+        case mounted, dest, pendingCount, pendingBytes, cleanableCount, cleanableBytes
+        case copied, copiedBytes, canceled, error
+    }
+
+    init(
+        mounted: Bool = false,
+        dest: String = "~/Movies/Pocket",
+        pendingCount: Int = 0,
+        pendingBytes: Int64 = 0,
+        cleanableCount: Int = 0,
+        cleanableBytes: Int64 = 0,
+        copied: Int? = nil,
+        copiedBytes: Int64? = nil,
+        canceled: Bool? = nil,
+        error: String? = nil
+    ) {
+        self.mounted = mounted
+        self.dest = dest
+        self.pendingCount = pendingCount
+        self.pendingBytes = pendingBytes
+        self.cleanableCount = cleanableCount
+        self.cleanableBytes = cleanableBytes
+        self.copied = copied
+        self.copiedBytes = copiedBytes
+        self.canceled = canceled
+        self.error = error
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        mounted = try c.decodeIfPresent(Bool.self, forKey: .mounted) ?? false
+        dest = try c.decodeIfPresent(String.self, forKey: .dest) ?? "~/Movies/Pocket"
+        pendingCount = try c.decodeIfPresent(Int.self, forKey: .pendingCount) ?? 0
+        pendingBytes = try c.decodeIfPresent(Int64.self, forKey: .pendingBytes) ?? 0
+        cleanableCount = try c.decodeIfPresent(Int.self, forKey: .cleanableCount) ?? 0
+        cleanableBytes = try c.decodeIfPresent(Int64.self, forKey: .cleanableBytes) ?? 0
+        copied = try c.decodeIfPresent(Int.self, forKey: .copied)
+        copiedBytes = try c.decodeIfPresent(Int64.self, forKey: .copiedBytes)
+        canceled = try c.decodeIfPresent(Bool.self, forKey: .canceled)
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+    }
 }
 
 @MainActor
@@ -22,6 +67,8 @@ final class PocketMonitor: ObservableObject {
     @Published private(set) var reading: PocketSyncReading = .unmounted
     @Published private(set) var readingNow = false
     @Published private(set) var syncing = false
+    @Published private(set) var cleaning = false
+    @Published private(set) var ejecting = false
     @Published private(set) var errorMessage: String? = nil
 
     private let volumePath: String
@@ -43,10 +90,10 @@ final class PocketMonitor: ObservableObject {
         self.statePath = statePath ?? "\(home)/Projects/hammerspoon-config/.state/pocket4-sync.json"
     }
 
-    var busy: Bool { readingNow || syncing }
+    var busy: Bool { readingNow || syncing || cleaning || ejecting }
 
     var isVisible: Bool {
-        reading.mounted || syncing
+        reading.mounted || syncing || cleaning || ejecting
     }
 
     private var dcimMounted: Bool {
@@ -63,7 +110,7 @@ final class PocketMonitor: ObservableObject {
             checkMountAndRefresh()
         } else {
             stopWorkspaceObservers()
-            if !syncing {
+            if !syncing && !cleaning {
                 activeTask?.cancel()
                 activeTask = nil
                 readingNow = false
@@ -72,7 +119,7 @@ final class PocketMonitor: ObservableObject {
     }
 
     func refresh() {
-        guard !syncing else { return }
+        guard !syncing && !cleaning else { return }
         guard dcimMounted, scriptAvailable else {
             reading = .unmounted
             errorMessage = nil
@@ -101,6 +148,8 @@ final class PocketMonitor: ObservableObject {
 
     private static let syncStartedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketSyncStarted")
     private static let syncFinishedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketSyncFinished")
+    private static let cleanStartedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketCleanStarted")
+    private static let cleanFinishedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketCleanFinished")
     private static let pocketChangedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketChanged")
 
     private func postDistributed(_ name: Notification.Name) {
@@ -113,7 +162,7 @@ final class PocketMonitor: ObservableObject {
     }
 
     func sync() {
-        guard !syncing, dcimMounted, scriptAvailable else { return }
+        guard !syncing && !cleaning, dcimMounted, scriptAvailable else { return }
         activeTask?.cancel()
         readingNow = false
         syncing = true
@@ -130,6 +179,63 @@ final class PocketMonitor: ObservableObject {
                 errorMessage = parsed.error
             } else {
                 refresh()
+            }
+        }
+    }
+
+    func confirmAndClean(localization l: Localization) {
+        guard !busy, reading.cleanableCount > 0, dcimMounted, scriptAvailable else { return }
+        let count = reading.cleanableCount
+        let sizeText = Self.formatBytes(reading.cleanableBytes)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = l.string(.pocketCleanConfirmTitle)
+        alert.informativeText = String(format: l.string(.pocketCleanConfirmBody), count, sizeText)
+        alert.addButton(withTitle: l.string(.pocketCleanConfirmAction))
+        alert.addButton(withTitle: l.string(.pocketCleanCancel))
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        clean()
+    }
+
+    func clean() {
+        guard !syncing && !cleaning && !ejecting, dcimMounted, scriptAvailable else { return }
+        activeTask?.cancel()
+        readingNow = false
+        cleaning = true
+        errorMessage = nil
+        postDistributed(Self.cleanStartedNotification)
+        let args = ["-B", scriptPath, "clean", "--volume", volumePath, "--dest", "auto", "--state", statePath]
+        let py = pythonPath
+        activeTask = Task {
+            let output = await Self.runProcess(executable: py, arguments: args)
+            cleaning = false
+            postDistributed(Self.cleanFinishedNotification)
+            if let parsed = Self.parseJSON(output) {
+                reading = parsed
+                errorMessage = parsed.error
+            } else {
+                refresh()
+            }
+        }
+    }
+
+    func eject(localization l: Localization) {
+        guard !busy, dcimMounted else { return }
+        activeTask?.cancel()
+        readingNow = false
+        ejecting = true
+        errorMessage = nil
+        let vol = volumePath
+        let failMessage = l.string(.pocketEjectFailed)
+        activeTask = Task {
+            let ok = await Self.runExitStatus(executable: "/usr/sbin/diskutil", arguments: ["eject", vol])
+            ejecting = false
+            if ok {
+                reading = .unmounted
+                errorMessage = nil
+            } else {
+                errorMessage = failMessage
             }
         }
     }
@@ -200,6 +306,23 @@ final class PocketMonitor: ObservableObject {
             return String(format: "%.0f KB", value / 1024)
         }
         return "\(max(0, bytes)) B"
+    }
+
+    private nonisolated static func runExitStatus(executable: String, arguments: [String]) async -> Bool {
+        await Task.detached(priority: .userInitiated) {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: executable)
+            process.arguments = arguments
+            process.standardOutput = Pipe()
+            process.standardError = Pipe()
+            do {
+                try process.run()
+            } catch {
+                return false
+            }
+            process.waitUntilExit()
+            return process.terminationStatus == 0
+        }.value
     }
 
     private nonisolated static func runProcess(executable: String, arguments: [String]) async -> Data? {
@@ -333,9 +456,12 @@ struct PocketCard: View {
     @EnvironmentObject private var l: Localization
 
     private var hasPending: Bool { monitor.reading.pendingCount > 0 }
+    private var hasCleanable: Bool { monitor.reading.cleanableCount > 0 }
 
     private var subtitleText: String {
         if monitor.syncing { return l.string(.pocketSyncing) }
+        if monitor.cleaning { return l.string(.pocketCleaning) }
+        if monitor.ejecting { return l.string(.pocketEjecting) }
         if let err = monitor.errorMessage, !err.isEmpty { return err }
         if hasPending {
             return String(
@@ -349,7 +475,7 @@ struct PocketCard: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Pocket4Glyph(active: hasPending, syncing: monitor.syncing)
+            Pocket4Glyph(active: hasPending, syncing: monitor.syncing || monitor.cleaning || monitor.ejecting)
                 .frame(width: 24, height: 24)
                 .help("\(l.string(.pocketTitle)) · \(monitor.reading.dest)")
                 .accessibilityHidden(true)
@@ -367,10 +493,10 @@ struct PocketCard: View {
 
             Spacer(minLength: 6)
 
-            if monitor.syncing {
+            if monitor.syncing || monitor.cleaning || monitor.ejecting {
                 ProgressView()
                     .controlSize(.mini)
-                    .accessibilityLabel(l.string(.pocketSyncing))
+                    .accessibilityLabel(l.string(monitor.cleaning ? .pocketCleaning : (monitor.ejecting ? .pocketEjecting : .pocketSyncing)))
             } else if hasPending {
                 Button(l.string(.pocketSyncNow)) {
                     monitor.sync()
@@ -382,6 +508,36 @@ struct PocketCard: View {
                     monitor.openDest()
                 }
                 .buttonStyle(PocketActionButtonStyle(prominent: false))
+            }
+
+            if hasCleanable && !monitor.syncing && !monitor.cleaning && !monitor.ejecting {
+                Button { monitor.confirmAndClean(localization: l) } label: {
+                    PanelActionGlyph(
+                        systemName: "trash",
+                        font: .caption,
+                        size: PanelSummaryActionMetrics.hitTarget
+                    )
+                }
+                .panelGlyphFeedback()
+                .help(String(
+                    format: l.string(.pocketCleanTooltip),
+                    monitor.reading.cleanableCount,
+                    PocketMonitor.formatBytes(monitor.reading.cleanableBytes)
+                ))
+                .disabled(monitor.busy)
+            }
+
+            if !monitor.syncing && !monitor.cleaning && !monitor.ejecting {
+                Button { monitor.eject(localization: l) } label: {
+                    PanelActionGlyph(
+                        systemName: "eject.fill",
+                        font: .caption,
+                        size: PanelSummaryActionMetrics.hitTarget
+                    )
+                }
+                .panelGlyphFeedback()
+                .help(l.string(.pocketEjectTooltip))
+                .disabled(monitor.busy)
             }
 
             Button { monitor.refresh() } label: {
@@ -396,6 +552,10 @@ struct PocketCard: View {
             .disabled(monitor.busy)
         }
         .contextMenu {
+            if hasCleanable {
+                Button(l.string(.pocketCleanMenu)) { monitor.confirmAndClean(localization: l) }
+            }
+            Button(l.string(.pocketEjectTooltip)) { monitor.eject(localization: l) }
             Button(l.string(.pocketOpenFolder)) { monitor.openDest() }
             Button(l.string(.pocketRefresh)) { monitor.refresh() }
         }
