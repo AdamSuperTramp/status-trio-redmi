@@ -183,21 +183,6 @@ final class PocketMonitor: ObservableObject {
         }
     }
 
-    func confirmAndClean(localization l: Localization) {
-        guard !busy, reading.cleanableCount > 0, dcimMounted, scriptAvailable else { return }
-        let count = reading.cleanableCount
-        let sizeText = Self.formatBytes(reading.cleanableBytes)
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = l.string(.pocketCleanConfirmTitle)
-        alert.informativeText = String(format: l.string(.pocketCleanConfirmBody), count, sizeText)
-        alert.addButton(withTitle: l.string(.pocketCleanConfirmAction))
-        alert.addButton(withTitle: l.string(.pocketCleanCancel))
-        NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        clean()
-    }
-
     func clean() {
         guard !syncing && !cleaning && !ejecting, dcimMounted, scriptAvailable else { return }
         activeTask?.cancel()
@@ -408,11 +393,43 @@ struct Pocket4Glyph: View {
 }
 
 private struct PocketActionButtonStyle: ButtonStyle {
-    let prominent: Bool
+    enum Tone { case accent, neutral, destructive }
+    let tone: Tone
     @Environment(\.isEnabled) private var enabled
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
+
+    private func palette(for phase: PanelSurfaceButtonStyle.Phase) -> (fill: Color, border: Color, text: Color) {
+        switch tone {
+        case .accent:
+            return (
+                Color.accentColor.opacity(phase == .pressed ? 0.34 : (phase == .hovered ? 0.26 : 0.18)),
+                Color.accentColor.opacity(phase == .pressed ? 0.85 : (phase == .hovered ? 0.65 : 0.42)),
+                Color.primary
+            )
+        case .destructive:
+            return (
+                Color.red.opacity(phase == .pressed ? 0.38 : (phase == .hovered ? 0.28 : 0.20)),
+                Color.red.opacity(phase == .pressed ? 0.85 : (phase == .hovered ? 0.65 : 0.45)),
+                Color.red
+            )
+        case .neutral:
+            return (
+                Color.primary.opacity(
+                    colorScheme == .dark
+                        ? (phase == .pressed ? 0.22 : (phase == .hovered ? 0.16 : 0.10))
+                        : (phase == .pressed ? 0.16 : (phase == .hovered ? 0.11 : 0.06))
+                ),
+                Color.primary.opacity(
+                    colorScheme == .dark
+                        ? (phase == .pressed ? 0.34 : (phase == .hovered ? 0.26 : 0.16))
+                        : (phase == .pressed ? 0.26 : (phase == .hovered ? 0.20 : 0.12))
+                ),
+                Color.primary.opacity(0.92)
+            )
+        }
+    }
 
     func makeBody(configuration: Configuration) -> some View {
         let phase = PanelSurfaceButtonStyle.Phase.resolve(
@@ -421,28 +438,15 @@ private struct PocketActionButtonStyle: ButtonStyle {
             pressed: configuration.isPressed
         )
         let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
-        let baseFill: Color = prominent
-            ? Color.accentColor.opacity(phase == .pressed ? 0.34 : (phase == .hovered ? 0.26 : 0.18))
-            : Color.primary.opacity(
-                colorScheme == .dark
-                    ? (phase == .pressed ? 0.22 : (phase == .hovered ? 0.16 : 0.10))
-                    : (phase == .pressed ? 0.16 : (phase == .hovered ? 0.11 : 0.06))
-            )
-        let borderColor: Color = prominent
-            ? Color.accentColor.opacity(phase == .pressed ? 0.85 : (phase == .hovered ? 0.65 : 0.42))
-            : Color.primary.opacity(
-                colorScheme == .dark
-                    ? (phase == .pressed ? 0.34 : (phase == .hovered ? 0.26 : 0.16))
-                    : (phase == .pressed ? 0.26 : (phase == .hovered ? 0.20 : 0.12))
-            )
+        let colors = palette(for: phase)
 
         configuration.label
             .font(.system(size: 11.5, weight: .medium))
-            .foregroundStyle(prominent ? Color.primary : Color.primary.opacity(0.92))
+            .foregroundStyle(colors.text)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .background(shape.fill(baseFill))
-            .overlay(shape.strokeBorder(borderColor, lineWidth: 1))
+            .background(shape.fill(colors.fill))
+            .overlay(shape.strokeBorder(colors.border, lineWidth: 1))
             .contentShape(shape)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
             .opacity(enabled ? 1 : 0.55)
@@ -454,9 +458,13 @@ private struct PocketActionButtonStyle: ButtonStyle {
 struct PocketCard: View {
     @ObservedObject var monitor: PocketMonitor
     @EnvironmentObject private var l: Localization
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var confirmingClean = false
 
     private var hasPending: Bool { monitor.reading.pendingCount > 0 }
     private var hasCleanable: Bool { monitor.reading.cleanableCount > 0 }
+    private var isWorking: Bool { monitor.syncing || monitor.cleaning || monitor.ejecting }
 
     private var subtitleText: String {
         if monitor.syncing { return l.string(.pocketSyncing) }
@@ -474,86 +482,129 @@ struct PocketCard: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Pocket4Glyph(active: hasPending, syncing: monitor.syncing || monitor.cleaning || monitor.ejecting)
-                .frame(width: 24, height: 24)
-                .help("\(l.string(.pocketTitle)) · \(monitor.reading.dest)")
-                .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Pocket4Glyph(active: hasPending, syncing: isWorking)
+                    .frame(width: 24, height: 24)
+                    .help("\(l.string(.pocketTitle)) · \(monitor.reading.dest)")
+                    .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 1) {
-                Text(l.string(.pocketTitle))
-                    .panelText(.name)
-                    .lineLimit(1)
-                Text(subtitleText)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(l.string(.pocketTitle))
+                        .panelText(.name)
+                        .lineLimit(1)
+                    Text(subtitleText)
+                        .panelText(.note)
+                        .foregroundStyle(monitor.errorMessage != nil ? Color.orange : Color.secondary)
+                        .lineLimit(1)
+                        .help(subtitleText)
+                }
+
+                Spacer(minLength: 4)
+
+                if isWorking {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .accessibilityLabel(l.string(monitor.cleaning ? .pocketCleaning : (monitor.ejecting ? .pocketEjecting : .pocketSyncing)))
+                } else {
+                    HStack(spacing: 4) {
+                        if hasCleanable {
+                            Button {
+                                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.14)) {
+                                    confirmingClean.toggle()
+                                }
+                            } label: {
+                                PanelActionGlyph(
+                                    systemName: "trash",
+                                    font: .caption,
+                                    size: PanelSummaryActionMetrics.hitTarget
+                                )
+                            }
+                            .panelGlyphFeedback()
+                            .foregroundStyle(confirmingClean ? Color.red : Color.secondary)
+                            .help(String(
+                                format: l.string(.pocketCleanTooltip),
+                                monitor.reading.cleanableCount,
+                                PocketMonitor.formatBytes(monitor.reading.cleanableBytes)
+                            ))
+                            .disabled(monitor.busy)
+                        }
+
+                        Button {
+                            confirmingClean = false
+                            monitor.eject(localization: l)
+                        } label: {
+                            PanelActionGlyph(
+                                systemName: "eject.fill",
+                                font: .caption,
+                                size: PanelSummaryActionMetrics.hitTarget
+                            )
+                        }
+                        .panelGlyphFeedback()
+                        .help(l.string(.pocketEjectTooltip))
+                        .disabled(monitor.busy)
+                    }
+
+                    // Primary action pinned to the trailing edge so its position never shifts.
+                    if hasPending {
+                        Button(l.string(.pocketSyncNow)) {
+                            confirmingClean = false
+                            monitor.sync()
+                        }
+                        .buttonStyle(PocketActionButtonStyle(tone: .accent))
+                        .disabled(monitor.busy)
+                    } else {
+                        Button(l.string(.pocketOpenFolder)) {
+                            confirmingClean = false
+                            monitor.openDest()
+                        }
+                        .buttonStyle(PocketActionButtonStyle(tone: .neutral))
+                    }
+                }
+            }
+
+            if confirmingClean && hasCleanable && !isWorking {
+                HStack(spacing: 8) {
+                    Text(String(
+                        format: l.string(.pocketCleanConfirmBody),
+                        monitor.reading.cleanableCount,
+                        PocketMonitor.formatBytes(monitor.reading.cleanableBytes)
+                    ))
                     .panelText(.note)
-                    .foregroundStyle(monitor.errorMessage != nil ? Color.orange : Color.secondary)
-                    .lineLimit(1)
-                    .help(subtitleText)
-            }
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
-            Spacer(minLength: 6)
+                    Spacer(minLength: 4)
 
-            if monitor.syncing || monitor.cleaning || monitor.ejecting {
-                ProgressView()
-                    .controlSize(.mini)
-                    .accessibilityLabel(l.string(monitor.cleaning ? .pocketCleaning : (monitor.ejecting ? .pocketEjecting : .pocketSyncing)))
-            } else if hasPending {
-                Button(l.string(.pocketSyncNow)) {
-                    monitor.sync()
+                    Button(l.string(.pocketCleanCancel)) {
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.14)) {
+                            confirmingClean = false
+                        }
+                    }
+                    .buttonStyle(PocketActionButtonStyle(tone: .neutral))
+
+                    Button(l.string(.pocketCleanConfirmAction)) {
+                        confirmingClean = false
+                        monitor.clean()
+                    }
+                    .buttonStyle(PocketActionButtonStyle(tone: .destructive))
                 }
-                .buttonStyle(PocketActionButtonStyle(prominent: true))
-                .disabled(monitor.busy)
-            } else {
-                Button(l.string(.pocketOpenFolder)) {
-                    monitor.openDest()
-                }
-                .buttonStyle(PocketActionButtonStyle(prominent: false))
-            }
-
-            if hasCleanable && !monitor.syncing && !monitor.cleaning && !monitor.ejecting {
-                Button { monitor.confirmAndClean(localization: l) } label: {
-                    PanelActionGlyph(
-                        systemName: "trash",
-                        font: .caption,
-                        size: PanelSummaryActionMetrics.hitTarget
-                    )
-                }
-                .panelGlyphFeedback()
-                .help(String(
-                    format: l.string(.pocketCleanTooltip),
-                    monitor.reading.cleanableCount,
-                    PocketMonitor.formatBytes(monitor.reading.cleanableBytes)
-                ))
-                .disabled(monitor.busy)
-            }
-
-            if !monitor.syncing && !monitor.cleaning && !monitor.ejecting {
-                Button { monitor.eject(localization: l) } label: {
-                    PanelActionGlyph(
-                        systemName: "eject.fill",
-                        font: .caption,
-                        size: PanelSummaryActionMetrics.hitTarget
-                    )
-                }
-                .panelGlyphFeedback()
-                .help(l.string(.pocketEjectTooltip))
-                .disabled(monitor.busy)
-            }
-
-            Button { monitor.refresh() } label: {
-                PanelActionGlyph(
-                    systemName: "arrow.clockwise",
-                    font: .caption,
-                    size: PanelSummaryActionMetrics.hitTarget
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.04))
                 )
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            .panelGlyphFeedback()
-            .help(l.string(.pocketRefresh))
-            .disabled(monitor.busy)
         }
+        .onChange(of: monitor.reading.cleanableCount) { count in
+            if count == 0 { confirmingClean = false }
+        }
+        .onDisappear { confirmingClean = false }
         .contextMenu {
             if hasCleanable {
-                Button(l.string(.pocketCleanMenu)) { monitor.confirmAndClean(localization: l) }
+                Button(l.string(.pocketCleanMenu)) { confirmingClean = true }
             }
             Button(l.string(.pocketEjectTooltip)) { monitor.eject(localization: l) }
             Button(l.string(.pocketOpenFolder)) { monitor.openDest() }

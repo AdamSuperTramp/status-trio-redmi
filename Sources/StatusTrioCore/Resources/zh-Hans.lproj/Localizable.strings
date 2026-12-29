@@ -1969,8 +1969,8 @@
 "pocket.clean.tooltip" = "清理卡内 %d 个已同步素材（释放 %@）";
 "pocket.clean.menu" = "清理卡内已同步素材…";
 "pocket.clean.confirmTitle" = "清理 Pocket 4 卡内已同步素材？";
-"pocket.clean.confirmBody" = "将彻底删除 Pocket 4 卡内 %d 个已核验同步的原片及伴生低清文件（释放 %@），绕过废纸篓直接释放空间且无法恢复。绝不会触碰 Mac 电脑里的素材。";
-"pocket.clean.confirmAction" = "彻底清理";
+"pocket.clean.confirmBody" = "删除 Pocket 4 上 %d 个已同步文件（%@），不影响 Mac 素材。";
+"pocket.clean.confirmAction" = "删除";
 "pocket.clean.cancel" = "取消";
 "pocket.eject.tooltip" = "安全推出 Pocket 4";
 "pocket.eject.ejecting" = "正在推出…";
