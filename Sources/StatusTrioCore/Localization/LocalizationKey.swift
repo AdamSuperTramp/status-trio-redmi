@@ -1972,4 +1972,12 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case collectionNoteBatteryDetails = "collection.note.batteryDetails"
     case collectionConsumerDock = "collection.consumer.dock"
     case collectionSystemCurrent = "collection.system.current"
+
+    case pocketTitle = "pocket.title"
+    case pocketSyncNow = "pocket.syncNow"
+    case pocketOpenFolder = "pocket.openFolder"
+    case pocketSyncing = "pocket.syncing"
+    case pocketUpToDate = "pocket.upToDate"
+    case pocketPendingFormat = "pocket.pendingFormat"
+    case pocketRefresh = "pocket.refresh"
 }

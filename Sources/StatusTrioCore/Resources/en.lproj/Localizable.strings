@@ -1956,3 +1956,11 @@
 
 "hardware.detail.topApps.memorySummary" = "Total %@ · %d processes";
 "audio.routeLock.diagnostic" = "Route lock · %@";
+
+"pocket.title" = "Pocket 4";
+"pocket.syncNow" = "Sync Now";
+"pocket.openFolder" = "Open Folder";
+"pocket.syncing" = "Syncing…";
+"pocket.upToDate" = "Up to date";
+"pocket.pendingFormat" = "%d new · %@";
+"pocket.refresh" = "Refresh Pocket 4 status";

@@ -1957,3 +1957,11 @@
 
 "hardware.detail.topApps.memorySummary" = "总计 %@ · %d processes";
 "audio.routeLock.diagnostic" = "音频锁定 · %@";
+
+"pocket.title" = "Pocket 4";
+"pocket.syncNow" = "立即同步";
+"pocket.openFolder" = "打开目录";
+"pocket.syncing" = "正在同步…";
+"pocket.upToDate" = "已是最新";
+"pocket.pendingFormat" = "待同步 %d 个 · %@";
+"pocket.refresh" = "刷新 Pocket 4 状态";

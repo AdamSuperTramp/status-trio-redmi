@@ -206,6 +206,12 @@ struct StatusPopoverView: View {
         let rows = panel.settings.panelColumns.rows(panel.settings.popupSectionOrder,
                                                    visible: Set(displayedSections))
         return VStack(alignment: .leading, spacing: PanelLayout.resolvedGap(localGap)) {
+            if pocket.isVisible {
+                PocketCard(monitor: pocket)
+                if !rows.isEmpty {
+                    Divider()
+                }
+            }
             ForEach(rows) { row in
                 let section = row.left
                 if let right = row.right {
@@ -258,6 +264,7 @@ struct StatusPopoverView: View {
         .onReceive(layoutMetrics.visibilityPublisher) { visible in
             signalPanelVisible = visible
             signals.present(visible && wantsSignals)
+            pocket.present(visible)
         }
         .onChange(of: wantsSignals) { enabled in signals.present(enabled && signalPanelVisible) }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
@@ -272,11 +279,13 @@ struct StatusPopoverView: View {
         }
         .onDisappear {
             signals.present(false)
+            pocket.present(false)
             panel.actions.volumeListDisappeared()
         }
     }
 
     @ObservedObject private var signals = SignalMonitor.shared
+    @ObservedObject private var pocket = PocketMonitor.shared
     @AppStorage("signal.showScreen") private var showScreen = true
     @State private var signalPanelVisible = false
     @AppStorage("signal.items") private var signalData = Data()
