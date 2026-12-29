@@ -22,4 +22,12 @@ export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
 export BUNDLE_ID=com.lingsmbp.StatusTrio.dev.redmiair APP_NAME="Status Trio Redmi"
 export DEVELOPMENT_CODENAME="Redmi USB Mute"
 export APP_OUTPUT_PATH="$PWD/dist/Status Trio Redmi.app"
-bash scripts/build-app.sh release
+CONFIGURATION="${1:-release}"
+case "$CONFIGURATION" in
+    release|debug) ;;
+    *)
+        echo "Usage: $0 [release|debug]" >&2
+        exit 2
+        ;;
+esac
+bash scripts/build-app.sh "$CONFIGURATION"

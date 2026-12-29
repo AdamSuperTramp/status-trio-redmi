@@ -82,6 +82,15 @@ class UpdateTests(unittest.TestCase):
         scope["prefs"].side_effect = [plistlib.dumps({"appearance": 1}), plistlib.dumps({})]
         self.assertEqual(update(False), 2)
 
+    def test_verify_command_supports_fast_mode(self):
+        verify_cmd = scope["verify_command"]
+        self.assertEqual(verify_cmd(False, ""), ["bash", "scripts/verify-local.sh", "full"])
+        self.assertEqual(verify_cmd(True, ""), ["bash", "scripts/verify-local.sh", "fast"])
+        self.assertEqual(
+            verify_cmd(True, "PocketCardTests"),
+            ["bash", "scripts/verify-local.sh", "fast", "PocketCardTests"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

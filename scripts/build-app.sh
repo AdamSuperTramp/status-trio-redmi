@@ -57,12 +57,18 @@ if [[ "${SDK_VERSION%%.*}" -lt 26 ]]; then
     exit 2
 fi
 
-SWIFT_BUILD_ARGS=(build --scratch-path "$ROOT/.build/redmi-release" --build-system native --sdk "$SDKROOT" -j 5 -c "$CONFIGURATION")
+BUILD_JOBS="${STATUS_TRIO_BUILD_JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || echo 6)}"
+if [[ "$CONFIGURATION" == "debug" ]]; then
+    # Share SwiftPM's default .build debug cache with `swift test` for fast incremental iteration.
+    SWIFT_BUILD_ARGS=(build --sdk "$SDKROOT" -j "$BUILD_JOBS" -c debug)
+else
+    SWIFT_BUILD_ARGS=(build --scratch-path "$ROOT/.build/redmi-release" --build-system native --sdk "$SDKROOT" -j "$BUILD_JOBS" -c "$CONFIGURATION")
+fi
 if [[ "$UNIVERSAL_BUILD" == "1" ]]; then
     SWIFT_BUILD_ARGS+=(--arch arm64 --arch x86_64)
 fi
 
-build_phase swift-release-build
+build_phase "swift-${CONFIGURATION}-build"
 swift "${SWIFT_BUILD_ARGS[@]}"
 BIN_PATH="$(swift "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)"
 build_phase bundle-assembly

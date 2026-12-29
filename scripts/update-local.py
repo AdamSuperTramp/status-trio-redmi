@@ -167,16 +167,43 @@ def install_verified(migrate):
     return 0
 
 
+def verify_command(fast, test_filter):
+    if fast:
+        cmd = ["bash", "scripts/verify-local.sh", "fast"]
+        if test_filter:
+            cmd.append(test_filter)
+        return cmd
+    return ["bash", "scripts/verify-local.sh", "full"]
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--migrate-adhoc", action="store_true")
+    parser.add_argument(
+        "--fast",
+        action="store_true",
+        help="Incremental debug build + optional filtered tests; preserves signing, atomic swap, and startup checks.",
+    )
+    parser.add_argument(
+        "--filter",
+        dest="test_filter",
+        default="",
+        help="Optional swift test filter used with --fast (e.g. PocketCardTests).",
+    )
     args = parser.parse_args()
+    if args.test_filter and not args.fast:
+        parser.error("--filter requires --fast")
     os.chdir(ROOT)
     BACKUPS.mkdir(parents=True, exist_ok=True, mode=0o700)
+    started = time.monotonic()
     with (BACKUPS / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if not (ROOT / ".local/signing-id").is_file():
             parser.error("Configure .local/signing-id first")
-        run("python3", "scripts/test-update-local.py")
-        run("bash", "scripts/verify-local.sh", "full")
-        raise SystemExit(install_verified(args.migrate_adhoc))
+        if not args.fast:
+            run("python3", "scripts/test-update-local.py")
+        run(*verify_command(args.fast, args.test_filter))
+        code = install_verified(args.migrate_adhoc)
+        mode = "fast" if args.fast else "full"
+        print(f"Update ({mode}) finished in {time.monotonic() - started:.1f}s.")
+        raise SystemExit(code)

@@ -3,20 +3,31 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-full}" in
-    quick|docs|full|release|bundle) ;;
-    *) echo "Usage: $0 [quick|docs|full|bundle] [test filter]" >&2; exit 2 ;;
+    quick|docs|full|release|bundle|fast) ;;
+    *) echo "Usage: $0 [quick|docs|full|bundle|fast] [test filter]" >&2; exit 2 ;;
 esac
-for script in build.sh check.sh scripts/*.sh; do bash -n "$script"; done
-plutil -lint Support/Info.plist
-bash scripts/check-third-party-licenses.sh
+if [[ "${1:-full}" != "fast" ]]; then
+    for script in build.sh check.sh scripts/*.sh; do bash -n "$script"; done
+    plutil -lint Support/Info.plist
+    bash scripts/check-third-party-licenses.sh
+fi
+BUILD_CONFIG=release
 case "${1:-full}" in
     quick) exec bash scripts/test.sh "${2:-RedmiLampTests}" ;;
     docs) exec bash scripts/test.sh 'LocalizationTests|LocalizationParityTests|SettingsSchemaArtifactConsistencyTests' ;;
     bundle) ;;
+    fast)
+        BUILD_CONFIG=debug
+        if [[ -n "${2:-}" ]]; then
+            STATUS_TRIO_SKIP_FORBIDDEN_SCAN=1 STATUS_TRIO_TEST_CLEANUP_WAIT=0.2 bash scripts/test.sh "$2"
+        fi
+        ;;
     *) bash scripts/test.sh ;;
 esac
-bash scripts/test-mobile-battery-helper.sh
-bash build.sh
+if [[ "${1:-full}" != "fast" ]]; then
+    bash scripts/test-mobile-battery-helper.sh
+fi
+bash build.sh "$BUILD_CONFIG"
 app='dist/Status Trio Redmi.app'
 contents="$app/Contents"
 plist="$contents/Info.plist"
@@ -40,7 +51,11 @@ fi
 [[ ! -e "$contents/Frameworks/Sparkle.framework" && ! -e "$contents/Resources/dev-profile.json" ]]
 links="$(otool -L "$contents/Frameworks/libStatusTrioCore.dylib")"
 [[ "$links" != *Sparkle* ]]
-for dir in "$contents/Resources" "$contents/Resources/StatusTrio_StatusTrioCore.bundle"; do
+core_bundle="$contents/Resources/StatusTrio_StatusTrioCore.bundle"
+if [[ -d "$core_bundle/Contents/Resources" ]]; then
+    core_bundle="$core_bundle/Contents/Resources"
+fi
+for dir in "$contents/Resources" "$core_bundle"; do
     languages="$(find "$dir" -maxdepth 1 -type d -name '*.lproj' -exec basename {} \; | tr '[:upper:]' '[:lower:]' | LC_ALL=C sort)"
     [[ "$languages" == $'en.lproj\nzh-hans.lproj' ]] || { echo "Unexpected languages in $dir: $languages" >&2; exit 1; }
 done

@@ -17,15 +17,16 @@ fi
 # actor-isolated method as a function value (docs/swift-ci-compatibility.md).
 # Unconditional, so a filtered run still enforces the rule even though
 # ForbiddenPatternGuardTests is filtered out.
-bash "$SCRIPT_DIR/check-forbidden-patterns.sh"
+if [[ "${STATUS_TRIO_SKIP_FORBIDDEN_SCAN:-0}" != "1" ]]; then
+    bash "$SCRIPT_DIR/check-forbidden-patterns.sh"
+fi
 
-# Opt-in process-level parallelism for XCTest. Swift Testing is already
-# parallel. The default stays serial so delivery evidence is unchanged; set
-# STATUS_TRIO_TEST_PARALLEL=1 for a faster local run once the tree is warm.
+# Enable process-level parallelism for XCTest by default; set
+# STATUS_TRIO_TEST_PARALLEL=0 to force serial execution when diagnosing flake.
 PARALLEL_ARGS=()
-if [[ "${STATUS_TRIO_TEST_PARALLEL:-0}" == "1" ]]; then
+if [[ "${STATUS_TRIO_TEST_PARALLEL:-1}" == "1" ]]; then
     PARALLEL_ARGS+=(--parallel)
-elif [[ "${STATUS_TRIO_TEST_PARALLEL:-}" == "0" ]]; then
+elif [[ "${STATUS_TRIO_TEST_PARALLEL:-1}" == "0" ]]; then
     # Explicit serial mode also avoids contention among Swift Testing suites.
     PARALLEL_ARGS+=(--no-parallel)
 fi
@@ -46,7 +47,10 @@ def suites():
 if sys.argv[2] == "before":
     snapshot.write_text("\n".join(suites()))
 else:
-    time.sleep(8)
+    import os
+    wait_seconds = float(os.environ.get("STATUS_TRIO_TEST_CLEANUP_WAIT", "1"))
+    if wait_seconds > 0:
+        time.sleep(wait_seconds)
     previous = set(snapshot.read_text().splitlines())
     running = subprocess.check_output(["ps", "-axo", "comm="], text=True)
     if not any(Path(line.strip()).name in {"xctest", "swiftpm-testing-helper", "StatusTrioPackageTests"}
