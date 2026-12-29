@@ -73,7 +73,7 @@ struct SettingsView: View {
     enum Section: String, CaseIterable, Identifiable {
         case appIcon
         case battery
-        case keepAwake, signalSources, mijia
+        case keepAwake, signalSources, mijia, pocket
         case network
         case bluetooth
         case audio
@@ -98,6 +98,7 @@ struct SettingsView: View {
             case .battery: return .symbol(SymbolFallback.name("battery.100percent", "battery.100"))
             case .signalSources: return .symbol("display.2")
             case .mijia: return .symbol("house.fill")
+            case .pocket: return .symbol("video.fill")
             case .keepAwake: return .symbol("square.grid.2x2.fill")
             case .network: return .symbol("wifi")
             case .bluetooth: return .bluetoothRune
@@ -120,6 +121,7 @@ struct SettingsView: View {
             case .battery: return .green
             case .signalSources: return .blue
             case .mijia: return .teal
+            case .pocket: return .orange
             case .keepAwake: return .indigo
             case .network: return .blue
             case .bluetooth: return .blue
@@ -141,6 +143,7 @@ struct SettingsView: View {
             case .battery: return localization.string(.settingsTabBattery)
             case .signalSources: return localization.string(.signalSources)
             case .mijia: return localization.string(.mijia)
+            case .pocket: return localization.string(.pocketTitle)
             case .keepAwake: return localization.string(.settingsPopupOrderQuickActions)
             case .network: return localization.string(.settingsTabNetwork)
             case .bluetooth: return localization.string(.settingsTabBluetooth)
@@ -527,6 +530,8 @@ struct SettingsView: View {
             SignalSettings(store: store)
         case .mijia:
             TerminalSettings(store: store)
+        case .pocket:
+            PocketSettings()
         case .keepAwake:
             QuickActionsSectionView(store: store, hasBattery: statusStore.snapshot.battery.isPresent)
         case .network:
@@ -601,7 +606,7 @@ struct SettingsView: View {
     static let width: CGFloat = 940
     /// Tall enough for the full sidebar to be visible without scrolling on a
     /// normal display. Short screens clamp to their visible area.
-    static let height: CGFloat = 650
+    static let height: CGFloat = 676
 
     /// First-open content size. The saved frame still wins on later launches.
     static func defaultContentSize(for visibleFrame: NSRect?) -> NSSize {
@@ -619,5 +624,5 @@ struct SettingsView: View {
     /// shorter screens. Growing past this (zoom, full screen, manual resizing)
     /// stays free (#304).
     static let minimumWidth: CGFloat = 940
-    static let minimumHeight: CGFloat = 650
+    static let minimumHeight: CGFloat = 676
 }

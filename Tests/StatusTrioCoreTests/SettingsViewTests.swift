@@ -25,15 +25,15 @@ final class SettingsViewTests: XCTestCase {
     }
 
     func testSettingsViewDimensionsAndSections() {
-        XCTAssertEqual(SettingsView.Section.allCases.count, 15)
+        XCTAssertEqual(SettingsView.Section.allCases.count, 16)
         XCTAssertEqual(SettingsView.sidebarWidth, 196)
         XCTAssertEqual(SettingsView.width, 940)
-        XCTAssertEqual(SettingsView.height, 650)
+        XCTAssertEqual(SettingsView.height, 676)
         // The window opens at its minimum and can only grow: a narrower detail
         // column makes the menu-bar instance page drop to the compact picker
         // bar, which carries no per-instance on/off switch.
         XCTAssertEqual(SettingsView.minimumWidth, 940)
-        XCTAssertEqual(SettingsView.minimumHeight, 650)
+        XCTAssertEqual(SettingsView.minimumHeight, 676)
         XCTAssertGreaterThanOrEqual(SettingsView.width, SettingsView.minimumWidth)
         XCTAssertGreaterThanOrEqual(SettingsView.height, SettingsView.minimumHeight)
         XCTAssertGreaterThan(
