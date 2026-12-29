@@ -1954,3 +1954,6 @@
 "panel.local.Feedback" = "突出显示异常状态";
 "panel.local.Screen" = "用电源图标控制熄屏和亮屏";
 "panel.local.Updating" = "正在刷新";
+
+"hardware.detail.topApps.memorySummary" = "总计 %@ · %d processes";
+"audio.routeLock.diagnostic" = "音频锁定 · %@";

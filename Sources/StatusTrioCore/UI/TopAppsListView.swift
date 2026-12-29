@@ -107,6 +107,7 @@ struct TopAppsListView: View {
                         networkHeader
                     } else if metric == .memory {
                         memoryHeader
+                        memorySummary(liveRows)
                     }
                     ForEach(displayRows) { row in
                         rowView(row)
@@ -238,6 +239,17 @@ struct TopAppsListView: View {
 
     /// Column labels for the two memory measurements, aligned with the values
     /// below them.
+    private func memorySummary(_ rows: [TopAppRow]) -> some View {
+        let total = rows.reduce(0) { $0 + $1.value }
+        let processes = rows.reduce(0) { $0 + $1.processCount }
+        return Text(localization.format(.hardwareDetailTopAppsMemorySummary,
+                                         ByteCountFormatter.string(fromByteCount: Int64(total), countStyle: .memory),
+                                         processes))
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
     private var memoryHeader: some View {
         HStack(spacing: 8) {
             Color.clear.frame(width: 16, height: 10)

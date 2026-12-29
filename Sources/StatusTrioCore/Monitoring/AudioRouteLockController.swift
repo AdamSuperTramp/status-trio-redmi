@@ -9,11 +9,16 @@ private let audioRouteLockLogger = Logger(
 
 @MainActor
 protocol AudioRouteLockControlling: AnyObject {
-    /// nil releases the lock. The previously selected device is not restored.
+    var diagnostic: AudioRouteLockDiagnostic { get }
     func setLockTarget(_ uid: String?)
-    /// Rechecks after a missed CoreAudio notification (for example after wake).
     func recover()
     func stop()
+}
+
+extension AudioRouteLockControlling {
+    var diagnostic: AudioRouteLockDiagnostic {
+        AudioRouteLockDiagnostic(status: "unknown", correctionCount: 0, lastEvent: nil)
+    }
 }
 
 /// Keeps every system default route in one direction on the locked device.
@@ -41,6 +46,8 @@ final class AudioRouteLockController: AudioRouteLockControlling {
     private var isBackingOff = false
     private var recentCorrectionAttempts: [Date] = []
     private var isStopped = false
+    private(set) var diagnosticState = AudioRouteLockDiagnostic(status: "unlocked", correctionCount: 0, lastEvent: nil)
+    var diagnostic: AudioRouteLockDiagnostic { diagnosticState }
 
     init(
         hardware: any AudioRouteLockHardware,
@@ -72,6 +79,7 @@ final class AudioRouteLockController: AudioRouteLockControlling {
 
         targetUID = nextUID
         retryAttempts = 0
+        diagnosticState = AudioRouteLockDiagnostic(status: nextUID == nil ? "unlocked" : "waiting", correctionCount: 0, lastEvent: nil)
         cancelRetry()
         cancelBackoff()
         recentCorrectionAttempts.removeAll()
@@ -115,6 +123,7 @@ final class AudioRouteLockController: AudioRouteLockControlling {
                 return
             }
             guard !isTargetActive(reading, id: target.id) else {
+                diagnosticState = AudioRouteLockDiagnostic(status: "locked", correctionCount: diagnosticState.correctionCount, lastEvent: diagnosticState.lastEvent)
                 retryAttempts = 0
                 cancelRetry()
                 return
@@ -123,6 +132,7 @@ final class AudioRouteLockController: AudioRouteLockControlling {
             guard recordCorrectionAttempt() else { return }
             do {
                 try hardware.selectDefault(target.id)
+                diagnosticState = AudioRouteLockDiagnostic(status: "corrected", correctionCount: diagnosticState.correctionCount + 1, lastEvent: "defaultChanged")
                 retryAttempts = 0
                 cancelRetry()
             } catch {
@@ -160,6 +170,7 @@ final class AudioRouteLockController: AudioRouteLockControlling {
     }
 
     private func receive(_ event: AudioRouteLockEvent) {
+        diagnosticState = AudioRouteLockDiagnostic(status: "event", correctionCount: diagnosticState.correctionCount, lastEvent: String(describing: event))
         guard !isStopped, targetUID != nil else { return }
         switch event {
         case .defaultChanged, .devicesChanged, .serviceRestarted:
@@ -194,6 +205,7 @@ final class AudioRouteLockController: AudioRouteLockControlling {
     private func beginBackoff() {
         guard !isStopped else { return }
         isBackingOff = true
+        diagnosticState = AudioRouteLockDiagnostic(status: "backingOff", correctionCount: diagnosticState.correctionCount, lastEvent: "contention")
         cancelRetry()
         backoffTask?.cancel()
         backoffTask = Task { @MainActor [weak self] in

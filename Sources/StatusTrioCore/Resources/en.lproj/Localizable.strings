@@ -1953,3 +1953,6 @@
 "panel.local.Feedback" = "Highlight errors and unknown states";
 "panel.local.Screen" = "Use the power icon for the display";
 "panel.local.Updating" = "Refreshing";
+
+"hardware.detail.topApps.memorySummary" = "Total %@ · %d processes";
+"audio.routeLock.diagnostic" = "Route lock · %@";

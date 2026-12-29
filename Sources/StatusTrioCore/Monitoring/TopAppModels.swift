@@ -89,19 +89,23 @@ struct TopAppRow: Equatable, Identifiable, Sendable {
     /// The second measurement shown beside `value` (currently resident bytes on
     /// the memory page). Nil for every metric that has only one column.
     let secondaryValue: Double?
+    /// Number of helper processes combined into this application row.
+    let processCount: Int
 
     init(id: TopAppIdentity,
          name: String,
          applicationPath: String?,
          value: Double,
          upload: Double?,
-         secondaryValue: Double? = nil) {
+         secondaryValue: Double? = nil,
+         processCount: Int = 1) {
         self.id = id
         self.name = name
         self.applicationPath = applicationPath
         self.value = value
         self.upload = upload
         self.secondaryValue = secondaryValue
+        self.processCount = max(1, processCount)
     }
 }
 

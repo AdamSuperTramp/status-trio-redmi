@@ -59,6 +59,12 @@ struct AudioRouteLockSnapshot: Equatable, Sendable {
     let defaultDeviceIDs: [AudioDeviceID?]
 }
 
+struct AudioRouteLockDiagnostic: Equatable, Sendable {
+    let status: String
+    let correctionCount: Int
+    let lastEvent: String?
+}
+
 enum AudioRouteLockEvent: Sendable {
     case defaultChanged
     case devicesChanged

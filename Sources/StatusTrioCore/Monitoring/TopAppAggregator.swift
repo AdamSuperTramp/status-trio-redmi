@@ -28,9 +28,11 @@ enum TopAppAggregator {
                 applicationPath: resolution.applicationPath,
                 value: 0,
                 upload: 0,
-                secondaryValue: nil
+                secondaryValue: nil,
+                processCount: 0
             )
             row.value += sample.value
+            row.processCount += 1
             row.upload += upload
             if let secondary = sample.secondaryValue, secondary.isFinite, secondary >= 0 {
                 row.secondaryValue = (row.secondaryValue ?? 0) + secondary
@@ -65,7 +67,8 @@ enum TopAppAggregator {
                 applicationPath: entry.row.applicationPath,
                 value: entry.row.value,
                 upload: metric == .network ? entry.row.upload : nil,
-                secondaryValue: metric == .memory ? entry.row.secondaryValue : nil
+                secondaryValue: metric == .memory ? entry.row.secondaryValue : nil,
+                processCount: entry.row.processCount
             )
         }
     }
@@ -76,5 +79,6 @@ enum TopAppAggregator {
         var value: Double
         var upload: Double
         var secondaryValue: Double?
+        var processCount: Int
     }
 }

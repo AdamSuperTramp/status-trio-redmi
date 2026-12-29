@@ -136,6 +136,8 @@ final class SystemStatusStore: ObservableObject {
     let hardwareMetrics: HardwareMetricsService
     /// The visible hardware detail page's on-demand top-application list.
     let topApps: TopAppsService
+    var inputLockDiagnostic: AudioRouteLockDiagnostic? { inputLock?.diagnostic }
+    var outputLockDiagnostic: AudioRouteLockDiagnostic? { outputLock?.diagnostic }
     let wifiNetworks: WiFiNetworkController
     /// The wired link's address configuration. Read while the popover is open on
     /// an Ethernet connection and dropped when either stops being true, so the
