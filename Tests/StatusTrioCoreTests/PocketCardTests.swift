@@ -5,10 +5,11 @@ import XCTest
 final class PocketCardTests: XCTestCase {
     func testParseStatusJSON() throws {
         let json = """
-        {"mounted":true,"dest":"~/Movies/Pocket","pendingCount":3,"pendingBytes":21879984}
+        {"mounted":true,"syncing":true,"dest":"~/Movies/Pocket","pendingCount":3,"pendingBytes":21879984}
         """
         let parsed = try XCTUnwrap(PocketMonitor.parseJSON(json.data(using: .utf8)))
         XCTAssertTrue(parsed.mounted)
+        XCTAssertTrue(parsed.syncing)
         XCTAssertEqual(parsed.dest, "~/Movies/Pocket")
         XCTAssertEqual(parsed.pendingCount, 3)
         XCTAssertEqual(parsed.pendingBytes, 21_879_984)

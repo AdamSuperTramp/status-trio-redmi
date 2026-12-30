@@ -4,6 +4,7 @@ import SwiftUI
 
 struct PocketSyncReading: Equatable, Decodable, Sendable {
     var mounted: Bool = false
+    var syncing: Bool = false
     var dest: String = "~/Movies/Pocket"
     var pendingCount: Int = 0
     var pendingBytes: Int64 = 0
@@ -17,12 +18,13 @@ struct PocketSyncReading: Equatable, Decodable, Sendable {
     static let unmounted = PocketSyncReading()
 
     enum CodingKeys: String, CodingKey {
-        case mounted, dest, pendingCount, pendingBytes, cleanableCount, cleanableBytes
+        case mounted, syncing, dest, pendingCount, pendingBytes, cleanableCount, cleanableBytes
         case copied, copiedBytes, canceled, error
     }
 
     init(
         mounted: Bool = false,
+        syncing: Bool = false,
         dest: String = "~/Movies/Pocket",
         pendingCount: Int = 0,
         pendingBytes: Int64 = 0,
@@ -34,6 +36,7 @@ struct PocketSyncReading: Equatable, Decodable, Sendable {
         error: String? = nil
     ) {
         self.mounted = mounted
+        self.syncing = syncing
         self.dest = dest
         self.pendingCount = pendingCount
         self.pendingBytes = pendingBytes
@@ -48,6 +51,7 @@ struct PocketSyncReading: Equatable, Decodable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         mounted = try c.decodeIfPresent(Bool.self, forKey: .mounted) ?? false
+        syncing = try c.decodeIfPresent(Bool.self, forKey: .syncing) ?? false
         dest = try c.decodeIfPresent(String.self, forKey: .dest) ?? "~/Movies/Pocket"
         pendingCount = try c.decodeIfPresent(Int.self, forKey: .pendingCount) ?? 0
         pendingBytes = try c.decodeIfPresent(Int64.self, forKey: .pendingBytes) ?? 0
@@ -67,6 +71,7 @@ final class PocketMonitor: ObservableObject {
     @Published private(set) var reading: PocketSyncReading = .unmounted
     @Published private(set) var readingNow = false
     @Published private(set) var syncing = false
+    @Published private(set) var externalSyncing = false
     @Published private(set) var cleaning = false
     @Published private(set) var ejecting = false
     @Published private(set) var errorMessage: String? = nil
@@ -77,6 +82,9 @@ final class PocketMonitor: ObservableObject {
     private let pythonPath = "/opt/homebrew/bin/python3"
     private var mountObserver: NSObjectProtocol?
     private var unmountObserver: NSObjectProtocol?
+    private var hsSyncStartObserver: NSObjectProtocol?
+    private var hsSyncFinishObserver: NSObjectProtocol?
+    private var hsChangedObserver: NSObjectProtocol?
     private var activeTask: Task<Void, Never>?
 
     init(
@@ -90,10 +98,10 @@ final class PocketMonitor: ObservableObject {
         self.statePath = statePath ?? "\(home)/Projects/hammerspoon-config/.state/pocket4-sync.json"
     }
 
-    var busy: Bool { readingNow || syncing || cleaning || ejecting }
+    var busy: Bool { readingNow || syncing || externalSyncing || cleaning || ejecting }
 
     var isVisible: Bool {
-        reading.mounted || syncing || cleaning || ejecting
+        reading.mounted || syncing || externalSyncing || cleaning || ejecting
     }
 
     private var dcimMounted: Bool {
@@ -136,9 +144,11 @@ final class PocketMonitor: ObservableObject {
             readingNow = false
             if let parsed = Self.parseJSON(output) {
                 reading = parsed
+                externalSyncing = parsed.syncing
                 errorMessage = parsed.error
             } else if !dcimMounted {
                 reading = .unmounted
+                externalSyncing = false
                 errorMessage = nil
             } else {
                 reading.mounted = true
@@ -146,6 +156,9 @@ final class PocketMonitor: ObservableObject {
         }
     }
 
+    private static let hsSenderObject = "org.hammerspoon.Hammerspoon"
+    private static let hsSyncStartedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.hsSyncStarted")
+    private static let hsSyncFinishedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.hsSyncFinished")
     private static let syncStartedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketSyncStarted")
     private static let syncFinishedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketSyncFinished")
     private static let cleanStartedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketCleanStarted")
@@ -162,7 +175,7 @@ final class PocketMonitor: ObservableObject {
     }
 
     func sync() {
-        guard !syncing && !cleaning, dcimMounted, scriptAvailable else { return }
+        guard !syncing && !externalSyncing && !cleaning, dcimMounted, scriptAvailable else { return }
         activeTask?.cancel()
         readingNow = false
         syncing = true
@@ -176,6 +189,7 @@ final class PocketMonitor: ObservableObject {
             postDistributed(Self.syncFinishedNotification)
             if let parsed = Self.parseJSON(output) {
                 reading = parsed
+                externalSyncing = parsed.syncing
                 errorMessage = parsed.error
             } else {
                 refresh()
@@ -184,7 +198,7 @@ final class PocketMonitor: ObservableObject {
     }
 
     func clean() {
-        guard !syncing && !cleaning && !ejecting, dcimMounted, scriptAvailable else { return }
+        guard !syncing && !externalSyncing && !cleaning && !ejecting, dcimMounted, scriptAvailable else { return }
         activeTask?.cancel()
         readingNow = false
         cleaning = true
@@ -198,6 +212,7 @@ final class PocketMonitor: ObservableObject {
             postDistributed(Self.cleanFinishedNotification)
             if let parsed = Self.parseJSON(output) {
                 reading = parsed
+                externalSyncing = parsed.syncing
                 errorMessage = parsed.error
             } else {
                 refresh()
@@ -264,6 +279,36 @@ final class PocketMonitor: ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor in self?.checkMountAndRefresh() }
         }
+        let dnc = DistributedNotificationCenter.default()
+        hsSyncStartObserver = dnc.addObserver(
+            forName: Self.hsSyncStartedNotification,
+            object: Self.hsSenderObject,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.externalSyncing = true
+                self?.errorMessage = nil
+            }
+        }
+        hsSyncFinishObserver = dnc.addObserver(
+            forName: Self.hsSyncFinishedNotification,
+            object: Self.hsSenderObject,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.externalSyncing = false
+                self?.refresh()
+            }
+        }
+        hsChangedObserver = dnc.addObserver(
+            forName: Self.pocketChangedNotification,
+            object: Self.hsSenderObject,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.checkMountAndRefresh()
+            }
+        }
     }
 
     private func stopWorkspaceObservers() {
@@ -272,6 +317,13 @@ final class PocketMonitor: ObservableObject {
         if let unmountObserver { center.removeObserver(unmountObserver) }
         mountObserver = nil
         unmountObserver = nil
+        let dnc = DistributedNotificationCenter.default()
+        if let hsSyncStartObserver { dnc.removeObserver(hsSyncStartObserver) }
+        if let hsSyncFinishObserver { dnc.removeObserver(hsSyncFinishObserver) }
+        if let hsChangedObserver { dnc.removeObserver(hsChangedObserver) }
+        hsSyncStartObserver = nil
+        hsSyncFinishObserver = nil
+        hsChangedObserver = nil
     }
 
     nonisolated static func parseJSON(_ data: Data?) -> PocketSyncReading? {
@@ -464,10 +516,10 @@ struct PocketCard: View {
 
     private var hasPending: Bool { monitor.reading.pendingCount > 0 }
     private var hasCleanable: Bool { monitor.reading.cleanableCount > 0 }
-    private var isWorking: Bool { monitor.syncing || monitor.cleaning || monitor.ejecting }
+    private var isWorking: Bool { monitor.syncing || monitor.externalSyncing || monitor.cleaning || monitor.ejecting }
 
     private var subtitleText: String {
-        if monitor.syncing { return l.string(.pocketSyncing) }
+        if monitor.syncing || monitor.externalSyncing { return l.string(.pocketSyncing) }
         if monitor.cleaning { return l.string(.pocketCleaning) }
         if monitor.ejecting { return l.string(.pocketEjecting) }
         if let err = monitor.errorMessage, !err.isEmpty { return err }
