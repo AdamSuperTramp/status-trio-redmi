@@ -1981,6 +1981,11 @@
 "pocket.settings.automationGroup" = "Automation";
 "pocket.settings.autoCopy" = "Auto-Copy on Connect";
 "pocket.settings.autoCopyDesc" = "Open Finder and copy new media with the native progress bar when connected. Pocket media is never deleted.";
+"pocket.settings.autoDelete" = "Auto-Clean Card After Copy";
+"pocket.settings.autoDeleteDesc" = "Only runs after an error-free auto-copy when exact size, head/mid/tail digest, and container checks pass (keeps .Trashes).";
+"pocket.settings.autoDelete.confirmTitle" = "Enable Auto-Clean on Card?";
+"pocket.settings.autoDelete.confirmBody" = "After an auto-copy passes verification, matching files on Pocket 4 will be deleted, leaving only the Mac copy. Any error, cancel, or failed check skips deletion and stays mounted.";
+"pocket.settings.autoDelete.confirmAction" = "Enable";
 "pocket.settings.dest" = "Destination Folder";
 "pocket.settings.chooseDir" = "Choose…";
 "pocket.settings.autoEject" = "Auto-Eject After Sync";

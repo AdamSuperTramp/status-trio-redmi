@@ -1982,6 +1982,11 @@
 "pocket.settings.automationGroup" = "自动化";
 "pocket.settings.autoCopy" = "插线自动复制";
 "pocket.settings.autoCopyDesc" = "发现新素材时自动打开访达并复制，显示原生进度条；不会删除卡内素材。";
+"pocket.settings.autoDelete" = "复制校验后自动清理";
+"pocket.settings.autoDeleteDesc" = "仅在本次自动复制无取消无报错，且通过字节数、头中尾指纹与容器校验后删卡内素材（不动 .Trashes）。";
+"pocket.settings.autoDelete.confirmTitle" = "开启「自动清理卡内素材」？";
+"pocket.settings.autoDelete.confirmBody" = "开启后，插线自动复制并校验通过会自动删除 Pocket 4 卡内对应素材，届时仅 Mac 保留唯一副本。若复制取消、报错或校验未通过，则跳过删除并保留连接。";
+"pocket.settings.autoDelete.confirmAction" = "确认开启";
 "pocket.settings.dest" = "目标文件夹";
 "pocket.settings.chooseDir" = "选择目录…";
 "pocket.settings.autoEject" = "同步后自动推出";

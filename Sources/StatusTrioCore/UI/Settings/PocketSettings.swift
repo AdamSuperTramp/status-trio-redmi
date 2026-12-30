@@ -8,11 +8,12 @@ struct PocketPrefsSnapshot: Equatable, Decodable, Sendable {
     var pocketDest: String = "~/Movies/Pocket"
     var pocketAutoEject: Int = 60
     var pocketAutoCopy: Bool = false
+    var pocketAutoDelete: Bool = false
     var importedCount: Int = 0
     var error: String? = nil
 
     enum CodingKeys: String, CodingKey {
-        case ok, pocketSync, pocketDest, pocketAutoEject, pocketAutoCopy, importedCount, error
+        case ok, pocketSync, pocketDest, pocketAutoEject, pocketAutoCopy, pocketAutoDelete, importedCount, error
     }
 
     init(
@@ -21,6 +22,7 @@ struct PocketPrefsSnapshot: Equatable, Decodable, Sendable {
         pocketDest: String = "~/Movies/Pocket",
         pocketAutoEject: Int = 60,
         pocketAutoCopy: Bool = false,
+        pocketAutoDelete: Bool = false,
         importedCount: Int = 0,
         error: String? = nil
     ) {
@@ -29,6 +31,7 @@ struct PocketPrefsSnapshot: Equatable, Decodable, Sendable {
         self.pocketDest = pocketDest
         self.pocketAutoEject = pocketAutoEject
         self.pocketAutoCopy = pocketAutoCopy
+        self.pocketAutoDelete = pocketAutoDelete
         self.importedCount = importedCount
         self.error = error
     }
@@ -40,6 +43,7 @@ struct PocketPrefsSnapshot: Equatable, Decodable, Sendable {
         pocketDest = try c.decodeIfPresent(String.self, forKey: .pocketDest) ?? "~/Movies/Pocket"
         pocketAutoEject = try c.decodeIfPresent(Int.self, forKey: .pocketAutoEject) ?? 60
         pocketAutoCopy = try c.decodeIfPresent(Bool.self, forKey: .pocketAutoCopy) ?? false
+        pocketAutoDelete = try c.decodeIfPresent(Bool.self, forKey: .pocketAutoDelete) ?? false
         importedCount = try c.decodeIfPresent(Int.self, forKey: .importedCount) ?? 0
         error = try c.decodeIfPresent(String.self, forKey: .error)
     }
@@ -96,6 +100,12 @@ final class PocketSettingsStore: ObservableObject {
         guard snapshot.pocketAutoCopy != enabled else { return }
         snapshot.pocketAutoCopy = enabled
         enqueueWrite(patch: "pocketAutoCopy=\(enabled ? "true" : "false")", refreshMonitor: false)
+    }
+
+    func setAutoDelete(_ enabled: Bool) {
+        guard snapshot.pocketAutoDelete != enabled else { return }
+        snapshot.pocketAutoDelete = enabled
+        enqueueWrite(patch: "pocketAutoDelete=\(enabled ? "true" : "false")", refreshMonitor: false)
     }
 
     func chooseDirectory(prompt: String) {
@@ -185,6 +195,7 @@ final class PocketSettingsStore: ObservableObject {
                 result.pocketAutoEject = eject
             }
             if let autoCopy = prefs["pocketAutoCopy"] as? Bool { result.pocketAutoCopy = autoCopy }
+            if let autoDelete = prefs["pocketAutoDelete"] as? Bool { result.pocketAutoDelete = autoDelete }
         }
         result.importedCount = readImportedCount(statePath: statePath)
         return result
@@ -237,11 +248,21 @@ final class PocketSettingsStore: ObservableObject {
     }
 }
 
+private enum PocketAutoEjectOption: Int, Identifiable, CaseIterable {
+    case off = 0
+    case immediate = 1
+    case s30 = 30
+    case m1 = 60
+    case m3 = 180
+    case m5 = 300
+
+    var id: Int { rawValue }
+}
+
 struct PocketSettings: View {
     @EnvironmentObject private var l: Localization
     @StateObject private var store = PocketSettingsStore()
-
-    private static let ejectChoices = [0, 1, 30, 60, 180, 300]
+    @State private var confirmAutoDelete = false
 
     private func ejectLabel(_ seconds: Int) -> String {
         switch seconds {
@@ -272,25 +293,39 @@ struct PocketSettings: View {
 
                 SettingsDivider()
 
-                SettingsRow(
-                    "eject.fill",
+                SettingsToggleRow(
+                    symbol: "trash.circle.fill",
+                    tint: store.snapshot.pocketAutoDelete && store.snapshot.pocketAutoCopy ? .orange : .secondary,
+                    title: l.string(.pocketSettingsAutoDelete),
+                    subtitle: l.string(.pocketSettingsAutoDeleteDesc),
+                    isOn: Binding(
+                        get: { store.snapshot.pocketAutoDelete },
+                        set: { newValue in
+                            if newValue {
+                                confirmAutoDelete = true
+                            } else {
+                                store.setAutoDelete(false)
+                            }
+                        }
+                    )
+                )
+                .disabled(!store.isAvailable || !store.snapshot.pocketAutoCopy)
+
+                SettingsDivider()
+
+                SettingsMenuRow(
+                    symbol: "eject.fill",
                     tint: .teal,
                     title: l.string(.pocketSettingsAutoEject),
-                    subtitle: l.string(.pocketSettingsAutoEjectDesc)
-                ) {
-                    Picker("", selection: Binding(
-                        get: { store.snapshot.pocketAutoEject },
-                        set: { store.setAutoEject($0) }
-                    )) {
-                        ForEach(Self.ejectChoices, id: \.self) { seconds in
-                            Text(ejectLabel(seconds)).tag(seconds)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: SettingsMetrics.menuPickerWidth)
-                    .disabled(!store.isAvailable)
-                }
+                    subtitle: l.string(.pocketSettingsAutoEjectDesc),
+                    selection: Binding(
+                        get: { PocketAutoEjectOption(rawValue: store.snapshot.pocketAutoEject) ?? .m1 },
+                        set: { store.setAutoEject($0.rawValue) }
+                    ),
+                    options: PocketAutoEjectOption.allCases,
+                    label: { ejectLabel($0.rawValue) }
+                )
+                .disabled(!store.isAvailable)
 
                 if let err = store.errorMessage, !err.isEmpty {
                     SettingsDivider()
@@ -351,5 +386,13 @@ struct PocketSettings: View {
             }
         }
         .onAppear { store.load() }
+        .alert(l.string(.pocketSettingsAutoDeleteConfirmTitle), isPresented: $confirmAutoDelete) {
+            Button(l.string(.pocketCleanCancel), role: .cancel) {}
+            Button(l.string(.pocketSettingsAutoDeleteConfirmAction), role: .destructive) {
+                store.setAutoDelete(true)
+            }
+        } message: {
+            Text(l.string(.pocketSettingsAutoDeleteConfirmBody))
+        }
     }
 }

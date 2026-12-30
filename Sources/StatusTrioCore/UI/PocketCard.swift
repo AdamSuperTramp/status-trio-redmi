@@ -12,6 +12,7 @@ struct PocketSyncReading: Equatable, Decodable, Sendable {
     var cleanableBytes: Int64 = 0
     var copied: Int? = nil
     var copiedBytes: Int64? = nil
+    var deletedMedia: Int? = nil
     var canceled: Bool? = nil
     var error: String? = nil
 
@@ -19,7 +20,7 @@ struct PocketSyncReading: Equatable, Decodable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case mounted, syncing, dest, pendingCount, pendingBytes, cleanableCount, cleanableBytes
-        case copied, copiedBytes, canceled, error
+        case copied, copiedBytes, deletedMedia, canceled, error
     }
 
     init(
@@ -32,6 +33,7 @@ struct PocketSyncReading: Equatable, Decodable, Sendable {
         cleanableBytes: Int64 = 0,
         copied: Int? = nil,
         copiedBytes: Int64? = nil,
+        deletedMedia: Int? = nil,
         canceled: Bool? = nil,
         error: String? = nil
     ) {
@@ -44,6 +46,7 @@ struct PocketSyncReading: Equatable, Decodable, Sendable {
         self.cleanableBytes = cleanableBytes
         self.copied = copied
         self.copiedBytes = copiedBytes
+        self.deletedMedia = deletedMedia
         self.canceled = canceled
         self.error = error
     }
@@ -59,6 +62,7 @@ struct PocketSyncReading: Equatable, Decodable, Sendable {
         cleanableBytes = try c.decodeIfPresent(Int64.self, forKey: .cleanableBytes) ?? 0
         copied = try c.decodeIfPresent(Int.self, forKey: .copied)
         copiedBytes = try c.decodeIfPresent(Int64.self, forKey: .copiedBytes)
+        deletedMedia = try c.decodeIfPresent(Int.self, forKey: .deletedMedia)
         canceled = try c.decodeIfPresent(Bool.self, forKey: .canceled)
         error = try c.decodeIfPresent(String.self, forKey: .error)
     }
@@ -163,13 +167,14 @@ final class PocketMonitor: ObservableObject {
     private static let syncFinishedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketSyncFinished")
     private static let cleanStartedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketCleanStarted")
     private static let cleanFinishedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketCleanFinished")
+    private static let ejectedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketEjected")
     private static let pocketChangedNotification = Notification.Name("com.lingsmbp.StatusTrio.dev.redmiair.pocketChanged")
 
-    private func postDistributed(_ name: Notification.Name) {
+    private func postDistributed(_ name: Notification.Name, userInfo: [AnyHashable: Any]? = nil) {
         DistributedNotificationCenter.default().postNotificationName(
             name,
             object: "com.lingsmbp.StatusTrio.dev.redmiair",
-            userInfo: nil,
+            userInfo: userInfo,
             deliverImmediately: true
         )
     }
@@ -186,12 +191,19 @@ final class PocketMonitor: ObservableObject {
         activeTask = Task {
             let output = await Self.runProcess(executable: py, arguments: args)
             syncing = false
-            postDistributed(Self.syncFinishedNotification)
             if let parsed = Self.parseJSON(output) {
                 reading = parsed
                 externalSyncing = parsed.syncing
                 errorMessage = parsed.error
+                var info: [String: Any] = [
+                    "copied": parsed.copied ?? 0,
+                    "copiedBytes": parsed.copiedBytes ?? 0,
+                    "canceled": parsed.canceled ?? false,
+                ]
+                if let err = parsed.error, !err.isEmpty { info["error"] = err }
+                postDistributed(Self.syncFinishedNotification, userInfo: info)
             } else {
+                postDistributed(Self.syncFinishedNotification)
                 refresh()
             }
         }
@@ -209,12 +221,15 @@ final class PocketMonitor: ObservableObject {
         activeTask = Task {
             let output = await Self.runProcess(executable: py, arguments: args)
             cleaning = false
-            postDistributed(Self.cleanFinishedNotification)
             if let parsed = Self.parseJSON(output) {
                 reading = parsed
                 externalSyncing = parsed.syncing
                 errorMessage = parsed.error
+                var info: [String: Any] = ["deletedMedia": parsed.deletedMedia ?? 0]
+                if let err = parsed.error, !err.isEmpty { info["error"] = err }
+                postDistributed(Self.cleanFinishedNotification, userInfo: info)
             } else {
+                postDistributed(Self.cleanFinishedNotification)
                 refresh()
             }
         }
@@ -234,6 +249,7 @@ final class PocketMonitor: ObservableObject {
             if ok {
                 reading = .unmounted
                 errorMessage = nil
+                postDistributed(Self.ejectedNotification)
             } else {
                 errorMessage = failMessage
             }
