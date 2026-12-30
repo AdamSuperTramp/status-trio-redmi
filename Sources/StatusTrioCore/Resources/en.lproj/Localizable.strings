@@ -2000,4 +2000,4 @@
 "pocket.settings.ledgerTitle" = "Imported Media Ledger";
 "pocket.settings.ledgerCount" = "%d files recorded";
 "pocket.settings.resetLedger" = "Reset History";
-"pocket.settings.hint" = "Skips .LRF and .SRT files, preserves original filenames, and groups into YYYY-MM-DD_N folders. Shared with Hammerspoon.";
+"pocket.settings.hint" = "Skips .LRF and .SRT files, preserves original filenames, and groups into YYYY-MM-DD folders. Shared with Hammerspoon.";

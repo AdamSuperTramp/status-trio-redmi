@@ -2001,4 +2001,4 @@
 "pocket.settings.ledgerTitle" = "已导入防重记录";
 "pocket.settings.ledgerCount" = "已记录 %d 个文件";
 "pocket.settings.resetLedger" = "重置记录";
-"pocket.settings.hint" = "自动跳过 .LRF 与 .SRT，保留原始文件名并按 YYYY-MM-DD_N 归档。与 Hammerspoon 共享同一份本机设置。";
+"pocket.settings.hint" = "自动跳过 .LRF 与 .SRT，保留原始文件名并按拍摄日期 YYYY-MM-DD 归档。与 Hammerspoon 共享同一份本机设置。";
