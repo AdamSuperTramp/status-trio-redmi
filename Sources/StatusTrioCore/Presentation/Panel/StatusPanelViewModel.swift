@@ -364,6 +364,7 @@ final class StatusPanelViewModel: ObservableObject {
                     || settings.showsConversationAwarenessControls,
                 showsSpatialAudioControls: settings.showsSpatialAudioControls,
                 showsConversationAwarenessControls: settings.showsConversationAwarenessControls,
+                audioCenterIcons: settings.audioCenterIcons,
                 localization: localization
             )
         )
@@ -371,6 +372,7 @@ final class StatusPanelViewModel: ObservableObject {
             store.liveInput,
             deviceList: settings.inputDeviceListPreferences,
             lockPreferences: settings.inputLockPreferences,
+            audioCenterIcons: settings.audioCenterIcons,
             localization: localization
         )
         inputSource = InputSourcePanelMapper.map(
@@ -671,6 +673,20 @@ final class StatusPanelViewModel: ObservableObject {
             .sink { [weak self] colors in
                 guard let self, self.panelAudioRoleColors != colors else { return }
                 self.panelAudioRoleColors = colors
+            }
+            .store(in: &cancellables)
+
+        settings.$audioCenterIcons
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.publishVolume(self.mapVolume(self.store.liveVolume))
+                let mappedInput = self.mapInput(self.store.liveInput)
+                if self.audioInput != mappedInput {
+                    self.audioInput = mappedInput
+                }
+                self.refreshBluetooth()
             }
             .store(in: &cancellables)
 
@@ -1080,6 +1096,7 @@ final class StatusPanelViewModel: ObservableObject {
             showsBatteryLevels: settings.showsBluetoothBatteryLevels,
             showsNearbyBatteryDevices: settings.showsNearbyBluetoothBatteryDevices,
             confirmingAddress: controller.pendingDisconnectConfirmation,
+            audioCenterIcons: settings.audioCenterIcons,
             localization: localization
         )
         if bluetooth != state { bluetooth = state }
@@ -1137,6 +1154,7 @@ final class StatusPanelViewModel: ObservableObject {
                 || settings.showsConversationAwarenessControls,
             showsSpatialAudioControls: settings.showsSpatialAudioControls,
             showsConversationAwarenessControls: settings.showsConversationAwarenessControls,
+            audioCenterIcons: settings.audioCenterIcons,
             localization: localization
         )
     }
@@ -1204,6 +1222,7 @@ final class StatusPanelViewModel: ObservableObject {
             status,
             deviceList: settings.inputDeviceListPreferences,
             lockPreferences: settings.inputLockPreferences,
+            audioCenterIcons: settings.audioCenterIcons,
             localization: localization
         )
     }

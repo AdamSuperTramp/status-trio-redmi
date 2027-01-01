@@ -59,6 +59,7 @@ struct BluetoothDeviceRow: View {
     /// dims, preserving its role hue; the row stops being an action button.
     var isDimmed = false
     @AppStorage("local.panel.batteryColor") private var colorLevels = true
+    @AppStorage(AudioCenterIcons.storageKey) private var audioCenterIconsData: Data?
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             deviceRow
@@ -233,7 +234,10 @@ struct BluetoothDeviceRow: View {
                         : Color.secondary.opacity(0.14)
                 )
             AudioOutputDeviceIconView(
-                source: AudioDeviceIconSourceResolver.source(for: device)
+                source: AudioDeviceIconSourceResolver.source(
+                    for: device,
+                    audioCenterIcons: AudioCenterIcons.decode(from: audioCenterIconsData)
+                )
             )
                 .foregroundStyle(highlighted ? style.foreground : Color.secondary)
         }

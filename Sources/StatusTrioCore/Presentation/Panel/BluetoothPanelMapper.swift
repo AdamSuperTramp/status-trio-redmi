@@ -14,6 +14,7 @@ enum BluetoothPanelMapper {
         showsBatteryLevels: Bool,
         showsNearbyBatteryDevices: Bool,
         confirmingAddress: String?,
+        audioCenterIcons: AudioCenterIcons = .init(),
         localization: Localization
     ) -> BluetoothPanelState {
         let visibleNearby = BluetoothNearbyBatteryListPresentation.visibleDevices(
@@ -44,6 +45,7 @@ enum BluetoothPanelMapper {
                     $0,
                     batteryLevels: showsBatteryLevels ? merged.batteryLevels : [:],
                     actionStates: actionStates,
+                    audioCenterIcons: audioCenterIcons,
                     localization: localization
                 )
             }
@@ -114,6 +116,7 @@ enum BluetoothPanelMapper {
         _ device: BluetoothDevice,
         batteryLevels: [String: BluetoothBatteryLevel],
         actionStates: [String: BluetoothDeviceActionState],
+        audioCenterIcons: AudioCenterIcons = .init(),
         localization: Localization
     ) -> PanelBluetoothDeviceRow {
         let address = BluetoothBatteryReader.normalizedAddress(device.id)
@@ -151,11 +154,25 @@ enum BluetoothPanelMapper {
         case .connectFailed, .disconnectFailed: statusTint = .critical
         case .connected, .notConnected, .connecting, .disconnecting: statusTint = .secondary
         }
+        let resolvedIcon = AudioDeviceIconSourceResolver.source(
+            for: device,
+            audioCenterIcons: audioCenterIcons
+        )
+        let icon: IconSymbolSource = switch resolvedIcon {
+        case let .symbol(name, variableValue, fallback):
+            .symbol(
+                name: name,
+                variableValue: variableValue,
+                fallback: fallback ?? "dot.radiowaves.left.and.right"
+            )
+        default:
+            resolvedIcon
+        }
         return PanelBluetoothDeviceRow(
             address: address,
             title: device.name,
             subtitle: statusText,
-            icon: .symbol(name: BluetoothDeviceRowIcon.symbolName(for: device), variableValue: nil, fallback: "dot.radiowaves.left.and.right"),
+            icon: icon,
             batteryText: batterySegments?.plainText,
             batteryLayout: BluetoothDevicePresentation.batteryLayout(for: device, batteryLevels: batteryLevels),
             batterySegments: batterySegments,

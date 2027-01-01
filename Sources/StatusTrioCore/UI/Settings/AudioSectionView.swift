@@ -312,7 +312,12 @@ struct AudioSectionView: View {
                                     }
                                 }
                             ) {
-                                AudioOutputDeviceIconView(source: AudioPanelMapper.iconSource(for: device))
+                                AudioOutputDeviceIconView(
+                                    source: AudioPanelMapper.iconSource(
+                                        for: device,
+                                        audioCenterIcons: store.audioCenterIcons
+                                    )
+                                )
                                     .foregroundStyle(device.isCurrent ? Color.accentColor : Color.secondary)
                             }
                         }
@@ -394,7 +399,10 @@ struct AudioSectionView: View {
                                 }
                             ) {
                                 AudioOutputDeviceIconView(
-                                    source: AudioPanelMapper.iconSource(for: device)
+                                    source: AudioPanelMapper.iconSource(
+                                        for: device,
+                                        audioCenterIcons: store.audioCenterIcons
+                                    )
                                 )
                                     .foregroundStyle(isCurrent ? Color.accentColor : Color.secondary)
                             }

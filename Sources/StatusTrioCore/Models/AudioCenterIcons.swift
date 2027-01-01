@@ -66,9 +66,16 @@ struct AudioCenterStyle: Codable, Hashable, Sendable {
 
 /// Machine-local. Never include device names or UIDs in portable preferences.
 struct AudioCenterIcons: Codable, Hashable, Sendable {
+    static let storageKey = "local.audioCenterIcons.v1"
+
     struct Entry: Codable, Hashable, Sendable {
         var name: String
         var style: AudioCenterStyle
+    }
+
+    static func decode(from data: Data?) -> AudioCenterIcons {
+        guard let data else { return .init() }
+        return (try? JSONDecoder().decode(AudioCenterIcons.self, from: data)) ?? .init()
     }
 
     var devices: [String: Entry] = [:]
@@ -134,6 +141,72 @@ struct AudioCenterIcons: Codable, Hashable, Sendable {
         }
         if AudioOutputDeviceIcon.kind(for: device) == .builtInSpeaker { return .init() }
         return other
+    }
+
+    /// Returns the user-selected non-automatic glyph for an output device, if any.
+    func customGlyph(for device: AudioOutputDevice) -> AudioCenterGlyph? {
+        if let saved = devices[Self.key(device)] {
+            return saved.style.glyph == .automatic ? nil : saved.style.glyph
+        }
+        return customGlyph(matchingName: device.name)
+    }
+
+    /// Returns the user-selected non-automatic glyph for an input device by matching
+    /// its UID (including CoreAudio `:input` -> `:output` pairing) or device name.
+    func customGlyph(for device: AudioInputDevice) -> AudioCenterGlyph? {
+        if let uid = device.uid, !uid.isEmpty {
+            var candidateUIDs = [uid]
+            if let range = uid.range(of: ":input", options: [.backwards, .caseInsensitive]) {
+                let outputUID = uid.replacingCharacters(in: range, with: ":output")
+                candidateUIDs.append(outputUID)
+            }
+            for candidate in candidateUIDs {
+                for prefix in ["output:", "jack:"] {
+                    if let saved = devices[prefix + candidate] {
+                        return saved.style.glyph == .automatic ? nil : saved.style.glyph
+                    }
+                }
+            }
+        }
+        return customGlyph(matchingName: device.name)
+    }
+
+    /// Returns the user-selected non-automatic glyph for a Bluetooth audio device
+    /// by matching its normalized MAC address against saved CoreAudio UIDs, or by name.
+    func customGlyph(for device: BluetoothDevice) -> AudioCenterGlyph? {
+        guard case .audio = device.kind else { return nil }
+        let normalizedAddress = Self.normalizedIdentifier(device.id)
+        if !normalizedAddress.isEmpty {
+            for (key, entry) in devices where entry.style.glyph != .automatic {
+                guard let uid = Self.deviceUID(forKey: key) else { continue }
+                let normalizedUID = Self.normalizedIdentifier(uid)
+                if normalizedUID == normalizedAddress
+                    || normalizedUID.hasPrefix(normalizedAddress) {
+                    return entry.style.glyph
+                }
+            }
+        }
+        return customGlyph(matchingName: device.name)
+    }
+
+    private func customGlyph(matchingName rawName: String?) -> AudioCenterGlyph? {
+        guard let target = Self.normalizedName(rawName) else { return nil }
+        for entry in devices.values where entry.style.glyph != .automatic {
+            if Self.normalizedName(entry.name) == target {
+                return entry.style.glyph
+            }
+        }
+        return nil
+    }
+
+    private static func normalizedName(_ name: String?) -> String? {
+        guard let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else { return nil }
+        return trimmed.lowercased()
+    }
+
+    private static func normalizedIdentifier(_ value: String) -> String {
+        value.uppercased().filter { $0.isLetter || $0.isNumber }
     }
 
     func state(for volume: VolumeStatus, scale: Double) -> CenterState {

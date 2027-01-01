@@ -36,6 +36,7 @@ struct BluetoothStatusView: View {
     @ObservedObject var radioPower: BluetoothRadioPowerController
     @ObservedObject var mobileBatteryController: MobileBatteryController
     @EnvironmentObject private var localization: Localization
+    @AppStorage(AudioCenterIcons.storageKey) private var audioCenterIconsData: Data?
     let showsBatteryLevels: Bool
     var showsAppleDevicesAndBattery = false
     var nearbyBLESelections: [NearbyBLEDeviceSelection] = []
@@ -540,7 +541,12 @@ struct BluetoothStatusView: View {
                 ForEach(pins, id: \.id) { pin in
                     HStack(spacing: PanelLayout.gap / 2) {
                         if let device = pin.device {
-                            AudioOutputDeviceIconView(source: AudioDeviceIconSourceResolver.source(for: device))
+                            AudioOutputDeviceIconView(
+                                source: AudioDeviceIconSourceResolver.source(
+                                    for: device,
+                                    audioCenterIcons: AudioCenterIcons.decode(from: audioCenterIconsData)
+                                )
+                            )
                                 .frame(width: BluetoothPanelMetrics.iconColumnWidth, height: BluetoothPanelMetrics.iconColumnWidth)
                                 .foregroundStyle(pin.connected ? Color.accentColor : Color.secondary)
                         }

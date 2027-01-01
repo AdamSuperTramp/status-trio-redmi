@@ -4,23 +4,41 @@ import Foundation
 /// rows. Direction selects the tint and the surrounding control, never the
 /// device's silhouette.
 enum AudioDeviceIconSourceResolver {
-    static func source(for device: AudioOutputDevice) -> IconSymbolSource {
-        resolvedSource(
+    static func source(
+        for device: AudioOutputDevice,
+        audioCenterIcons: AudioCenterIcons = .init()
+    ) -> IconSymbolSource {
+        if let glyph = audioCenterIcons.customGlyph(for: device) {
+            return glyph.source
+        }
+        return resolvedSource(
             name: device.name,
             base: AudioOutputDeviceIcon.source(for: device),
             fallbackSymbol: AudioOutputDeviceIcon.symbolName(for: device)
         )
     }
 
-    static func source(for device: AudioInputDevice) -> IconSymbolSource {
-        resolvedSource(
+    static func source(
+        for device: AudioInputDevice,
+        audioCenterIcons: AudioCenterIcons = .init()
+    ) -> IconSymbolSource {
+        if let glyph = audioCenterIcons.customGlyph(for: device) {
+            return glyph.source
+        }
+        return resolvedSource(
             name: device.name,
             base: AudioOutputDeviceIcon.source(for: device),
             fallbackSymbol: AudioOutputDeviceIcon.symbolName(for: device)
         )
     }
 
-    static func source(for device: BluetoothDevice) -> IconSymbolSource {
+    static func source(
+        for device: BluetoothDevice,
+        audioCenterIcons: AudioCenterIcons = .init()
+    ) -> IconSymbolSource {
+        if let glyph = audioCenterIcons.customGlyph(for: device) {
+            return glyph.source
+        }
         if case .audio = device.kind,
            let artwork = AudioCenterGlyph.automaticArtwork(for: device.name) {
             return artwork.source

@@ -18,6 +18,7 @@ enum AudioPanelMapper {
         showsAirPodsSystemControls: Bool = true,
         showsSpatialAudioControls: Bool = true,
         showsConversationAwarenessControls: Bool = true,
+        audioCenterIcons: AudioCenterIcons = .init(),
         localization: Localization
     ) -> VolumePanelState {
         let scalar = readableScalar(status.scalar)
@@ -75,7 +76,7 @@ enum AudioPanelMapper {
             title: name,
             subtitle: subtitle,
             measurements: nil,
-            symbol: summaryIconDevice.map { iconSource(for: $0) }
+            symbol: summaryIconDevice.map { iconSource(for: $0, audioCenterIcons: audioCenterIcons) }
                 ?? .symbol(name: "speaker.wave.2.fill", variableValue: nil, fallback: nil),
             tint: .secondary,
             accessibilityLabel: localization.format(.commonLabelValue, accessibleName, subtitle),
@@ -126,6 +127,7 @@ enum AudioPanelMapper {
             lockPreferences: lockPreferences,
             lockTargetAvailable: lockTargetAvailable,
             lockTargetName: lockTargetName ?? localization.string(.volumeOutputUnknownDevice),
+            audioCenterIcons: audioCenterIcons,
             localization: localization
         )
         // A lone row is not a choice, unless the panel kept it because it is the active
@@ -136,6 +138,7 @@ enum AudioPanelMapper {
             previewDevices,
             listeningModes: listeningModes,
             isPreview: true,
+            audioCenterIcons: audioCenterIcons,
             localization: previewLocalization ?? localization
         )
         let previewRows = ListeningModePreview.usesLayoutShowcase
@@ -188,6 +191,7 @@ enum AudioPanelMapper {
         _ status: AudioInputStatus,
         deviceList: AudioInputListPreferences = .default,
         lockPreferences: AudioRouteLockPreferences = .unlocked,
+        audioCenterIcons: AudioCenterIcons = .init(),
         localization: Localization
     ) -> AudioInputPanelState {
         let presentation = AudioInputPresentation(
@@ -240,6 +244,7 @@ enum AudioPanelMapper {
             lockPreferences: lockPreferences,
             lockTargetAvailable: lockTargetAvailable,
             lockTargetName: lockTargetName ?? unknownName,
+            audioCenterIcons: audioCenterIcons,
             localization: localization
         )
         let name = inputDefaultName(
@@ -317,6 +322,7 @@ enum AudioPanelMapper {
         lockPreferences: AudioRouteLockPreferences = .unlocked,
         lockTargetAvailable: Bool = false,
         lockTargetName: String = "",
+        audioCenterIcons: AudioCenterIcons = .init(),
         localization: Localization
     ) -> [PanelAudioDeviceRow] {
         let unknownName = localization.string(.volumeOutputUnknownDevice)
@@ -420,7 +426,7 @@ enum AudioPanelMapper {
                 key: PanelAudioDeviceID(id: device.id, uid: device.uid),
                 name: name,
                 alias: alias,
-                symbol: iconSource(for: device),
+                symbol: iconSource(for: device, audioCenterIcons: audioCenterIcons),
                 selected: device.isCurrent,
                 enabled: true,
                 accessibilityLabel: label,
@@ -481,6 +487,7 @@ enum AudioPanelMapper {
         lockPreferences: AudioRouteLockPreferences = .unlocked,
         lockTargetAvailable: Bool = false,
         lockTargetName: String = "",
+        audioCenterIcons: AudioCenterIcons = .init(),
         localization: Localization
     ) -> [PanelAudioDeviceRow] {
         devices.enumerated().map { index, device in
@@ -521,7 +528,7 @@ enum AudioPanelMapper {
                 key: PanelAudioDeviceID(id: device.id, uid: device.uid),
                 name: name,
                 alias: alias,
-                symbol: iconSource(for: device),
+                symbol: iconSource(for: device, audioCenterIcons: audioCenterIcons),
                 selected: selected,
                 enabled: !isBusy,
                 accessibilityLabel: label,
@@ -570,12 +577,18 @@ enum AudioPanelMapper {
         return "speaker.wave.3.fill"
     }
 
-    static func iconSource(for device: AudioOutputDevice) -> IconSymbolSource {
-        AudioDeviceIconSourceResolver.source(for: device)
+    static func iconSource(
+        for device: AudioOutputDevice,
+        audioCenterIcons: AudioCenterIcons = .init()
+    ) -> IconSymbolSource {
+        AudioDeviceIconSourceResolver.source(for: device, audioCenterIcons: audioCenterIcons)
     }
 
-    static func iconSource(for device: AudioInputDevice) -> IconSymbolSource {
-        AudioDeviceIconSourceResolver.source(for: device)
+    static func iconSource(
+        for device: AudioInputDevice,
+        audioCenterIcons: AudioCenterIcons = .init()
+    ) -> IconSymbolSource {
+        AudioDeviceIconSourceResolver.source(for: device, audioCenterIcons: audioCenterIcons)
     }
 
     private static func percentage(_ scalar: Double?, locale: Locale) -> String {

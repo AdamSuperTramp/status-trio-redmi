@@ -71,4 +71,65 @@ struct AudioDeviceIconConsistencyTests {
                 == AudioDeviceIconSourceResolver.source(for: output)
         )
     }
+
+    @Test("A custom glyph saved in AudioCenterIcons syncs to output, input, and Bluetooth rows")
+    func customAudioCenterGlyphSyncsAcrossRoles() {
+        let name = "Anker × 得到 AI耳夹耳机 C364"
+        let output = AudioOutputDevice(
+            id: 1,
+            name: name,
+            uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true,
+            transport: .bluetooth
+        )
+        let input = AudioInputDevice(
+            id: 2,
+            uid: "AA-BB-CC-DD-EE-FF:input",
+            name: name,
+            transport: .bluetooth
+        )
+        let bluetooth = BluetoothDevice(
+            id: "AA:BB:CC:DD:EE:FF",
+            name: name,
+            kind: .audio,
+            isConnected: true
+        )
+        let icons = AudioCenterIcons(
+            devices: [
+                AudioCenterIcons.key(output): .init(
+                    name: name,
+                    style: AudioCenterStyle(glyph: .earClip, rgb: 0xFF9747)
+                )
+            ]
+        )
+
+        #expect(AudioDeviceIconSourceResolver.source(for: output, audioCenterIcons: icons) == .primitive(.earClip))
+        #expect(AudioDeviceIconSourceResolver.source(for: input, audioCenterIcons: icons) == .primitive(.earClip))
+        #expect(AudioDeviceIconSourceResolver.source(for: bluetooth, audioCenterIcons: icons) == .primitive(.earClip))
+    }
+
+    @Test("An automatic saved style falls back to the default resolver")
+    func automaticAudioCenterStyleFallsBack() {
+        let name = "Anker × 得到 AI耳夹耳机 C364"
+        let output = AudioOutputDevice(
+            id: 1,
+            name: name,
+            uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true,
+            transport: .bluetooth
+        )
+        let icons = AudioCenterIcons(
+            devices: [
+                AudioCenterIcons.key(output): .init(
+                    name: name,
+                    style: AudioCenterStyle(glyph: .automatic, rgb: 0xFF9747)
+                )
+            ]
+        )
+
+        #expect(
+            AudioDeviceIconSourceResolver.source(for: output, audioCenterIcons: icons)
+                == AudioDeviceIconSourceResolver.source(for: output)
+        )
+    }
 }

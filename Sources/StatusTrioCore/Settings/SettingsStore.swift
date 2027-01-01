@@ -1307,7 +1307,7 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    private static let audioCenterKey = "local.audioCenterIcons.v1"
+    private static let audioCenterKey = AudioCenterIcons.storageKey
     @Published var audioCenterIcons: AudioCenterIcons = .init() {
         didSet {
             guard audioCenterIcons != oldValue else { return }
