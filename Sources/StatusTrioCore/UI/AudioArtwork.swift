@@ -25,7 +25,9 @@ enum DedaoOwlArtwork {
 @MainActor
 enum AudioArtwork {
     static let earClip = template(StatusIconRenderer.drawEarClip)
-    static let dedaoOwl = template(StatusIconRenderer.drawDedaoOwl)
+    static let dedaoOwl = template { context, center, height, tint in
+        StatusIconRenderer.drawDedaoOwl(in: context, center: center, height: height, tint: tint, badged: false)
+    }
     static let flip6 = template(StatusIconRenderer.drawFlip6)
 
     private static func template(_ draw: @escaping @Sendable (CGContext, CGPoint, CGFloat, CGColor) -> Void) -> NSImage {
