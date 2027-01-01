@@ -102,10 +102,17 @@ private final class ImageInkOffsetCache: @unchecked Sendable {
 }
 
 enum StatusIconRenderer {
-    static func drawDedaoOwl(in context: CGContext, center: CGPoint, height: CGFloat, tint: CGColor) {
+    static func drawDedaoOwl(
+        in context: CGContext,
+        center: CGPoint,
+        height: CGFloat,
+        tint: CGColor,
+        solid: Bool = false
+    ) {
         context.saveGState()
         context.translateBy(x: center.x, y: center.y)
-        if let mask = DedaoOwlArtwork.mask {
+        let imageMask = solid ? DedaoOwlArtwork.solidMask : DedaoOwlArtwork.mask
+        if let mask = imageMask {
             context.scaleBy(x: 1, y: -1)
             let rect = CGRect(x: -height / 2, y: -height / 2, width: height, height: height)
             context.clip(to: rect, mask: mask)
@@ -1687,7 +1694,7 @@ extension StatusIconRenderer {
                 drawEarClip(in: context, center: center, height: height, tint: tint)
             case .dedaoOwl:
                 let height = centerChargingGlyphHeight(for: symbol.scale)
-                drawDedaoOwl(in: context, center: center, height: height, tint: tint)
+                drawDedaoOwl(in: context, center: center, height: height, tint: tint, solid: true)
             case .wiredPort:
                 drawEthernet(in: context, foreground: tint)
             case .screenWedge:
