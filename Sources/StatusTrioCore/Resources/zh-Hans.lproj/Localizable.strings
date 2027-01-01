@@ -83,6 +83,7 @@
 "settings.appIcon.middleIcon.audioEarbuds" = "入耳式耳机";
 "settings.appIcon.middleIcon.audioFlip" = "JBL Flip 6";
 "settings.appIcon.middleIcon.audioClip" = "耳夹式耳机";
+"settings.appIcon.middleIcon.audioDedaoOwl" = "得到AI耳机";
 "settings.appIcon.middleIcon.audioMute" = "静音";
 "settings.appIcon.middleIcon.audioMuteTitle" = "静音时";
 "settings.appIcon.middleIcon.bluetooth" = "蓝牙设备";

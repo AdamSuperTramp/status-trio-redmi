@@ -1,7 +1,7 @@
 import Foundation
 
 enum AudioCenterGlyph: String, Codable, CaseIterable, Sendable {
-    case automatic, laptop, display, speaker, mute, flip6, headphones, earbuds, earClip
+    case automatic, laptop, display, speaker, mute, flip6, headphones, earbuds, earClip, dedaoOwl
 
     static func automaticArtwork(for name: String) -> AudioCenterGlyph? {
         if BluetoothDevice.matchesFreeClip2(name) { return .earClip }
@@ -14,6 +14,7 @@ enum AudioCenterGlyph: String, Codable, CaseIterable, Sendable {
     var source: IconSymbolSource {
         switch self {
         case .earClip: return .primitive(.earClip)
+        case .dedaoOwl: return .primitive(.dedaoOwl)
         case .flip6: return .primitive(.flip6)
         default: return .symbol(name: symbol, variableValue: nil, fallback: "speaker.wave.2.fill")
         }
@@ -29,6 +30,7 @@ enum AudioCenterGlyph: String, Codable, CaseIterable, Sendable {
         case .headphones: "headphones"
         case .earbuds: "airpods"
         case .earClip: "ear"
+        case .dedaoOwl: "bird"
         case .flip6: "hifispeaker.fill"
         }
     }
@@ -43,6 +45,7 @@ enum AudioCenterGlyph: String, Codable, CaseIterable, Sendable {
         case .headphones: .audioCenterHeadphones
         case .earbuds: .audioCenterEarbuds
         case .earClip: .audioCenterClip
+        case .dedaoOwl: .audioCenterDedaoOwl
         case .flip6: .audioCenterFlip
         }
     }

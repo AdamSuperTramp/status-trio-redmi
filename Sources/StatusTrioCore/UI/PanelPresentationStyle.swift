@@ -155,6 +155,8 @@ struct PanelSymbolView: View {
                 Image(nsImage: AudioArtwork.flip6).resizable().frame(width: size, height: size)
             } else if primitive == .earClip {
                 Image(nsImage: AudioArtwork.earClip).resizable().frame(width: size, height: size)
+            } else if primitive == .dedaoOwl {
+                Image(nsImage: AudioArtwork.dedaoOwl).resizable().frame(width: size, height: size)
             } else {
                 Image(systemName: symbolName(for: primitive)).font(.system(size: size, weight: weight))
             }
@@ -168,6 +170,7 @@ struct PanelSymbolView: View {
     private func symbolName(for primitive: IconPrimitive) -> String {
         switch primitive {
         case .earClip: "ear"
+        case .dedaoOwl: "bird"
         case .flip6: "hifispeaker.fill"
         case .wiredPort: "cable.connector"
         case .screenWedge: "display"

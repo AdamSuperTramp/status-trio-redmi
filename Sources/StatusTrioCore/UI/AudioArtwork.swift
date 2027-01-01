@@ -6,14 +6,26 @@ extension AudioCenterGlyph {
         switch self {
         case .flip6: AudioArtwork.flip6
         case .earClip: AudioArtwork.earClip
+        case .dedaoOwl: AudioArtwork.dedaoOwl
         default: nil
         }
     }
 }
 
+enum DedaoOwlArtwork {
+    static let url = Bundle.trioResources.url(forResource: "DedaoOwl", withExtension: "png")
+
+    static let mask: CGImage? = {
+        guard let url, let image = NSImage(contentsOf: url) else { return nil }
+        var bounds = CGRect(x: 0, y: 0, width: 192, height: 192)
+        return image.cgImage(forProposedRect: &bounds, context: nil, hints: nil)
+    }()
+}
+
 @MainActor
 enum AudioArtwork {
     static let earClip = template(StatusIconRenderer.drawEarClip)
+    static let dedaoOwl = template(StatusIconRenderer.drawDedaoOwl)
     static let flip6 = template(StatusIconRenderer.drawFlip6)
 
     private static func template(_ draw: @escaping @Sendable (CGContext, CGPoint, CGFloat, CGColor) -> Void) -> NSImage {

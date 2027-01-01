@@ -83,6 +83,7 @@
 "settings.appIcon.middleIcon.audioEarbuds" = "Earbuds";
 "settings.appIcon.middleIcon.audioFlip" = "JBL Flip 6";
 "settings.appIcon.middleIcon.audioClip" = "Ear clips";
+"settings.appIcon.middleIcon.audioDedaoOwl" = "Dedao AI Earbuds";
 "settings.appIcon.middleIcon.audioMute" = "Mute";
 "settings.appIcon.middleIcon.audioMuteTitle" = "When muted";
 "settings.appIcon.middleIcon.bluetooth" = "Bluetooth Device";
